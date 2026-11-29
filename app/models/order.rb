@@ -4,6 +4,7 @@ class Order < ApplicationRecord
 
   belongs_to :user
   belongs_to :refunded_by_user, class_name: "User", optional: true
+  belongs_to :payment_method_changed_by_user, class_name: "User", optional: true
   has_many :order_items, -> { order(:id) }, dependent: :destroy, inverse_of: :order
 
   validates :status, inclusion: { in: STATUSES }
@@ -45,6 +46,33 @@ class Order < ApplicationRecord
   def usd_change_mxn
     return nil unless usd_received.to_f.positive? && usd_rate.to_f.positive?
     (usd_received.to_d * usd_rate.to_d) - total.to_d
+  end
+
+  def paid_with_clip?
+    clip_request_id.present? && clip_status == "approved"
+  end
+
+  def payment_method_changed?
+    payment_method_changed_at.present?
+  end
+
+  # Fixes the payment method of a completed order. Totals, cortes and reports
+  # read payment_method live, so they follow. Inventory is untouched: the
+  # products did not change. Keeps the first method the order was charged with.
+  def change_payment_method!(method:, user:, cash_received: nil, usd_received: nil, usd_rate: nil)
+    raise ArgumentError, "Solo se puede editar un pedido cobrado" unless status == "completed"
+    raise ArgumentError, "Este pedido se cobró con la terminal Clip y no se puede cambiar" if paid_with_clip?
+    raise ArgumentError, "Método de pago inválido" unless PAYMENT_METHODS.include?(method)
+
+    update!(
+      payment_method: method,
+      cash_received: method == "efectivo" ? cash_received : nil,
+      usd_received:  method == "dolares"  ? usd_received  : nil,
+      usd_rate:      method == "dolares"  ? usd_rate      : nil,
+      payment_method_original: payment_method_original.presence || payment_method,
+      payment_method_changed_at: Time.current,
+      payment_method_changed_by_user: user
+    )
   end
 
   # prepared: true  -> the drinks were already made: what they used goes to

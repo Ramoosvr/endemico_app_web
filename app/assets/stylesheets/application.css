@@ -4709,6 +4709,34 @@ html, body { overflow-x: hidden; }
 .pend-refund-btn:hover { background: var(--terracotta); color: var(--cream); }
 .pend-refund-btn:active { transform: scale(.97); }
 
+.pend-pay-field[hidden] { display: none; }
+.pend-pay-usd { display: grid; gap: 10px; }
+.pend-pay-changed { color: var(--ink-mute); font-size: 12px; }
+.pend-pay-methods {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+.pend-pay-methods legend { margin-bottom: 8px; }
+.pend-pay-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--cream-deep);
+  border-radius: 10px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pend-pay-option:has(input:checked) {
+  border-color: var(--terracotta);
+  background: rgba(196, 115, 76, .10);
+}
+
 .pend-empty {
   text-align: center;
   padding: 60px 20px;

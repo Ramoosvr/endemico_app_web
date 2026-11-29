@@ -25,6 +25,7 @@ Rails.application.routes.draw do
   get  "pendientes"            => "pendientes#index",            as: :pendientes
   post "pendientes/:id/listo"  => "pendientes#mark_prepared",    as: :pendiente_listo
   post "pendientes/todos"      => "pendientes#mark_all_prepared", as: :pendientes_todos
+  post "pendientes/:id/pago"   => "pendientes#update_payment",    as: :pendiente_pago
 
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume

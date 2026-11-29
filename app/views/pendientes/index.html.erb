@@ -60,8 +60,19 @@
           </ul>
 
           <footer class="pend-card-foot">
-            <span class="pend-card-total">$<%= format("%.2f", o.total) %> · <%= o.payment_method.presence || "—" %></span>
+            <span class="pend-card-total">
+              $<%= format("%.2f", o.total) %> · <%= o.payment_method.presence || "—" %>
+              <% if o.payment_method_changed? %>
+                <small class="pend-pay-changed">(antes: <%= o.payment_method_original.presence || "sin registrar" %>)</small>
+              <% end %>
+            </span>
             <div class="pend-card-foot-actions">
+              <% unless o.paid_with_clip? %>
+                <button type="button" class="pend-refund-btn"
+                        onclick="document.getElementById('pend-pay-<%= o.id %>').showModal()">
+                  Editar pago
+                </button>
+              <% end %>
               <button type="button" class="pend-refund-btn"
                       onclick="document.getElementById('pend-refund-<%= o.id %>').showModal()">
                 Devolver
@@ -75,6 +86,65 @@
         </article>
       <% end %>
     </section>
+
+    <% usd_rate = (Setting.get(:usd_rate) || 18).to_d %>
+    <% @orders.reject(&:paid_with_clip?).each do |o| %>
+      <dialog id="pend-pay-<%= o.id %>" class="cmz cname-dialog">
+        <%= form_with url: pendiente_pago_path(o), method: :post, local: true, class: "cmz-form cname-form",
+              data: { controller: "pay-edit", action: "change->pay-edit#toggle" } do %>
+          <header class="cmz-head">
+            <h2 class="cmz-title">Editar pago · pedido #<%= o.id %></h2>
+            <button type="button" class="cmz-close" onclick="document.getElementById('pend-pay-<%= o.id %>').close()" aria-label="Cerrar">×</button>
+          </header>
+          <div class="cmz-body cname-body" style="display:grid; gap:14px;">
+            <div style="font-size:14px; color: var(--ink-mute);">
+              Total <strong>$<%= format("%.2f", o.total) %></strong>. Ahora está como
+              <strong><%= o.payment_method.presence || "sin registrar" %></strong>. El corte se corrige solo.
+            </div>
+            <fieldset class="pend-pay-methods">
+              <legend class="cname-label">¿Cómo pagó?</legend>
+              <% Order::PAYMENT_METHODS.each do |m| %>
+                <label class="pend-pay-option">
+                  <input type="radio" name="payment_method" value="<%= m %>" <%= "checked" if o.payment_method == m %> required>
+                  <span><%= m.capitalize %></span>
+                </label>
+              <% end %>
+            </fieldset>
+            <label class="cname-label pend-pay-field" data-pay-edit-target="cash" hidden>
+              ¿Cuánto te dieron? (opcional)
+              <input type="number" step="0.01" min="0" inputmode="decimal" name="cash_received"
+                     class="cname-input" placeholder="<%= format("%.2f", o.total) %>">
+            </label>
+            <div class="pend-pay-field pend-pay-usd" data-pay-edit-target="usd" hidden>
+              <div style="font-size:14px; color: var(--ink-mute);">
+                Equivale a <strong>$<%= format("%.2f", usd_rate.positive? ? o.total.to_d / usd_rate : 0) %> USD</strong>
+              </div>
+              <label class="cname-label">
+                ¿Con cuántos USD pagó?
+                <input type="number" step="0.01" min="0" inputmode="decimal" name="usd_received"
+                       class="cname-input" data-pay-edit-target="usdInput"
+                       value="<%= o.usd_received.to_f.positive? ? format("%.2f", o.usd_received) : "" %>">
+              </label>
+              <label class="cname-label">
+                Tipo de cambio
+                <input type="number" step="0.01" min="0" inputmode="decimal" name="usd_rate" class="cname-input"
+                       value="<%= format("%.2f", o.usd_rate.to_f.positive? ? o.usd_rate : usd_rate) %>">
+              </label>
+            </div>
+            <% unless admin? %>
+              <label class="cname-label">
+                PIN de autorización (4 dígitos)
+                <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" required
+                       class="cname-input" style="font-size:24px; letter-spacing:12px; text-align:center; font-family:Georgia,serif;" placeholder="••••">
+              </label>
+            <% end %>
+          </div>
+          <footer class="cmz-foot cname-foot">
+            <button type="submit" class="auth-button cname-submit" data-pay-edit-target="submit">Guardar cambio</button>
+          </footer>
+        <% end %>
+      </dialog>
+    <% end %>
 
     <% @orders.each do |o| %>
       <dialog id="pend-refund-<%= o.id %>" class="cmz cname-dialog">
