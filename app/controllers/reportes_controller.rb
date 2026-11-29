@@ -1,25 +1,28 @@
 class ReportesController < ApplicationController
   before_action :require_admin!
 
-  PER_PAGE = 100
-
   def index
-    @from = parse_date(params[:from]) || 30.days.ago.beginning_of_day
-    @to   = parse_date(params[:to])   || Time.current.end_of_day
+    @from = parse_date(params[:from])
+    @to   = parse_date(params[:to])
     @status = params[:status].presence
     @method = params[:method].presence
     @user_id = params[:user_id].presence
 
     scope = Order.where(status: %w[completed cancelled])
-                 .where("(orders.completed_at BETWEEN ? AND ?) OR (orders.updated_at BETWEEN ? AND ?)", @from, @to, @from, @to)
                  .includes(:user, order_items: :product)
                  .order(Arel.sql("COALESCE(orders.completed_at, orders.updated_at) DESC"))
+
+    if @from || @to
+      from = @from || Time.at(0)
+      to   = @to   || Time.current.end_of_day
+      scope = scope.where("(orders.completed_at BETWEEN ? AND ?) OR (orders.updated_at BETWEEN ? AND ?)", from, to, from, to)
+    end
 
     scope = scope.where(status: @status)             if @status.present?
     scope = scope.where(payment_method: @method)     if @method.present?
     scope = scope.where(user_id: @user_id)           if @user_id.present?
 
-    @orders = scope.limit(PER_PAGE)
+    @orders = scope
 
     @summary = {
       count:      scope.count,

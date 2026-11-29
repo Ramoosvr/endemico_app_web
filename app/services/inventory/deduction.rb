@@ -7,6 +7,8 @@ module Inventory
   # Archived ingredients (the old POS catalog) are ignored.
   class Deduction
     SIZE_GROUP = "tamaño".freeze
+    # Groups whose ingredients are the cup/lid/sleeve, already in the recipe.
+    CUP_GROUPS = [ SIZE_GROUP, "temperatura" ].freeze
 
     Result = Struct.new(:amounts, :status, keyword_init: true)
 
@@ -27,9 +29,11 @@ module Inventory
       chosen  = @item.chosen_options.to_a
       size    = chosen.find { |c| c.option_group_name.to_s.strip.downcase == SIZE_GROUP }&.choice_name
       has_recipe = product.recipe_lines.any?
+      recipe_ids = Set.new
 
       product.recipe_lines.each do |line|
         next unless line.applies_to_size?(size)
+        recipe_ids << line.ingredient_id
         ing = slot_ingredient(line, chosen) || line.ingredient
         next if ing.nil? || ing.archived?
         amounts[ing] += line.quantity.to_d * qty
@@ -38,9 +42,13 @@ module Inventory
       chosen.each do |cop|
         choice = cop.option_choice
         next unless choice
+        cup_group = CUP_GROUPS.include?(cop.option_group_name.to_s.strip.downcase)
         choice.option_choice_ingredients.each do |oci|
           ing = oci.ingredient
           next if ing.nil? || ing.archived? || oci.quantity_per_unit.to_d.zero?
+          # Cup, lid and sleeve hang from the Size/Temperature options too;
+          # when the recipe already has that ingredient, don't count it twice.
+          next if cup_group && recipe_ids.include?(oci.ingredient_id)
           amounts[ing] += oci.quantity_per_unit.to_d * qty * [ cop.quantity.to_i, 1 ].max
         end
       end
