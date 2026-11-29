@@ -24,13 +24,18 @@ class ReportesController < ApplicationController
 
     @orders = scope
 
+    # Las sumas van sin includes ni order: con includes(order_items) Rails hace
+    # JOIN a los productos y suma el total del pedido una vez por cada producto.
+    totals = scope.except(:includes, :order)
+    completed = totals.where(status: "completed")
+
     @summary = {
-      count:      scope.count,
-      completed:  scope.where(status: "completed").count,
-      cancelled:  scope.where(status: "cancelled").count,
-      revenue:    scope.where(status: "completed").sum(:total),
-      by_method:  scope.where(status: "completed").group(:payment_method).sum(:total),
-      by_user:    scope.joins(:user).where(status: "completed").group("users.name").sum(:total)
+      count:      totals.count,
+      completed:  completed.count,
+      cancelled:  totals.where(status: "cancelled").count,
+      revenue:    completed.sum(:total),
+      by_method:  completed.group(:payment_method).sum(:total),
+      by_user:    completed.joins(:user).group("users.name").sum(:total)
     }
 
     @users = User.order(:name)
