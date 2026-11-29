@@ -3678,11 +3678,10 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 
 .ped-foot-pay {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   width: 100%;
 }
-@media (max-width: 1100px) { .ped-foot-pay { grid-template-columns: repeat(2, 1fr); } }
 
 /* USD payment modal */
 .usd-dialog { width: min(480px, 92vw); }
@@ -4409,7 +4408,7 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 
 /* Payment buttons: bigger & stack 2x2 on tablet landscape */
 @media (max-width: 1194px) and (min-width: 820px) {
-  .ped-foot-pay { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+  .ped-foot-pay { grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; }
   .cart-pay-btn--lg { min-height: 68px; font-size: 16px; }
   .ped-foot {
     grid-template-columns: 1fr;

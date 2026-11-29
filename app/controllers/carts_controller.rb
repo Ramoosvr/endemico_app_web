@@ -122,7 +122,10 @@ class CartsController < ApplicationController
     end
 
     method = params[:payment_method].to_s
-    method = nil unless Order::PAYMENT_METHODS.include?(method)
+    if method == "transferencia"
+      redirect_to pedido_path, alert: "Ya no se aceptan transferencias. Cobra con otro método." and return
+    end
+    method = nil unless Order::ACCEPTED_PAYMENT_METHODS.include?(method)
 
     extra = {}
     if method == "efectivo" && params[:cash_received].present?

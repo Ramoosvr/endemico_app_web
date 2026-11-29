@@ -49,9 +49,6 @@
           <%= button_to "💳 Tarjeta#{clip_on ? ' (Clip)' : ''}", clip_path,
                 method: :post, class: "cart-pay-btn cart-pay-btn--card",
                 form: { data: { turbo_confirm: clip_confirm } } %>
-          <%= button_to "📱 Transferencia", checkout_cart_path(payment_method: "transferencia"),
-                method: :post, class: "cart-pay-btn cart-pay-btn--transfer",
-                form: { data: { turbo_confirm: "¿Cobrar por transferencia $#{format('%.2f', order.total)}?" } } %>
         </div>
       </div>
     </footer>
