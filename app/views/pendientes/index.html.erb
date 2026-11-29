@@ -103,7 +103,7 @@
             </div>
             <fieldset class="pend-pay-methods">
               <legend class="cname-label">¿Cómo pagó?</legend>
-              <% Order::PAYMENT_METHODS.each do |m| %>
+              <% Order::ACCEPTED_PAYMENT_METHODS.each do |m| %>
                 <label class="pend-pay-option">
                   <input type="radio" name="payment_method" value="<%= m %>" <%= "checked" if o.payment_method == m %> required>
                   <span><%= m.capitalize %></span>

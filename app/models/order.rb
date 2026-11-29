@@ -1,6 +1,9 @@
 class Order < ApplicationRecord
   STATUSES = %w[open completed cancelled refunded].freeze
   PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía].freeze
+  # Methods offered for new charges and edits. "transferencia" stays valid in
+  # PAYMENT_METHODS so past sales keep showing in reports and cortes.
+  ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia]).freeze
 
   belongs_to :user
   belongs_to :refunded_by_user, class_name: "User", optional: true
@@ -62,7 +65,7 @@ class Order < ApplicationRecord
   def change_payment_method!(method:, user:, cash_received: nil, usd_received: nil, usd_rate: nil)
     raise ArgumentError, "Solo se puede editar un pedido cobrado" unless status == "completed"
     raise ArgumentError, "Este pedido se cobró con la terminal Clip y no se puede cambiar" if paid_with_clip?
-    raise ArgumentError, "Método de pago inválido" unless PAYMENT_METHODS.include?(method)
+    raise ArgumentError, "Método de pago inválido" unless ACCEPTED_PAYMENT_METHODS.include?(method)
 
     update!(
       payment_method: method,
