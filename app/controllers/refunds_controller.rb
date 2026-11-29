@@ -40,12 +40,6 @@ class RefundsController < ApplicationController
 
   private
 
-  def valid_pin?(pin)
-    expected = Setting.get(:refund_pin).to_s.strip
-    return false if expected.blank?
-    pin.to_s.strip == expected
-  end
-
   def parse_date(value)
     return nil if value.blank?
     Time.zone.parse(value.to_s)

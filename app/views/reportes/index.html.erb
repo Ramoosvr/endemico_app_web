@@ -106,7 +106,12 @@
                   <%= o.status == "completed" ? "Cobrado" : "Cancelado" %>
                 </span>
               </td>
-              <td><%= o.payment_method&.capitalize || "—" %></td>
+              <td>
+                <%= o.payment_method&.capitalize || "—" %>
+                <% if o.payment_method_changed? %>
+                  <small class="rep-row-id" title="Cambiado por <%= o.payment_method_changed_by_user&.name || "—" %>">antes: <%= o.payment_method_original.presence || "sin registrar" %></small>
+                <% end %>
+              </td>
               <td class="rep-items">
                 <% o.order_items.each do |item| %>
                   <div class="rep-item">

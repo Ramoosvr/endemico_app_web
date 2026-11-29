@@ -9,7 +9,7 @@ class ReportesController < ApplicationController
     @user_id = params[:user_id].presence
 
     scope = Order.where(status: %w[completed cancelled])
-                 .includes(:user, order_items: :product)
+                 .includes(:user, :payment_method_changed_by_user, order_items: :product)
                  .order(Arel.sql("COALESCE(orders.completed_at, orders.updated_at) DESC"))
 
     if @from || @to

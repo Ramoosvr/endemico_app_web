@@ -28,6 +28,13 @@ class ApplicationController < ActionController::Base
     redirect_to main_path, alert: "Esa sección es solo para administradores."
   end
 
+  # Authorization PIN set in Ajustes (refunds, payment method changes).
+  def valid_pin?(pin)
+    expected = Setting.get(:refund_pin).to_s.strip
+    return false if expected.blank?
+    ActiveSupport::SecurityUtils.secure_compare(pin.to_s.strip, expected)
+  end
+
   def current_order
     return nil unless current_user
     @current_order ||= current_user.orders.open.first || current_user.orders.create!(status: "open", total: 0)
