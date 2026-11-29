@@ -7,6 +7,11 @@ class IngredientsController < ApplicationController
       format.html do
         load_index
         @new_ingredient = Ingredient.new(unit: "pza", category: "otros")
+
+        @current_value = @ingredients.sum { |i| i.stock.to_d * i.effective_unit_cost }
+        @initial_value = @ingredients.sum { |i| i.initial_stock.to_d * i.effective_unit_cost }
+        @consumed_value = @initial_value - @current_value
+        @below_min_count = @ingredients.count(&:below_min?)
       end
       format.json do
         render json: Ingredient.ordered.select(:id, :name)
@@ -35,6 +40,7 @@ class IngredientsController < ApplicationController
     # HTML path from /insumos backoffice
     @ingredient = Ingredient.new(ingredient_params.except(:stock))
     initial = number(ingredient_params[:stock])
+    @ingredient.initial_stock = initial if initial && @ingredient.initial_stock.to_d.zero?
     if @ingredient.save
       @ingredient.apply_movement!(initial, kind: "compra", user: current_user, note: "Alta en el POS") if initial&.nonzero?
       redirect_to ingredients_path, notice: "Insumo creado. Aparecerá en Matriz en menos de un minuto."

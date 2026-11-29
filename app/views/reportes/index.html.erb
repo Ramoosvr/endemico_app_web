@@ -10,11 +10,11 @@
     <%= form_with url: reportes_path, method: :get, local: true, class: "rep-filters-form" do %>
       <label class="rep-filter">
         <span>Desde</span>
-        <input type="date" name="from" value="<%= @from.to_date %>">
+        <input type="date" name="from" value="<%= @from&.to_date %>">
       </label>
       <label class="rep-filter">
         <span>Hasta</span>
-        <input type="date" name="to" value="<%= @to.to_date %>">
+        <input type="date" name="to" value="<%= @to&.to_date %>">
       </label>
       <label class="rep-filter">
         <span>Estado</span>
@@ -79,7 +79,7 @@
   </section>
 
   <section class="rep-table-wrap">
-    <h2 class="rep-table-title">Movimientos <small>(últimos <%= ReportesController::PER_PAGE %>)</small></h2>
+    <h2 class="rep-table-title">Movimientos <small>(<%= @orders.size %> en total)</small></h2>
     <% if @orders.any? %>
       <table class="rep-table">
         <thead>

@@ -1,10 +1,29 @@
-<% content_for :title, "Insumos · Endémico" %>
+<% content_for :title, "Stock · Endémico" %>
 
 <div class="pos">
-  <%= render "shared/header", heading: "Insumos", active: :insumos, zone: :backoffice %>
+  <%= render "shared/header", heading: "Stock", active: :insumos, zone: :backoffice %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="corte-metrics">
+    <div class="corte-metric corte-metric--primary">
+      <span class="corte-metric-label">valor en stock (tiempo real)</span>
+      <strong class="corte-metric-value">$<%= format("%.2f", @current_value) %></strong>
+    </div>
+    <div class="corte-metric">
+      <span class="corte-metric-label">inventario inicial</span>
+      <strong class="corte-metric-value">$<%= format("%.2f", @initial_value) %></strong>
+    </div>
+    <div class="corte-metric">
+      <span class="corte-metric-label">consumido</span>
+      <strong class="corte-metric-value">$<%= format("%.2f", @consumed_value) %></strong>
+    </div>
+    <div class="corte-metric">
+      <span class="corte-metric-label">debajo del mínimo</span>
+      <strong class="corte-metric-value"><%= @below_min_count %></strong>
+    </div>
+  </section>
 
   <div class="insumos-layout">
     <section class="insumos-list">
