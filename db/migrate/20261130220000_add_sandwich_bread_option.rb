@@ -2,6 +2,8 @@
 # picks the bread: Baguette, Bagel or Pan de masa madre. Required, nothing
 # preselected (like "Aderezo"), no extra charge. Matriz maps each choice to
 # the bread insumo that gets deducted.
+# The $115 "Bagel" product is hidden: a bagel is now a Sandwich with Bagel
+# bread. It is never deleted, so its past sales stay in the reports.
 # Only adds rows (and shows "Pan" before "Aderezo"); no sale, payment or
 # stock is touched.
 class AddSandwichBreadOption < ActiveRecord::Migration[8.1]
@@ -26,9 +28,12 @@ class AddSandwichBreadOption < ActiveRecord::Migration[8.1]
         SQL
       end
     end
+
+    execute "UPDATE products SET active = 0, updated_at = #{now} WHERE active = 1 AND LOWER(TRIM(name)) = 'bagel'"
   end
 
   def down
+    execute "UPDATE products SET active = 1, updated_at = CURRENT_TIMESTAMP WHERE active = 0 AND LOWER(TRIM(name)) = 'bagel'"
     group_ids = select_values(<<~SQL)
       SELECT g.id FROM option_groups g JOIN products p ON p.id = g.product_id
       WHERE g.name = #{quote(GROUP)} AND LOWER(TRIM(p.name)) = 'sandwich'
