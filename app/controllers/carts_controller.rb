@@ -38,6 +38,12 @@ class CartsController < ApplicationController
                               .where(products: { id: product.id }, id: choice_ids)
                               .where(option_groups: { active: true }, active: true, available: true)
                               .where.not(option_groups: { selection_mode: "counter" })
+    unpicked = product.option_groups.select { |g| g.active && g.must_pick? }
+                      .find { |g| choices.none? { |c| c.option_group_id == g.id } }
+    if unpicked
+      redirect_back fallback_location: main_path, alert: "Elige #{unpicked.name} antes de agregarlo."
+      return
+    end
     counters    = counter_choices_for(product)
     if counters.nil?
       redirect_back fallback_location: main_path, alert: "Elige el sabor del extra antes de agregarlo."

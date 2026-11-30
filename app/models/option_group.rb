@@ -22,10 +22,17 @@ class OptionGroup < ApplicationRecord
   def size? = single? && SIZE_NAMES.include?(name.to_s.strip.downcase)
 
   # The choice preselected in the pop-up: the default one if it is available,
-  # otherwise the first available one for required groups.
+  # otherwise the first available one for required groups, unless the group
+  # has preselect_first off (Sandwich "Aderezo"): then it starts empty.
   def preselected_choice
     available = option_choices.select(&:available)
-    available.find(&:default_selected) || (required && single? ? available.first : nil)
+    available.find(&:default_selected) ||
+      (required && single? && preselect_first? ? available.first : nil)
+  end
+
+  # A required single choice that starts empty: the barista has to pick one.
+  def must_pick?
+    required && single? && preselected_choice.nil? && option_choices.any?(&:available)
   end
 
   # Required groups go at the top of the pop-up; the rest go under "Extras".

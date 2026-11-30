@@ -37,6 +37,8 @@ export default class extends Controller {
     const choiceId = event.target.dataset.choiceId
     const hidden = this.element.querySelector(`[data-group-hidden="${groupId}"]`)
     if (hidden) hidden.value = choiceId
+    const msg = this.element.querySelector(`[data-required-error="${groupId}"]`)
+    if (msg) msg.hidden = true
     this.recalc()
   }
 
@@ -81,6 +83,18 @@ export default class extends Controller {
   pickFlavor() { this.hideError() }
 
   validate(event) {
+    // Required choices with nothing preselected (e.g. Sandwich "Aderezo").
+    const unpicked = Array.from(this.element.querySelectorAll("[data-required-name]")).find(el => !el.value)
+    if (unpicked) {
+      event.preventDefault()
+      const msg = this.element.querySelector(`[data-required-error="${unpicked.dataset.groupHidden}"]`)
+      if (msg) {
+        msg.hidden = false
+        msg.closest(".cmz-section")?.scrollIntoView({ block: "center", behavior: "smooth" })
+      }
+      return
+    }
+
     const missing = Array.from(this.element.querySelectorAll("[data-counter-group]")).find(box => {
       const n = parseInt(box.querySelector("[data-counter-qty]").value, 10) || 0
       const flavors = box.querySelector(".cmz-counter-flavors")

@@ -33,5 +33,8 @@
   <% end %>
 </ul>
 <% if og.single? %>
-  <%= hidden_field_tag "option_choice_ids[]", preselected&.id, data: { group_hidden: og.id } %>
+  <%= hidden_field_tag "option_choice_ids[]", preselected&.id, data: { group_hidden: og.id, required_name: (og.name if og.must_pick?) } %>
+  <% if og.must_pick? %>
+    <p class="cmz-error" data-required-error="<%= og.id %>" hidden>Elige <%= og.name %>.</p>
+  <% end %>
 <% end %>

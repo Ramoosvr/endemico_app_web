@@ -192,6 +192,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_200000) do
     t.datetime "updated_at", null: false
     t.string "external_id"
     t.boolean "active", default: true, null: false
+    t.boolean "preselect_first", default: true, null: false
     t.index ["external_id"], name: "index_option_groups_on_external_id", unique: true
     t.index ["product_id"], name: "index_option_groups_on_product_id"
   end
