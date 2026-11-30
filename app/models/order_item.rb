@@ -25,7 +25,11 @@ class OrderItem < ApplicationRecord
     lines = []
     removed_ingredients.each { |r| lines << "sin #{r.ingredient_name}" }
     extras.each               { |e| lines << "+ #{e.ingredient_name}" }
-    chosen_options.each       { |c| lines << c.label }
+    chosen_options.each do |c|
+      # Regular coffee is the norm; only "Descafeinado" needs to be seen.
+      next if c.option_group_name.to_s.strip.casecmp?("Café") && c.choice_name.to_s.strip.casecmp?("Normal")
+      lines << c.label
+    end
     lines
   end
 end
