@@ -5117,6 +5117,13 @@ html, body { overflow-x: hidden; }
 .por-comprar-neg { color: var(--danger-text); font-weight: 600; }
 .por-comprar-nota { margin: 8px 0 0; font-size: 12px; color: var(--ink-mute); }
 
+/* Stock: money breakdown under the metrics */
+.stock-valuation-note {
+  margin: -24px 0 28px;
+  font-size: 13px;
+  color: var(--ink-mute);
+}
+
 /* Confirmation window used by every data-turbo-confirm button (replaces the
    browser's own confirm(), which some iPad/Safari setups silently block). */
 .pos-confirm {
