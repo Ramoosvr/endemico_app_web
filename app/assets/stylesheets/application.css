@@ -5113,3 +5113,10 @@ html, body { overflow-x: hidden; }
 .por-comprar-table td { padding: 4px 6px; border-top: 1px solid rgba(43, 26, 16, .08); }
 .por-comprar-neg { color: var(--danger-text); font-weight: 600; }
 .por-comprar-nota { margin: 8px 0 0; font-size: 12px; color: var(--ink-mute); }
+
+/* Stock: money breakdown under the metrics */
+.stock-valuation-note {
+  margin: -24px 0 28px;
+  font-size: 13px;
+  color: var(--ink-mute);
+}

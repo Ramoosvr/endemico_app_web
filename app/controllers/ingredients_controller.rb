@@ -8,9 +8,7 @@ class IngredientsController < ApplicationController
         load_index
         @new_ingredient = Ingredient.new(unit: "pza", category: "otros")
 
-        @current_value = @ingredients.sum { |i| i.stock.to_d * i.effective_unit_cost }
-        @initial_value = @ingredients.sum { |i| i.initial_stock.to_d * i.effective_unit_cost }
-        @consumed_value = @initial_value - @current_value
+        @valuation = Inventory::Valuation.call(@ingredients.to_a)
         @below_min_count = @ingredients.count(&:below_min?)
       end
       format.json do
