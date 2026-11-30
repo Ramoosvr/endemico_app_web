@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_300000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -272,6 +272,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_200000) do
     t.string "payment_method_original"
     t.datetime "payment_method_changed_at"
     t.integer "payment_method_changed_by_user_id"
+    t.json "payment_splits"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
     t.index ["refunded_at"], name: "index_orders_on_refunded_at"
