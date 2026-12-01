@@ -30,11 +30,42 @@
       </div>
 
       <% if @products.any? %>
-        <div class="stock-grid">
-          <% @products.each do |p| %>
-            <%= render "stock_card", product: p %>
+        <% kind_titles = { "bebida" => "Bebidas", "comida" => "Comida", "postre" => "Postres" } %>
+        <nav class="stock-jump" aria-label="Ir a sección">
+          <% @catalog_sections.each do |sec| %>
+            <a href="#cat-<%= sec[:kind] %>" class="stock-jump-chip"><%= kind_titles[sec[:kind]] %> <small><%= sec[:items].size %></small></a>
           <% end %>
-        </div>
+          <% if @hidden_products.any? %>
+            <a href="#cat-ocultos" class="stock-jump-chip stock-jump-chip--muted">Ocultos <small><%= @hidden_products.size %></small></a>
+          <% end %>
+        </nav>
+
+        <% @catalog_sections.each do |sec| %>
+          <section class="stock-cat" id="cat-<%= sec[:kind] %>">
+            <h3 class="stock-cat-title"><%= kind_titles[sec[:kind]] %> <small><%= sec[:items].size %></small></h3>
+            <% sec[:groups].each do |label, items| %>
+              <% if label %>
+                <h4 class="stock-cat-sub"><%= label %> <small><%= items.size %></small></h4>
+              <% end %>
+              <div class="stock-grid">
+                <% items.each do |p| %>
+                  <%= render "stock_card", product: p %>
+                <% end %>
+              </div>
+            <% end %>
+          </section>
+        <% end %>
+
+        <% if @hidden_products.any? %>
+          <details class="stock-cat stock-cat--hidden" id="cat-ocultos">
+            <summary class="stock-cat-title">Ocultos <small><%= @hidden_products.size %></small> <span class="stock-cat-toggle">ver</span></summary>
+            <div class="stock-grid">
+              <% @hidden_products.each do |p| %>
+                <%= render "stock_card", product: p %>
+              <% end %>
+            </div>
+          </details>
+        <% end %>
       <% else %>
         <div class="stock-empty-rich">
           <div class="stock-empty-mark">·</div>
