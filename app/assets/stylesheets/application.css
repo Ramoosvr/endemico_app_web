@@ -5220,3 +5220,35 @@ html, body { overflow-x: hidden; }
 .entrada-table .button_to { margin: 0; }
 .entrada-annulled td { color: var(--ink-mute); text-decoration: line-through; }
 .entrada-annulled td:nth-child(5) { text-decoration: none; }
+
+/* Cierre: reparto del efectivo (venta = fondo + sobre) */
+.caja-reparto-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+.caja-reparto-fondo {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--cream);
+  border: 1px dashed rgba(43, 26, 16, .18);
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--coffee);
+  font-variant-numeric: tabular-nums;
+}
+.caja-reparto-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-mute);
+}
+.caja-reparto-hint--ok    { color: #4e7c3a; }
+.caja-reparto-hint--error { color: #c0392b; }
+.caja-detail-reparto { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 700px) {
+  .caja-reparto-grid,
+  .caja-detail-reparto { grid-template-columns: 1fr; }
+}

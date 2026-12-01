@@ -36,6 +36,17 @@
         <div class="caja-detail-total">Total dólares: <strong>US$<%= format('%.2f', @cash_count.total_usd || 0) %></strong></div>
       </section>
 
+      <% if @cash_count.kind == "cierre" && !@cash_count.cash_sobre.nil? %>
+        <section class="caja-detail-section">
+          <h3>Reparto del efectivo</h3>
+          <dl class="caja-detail-sold caja-detail-reparto">
+            <div><dt>Venta total en efectivo</dt><dd>$<%= format('%.2f', @cash_count.sold_cash || 0) %></dd></div>
+            <div><dt>Se queda de fondo</dt><dd>$<%= format('%.2f', @cash_count.cash_fondo || 0) %></dd></div>
+            <div><dt>Va en el sobre</dt><dd>$<%= format('%.2f', @cash_count.cash_sobre) %></dd></div>
+          </dl>
+        </section>
+      <% end %>
+
       <% if @cash_count.kind == "cierre" %>
         <section class="caja-detail-section">
           <h3>Montos vendidos</h3>

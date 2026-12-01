@@ -4,6 +4,8 @@ class CashCount < ApplicationRecord
   SHIFT_LABELS = { "manana" => "Mañana (6:00 – 14:00)", "tarde" => "Tarde (14:00 – 21:00)" }.freeze
   DENOMINATIONS = [ 1, 2, 5, 10, 20, 50, 100, 200, 500 ].freeze
   USD_DENOMINATIONS = [ 1, 5, 10, 20, 50, 100 ].freeze
+  # Efectivo que se queda en caja al cierre; el resto de la venta va al sobre.
+  FONDO = 1500.to_d
 
   belongs_to :user
 
@@ -16,6 +18,8 @@ class CashCount < ApplicationRecord
     validates :"usd#{d}", numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   end
 
+  validate :reparto_cuadra, if: -> { kind == "cierre" }
+
   before_save :recalc_total
 
   scope :aperturas, -> { where(kind: "apertura") }
@@ -25,6 +29,11 @@ class CashCount < ApplicationRecord
   def recalc_total
     self.total = DENOMINATIONS.sum { |d| public_send("d#{d}").to_i * d }
     self.total_usd = USD_DENOMINATIONS.sum { |d| public_send("usd#{d}").to_i * d }
+  end
+
+  # Fondo que corresponde a una venta: 1,500, o toda la venta si no alcanza.
+  def self.fondo_for(venta)
+    [ FONDO, venta.to_d ].min.clamp(0, FONDO)
   end
 
   def kind_label
@@ -62,5 +71,24 @@ class CashCount < ApplicationRecord
     end
     # Views read @sales[:efectivo]; keys are strings, so allow both.
     totals.merge("total" => orders.sum(&:total)).with_indifferent_access
+  end
+
+  private
+
+  # Venta total en efectivo = fondo + sobre.
+  def reparto_cuadra
+    venta = sold_cash.to_d
+    if venta.negative?
+      errors.add(:base, "La venta en efectivo no puede ser negativa")
+      return
+    end
+    self.cash_fondo = self.class.fondo_for(venta)
+    esperado = venta - cash_fondo
+
+    if cash_sobre.nil?
+      errors.add(:base, "Falta lo que va en el sobre (debe ser $#{format('%.2f', esperado)})")
+    elsif cash_sobre.to_d != esperado
+      errors.add(:base, "No cuadra: venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)} en el sobre, pero pusiste $#{format('%.2f', cash_sobre)}")
+    end
   end
 end
