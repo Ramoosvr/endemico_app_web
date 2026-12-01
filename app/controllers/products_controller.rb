@@ -5,6 +5,25 @@ class ProductsController < ApplicationController
   def index
     @products = Product.order(active: :desc, kind: :asc, name: :asc)
     @product = Product.new
+
+    # Secciones del catálogo: activos por tipo (bebidas por subcategoría, en el
+    # orden del POS) y los ocultos al final.
+    active, @hidden_products = @products.partition(&:active?)
+    by_kind = active.group_by(&:kind)
+    @catalog_sections = Product::KINDS.filter_map do |kind|
+      items = by_kind[kind] || []
+      next if items.empty?
+
+      groups =
+        if kind == "bebida"
+          items.group_by { |p| p.subkind.presence || "otro" }
+               .sort_by { |sub, _| MainController::BEBIDA_SUBKIND_ORDER.index(sub) || 99 }
+               .map { |sub, ps| [ Product::SUBKIND_LABELS[sub] || "Otros", ps ] }
+        else
+          [ [ nil, items ] ]
+        end
+      { kind: kind, items: items, groups: groups }
+    end
   end
 
   def new
