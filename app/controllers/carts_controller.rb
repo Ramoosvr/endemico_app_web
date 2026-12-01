@@ -137,9 +137,29 @@ class CartsController < ApplicationController
     if method == "transferencia"
       redirect_to pedido_path, alert: "Ya no se aceptan transferencias. Cobra con otro método." and return
     end
-    method = nil unless Order::ACCEPTED_PAYMENT_METHODS.include?(method)
+    method = nil unless Order::ACCEPTED_PAYMENT_METHODS.include?(method) || method == "dividido"
 
     extra = {}
+    if method == "dividido"
+      methods = Array(params[:split_methods]).map(&:to_s)
+      amounts = Array(params[:split_amounts]).map { |a| (a.to_s.gsub(",", ".").to_d rescue 0.to_d) }
+      splits = methods.zip(amounts)
+                      .select { |m, a| Order::SPLIT_METHODS.include?(m) && a.to_d > 0 }
+                      .map { |m, a| { "method" => m, "amount" => a.round(2).to_s } }
+      if splits.size < 2
+        redirect_to pedido_path, alert: "El pago dividido necesita al menos dos montos."
+        return
+      end
+      paid = splits.sum { |s| s["amount"].to_d }
+      if paid != @order.total.to_d
+        diff = @order.total.to_d - paid
+        msg = diff > 0 ? "Faltan $#{format('%.2f', diff)}" : "Sobran $#{format('%.2f', -diff)}"
+        redirect_to pedido_path, alert: "#{msg}: los montos suman $#{format('%.2f', paid)} y el total es $#{format('%.2f', @order.total)}."
+        return
+      end
+      extra = { payment_splits: splits }
+    end
+
     if method == "efectivo" && params[:cash_received].present?
       cash = params[:cash_received].to_s.gsub(",", ".").to_d rescue 0.to_d
       if cash < @order.total.to_d
@@ -167,7 +187,8 @@ class CartsController < ApplicationController
 
     @order.complete!(payment_method: method, **extra)
 
-    notice = "Pedido cobrado: $#{format("%.2f", @order.total)}#{method ? " (#{method})" : ""}."
+    label = @order.split_summary || method
+    notice = "Pedido cobrado: $#{format("%.2f", @order.total)}#{label ? " (#{label})" : ""}."
     if method == "dolares" && @order.usd_change_mxn
       notice += " Cambio: $#{format('%.2f', @order.usd_change_mxn)} MXN."
     end

@@ -1,0 +1,49 @@
+<%
+  split_labels = { "efectivo" => "💵 Efectivo", "tarjeta" => "💳 Tarjeta","dolares" => "💲 Dólares (en MXN)" }
+%>
+<dialog id="split-pay" class="cmz cash-dialog split-dialog" data-controller="split"
+        data-split-total-value="<%= order.total.to_f %>" data-split-rate-value="<%= usd_rate.to_f %>">
+  <%= form_with url: checkout_cart_path(payment_method: "dividido"), method: :post, local: true, class: "cmz-form" do %>
+    <header class="cmz-head">
+      <h2 class="cmz-title">Pago dividido</h2>
+      <button type="button" class="cmz-close" onclick="document.getElementById('split-pay').close()" aria-label="Cerrar">×</button>
+    </header>
+
+    <div class="cmz-body cash-body">
+      <div class="cash-row">
+        <span class="cash-row-label">Total a cobrar</span>
+        <strong class="cash-row-value">$<%= format('%.2f', order.total) %></strong>
+      </div>
+
+      <div class="split-rows" data-split-target="rows"></div>
+
+      <template data-split-target="template">
+        <div class="split-row">
+          <select name="split_methods[]" class="split-method" data-action="change->split#recalc">
+            <% Order::SPLIT_METHODS.each do |m| %>
+              <option value="<%= m %>"><%= split_labels[m] %></option>
+            <% end %>
+          </select>
+          <input type="number" step="0.01" min="0" name="split_amounts[]" placeholder="0.00"
+                 inputmode="decimal" class="split-amount" data-action="input->split#recalc">
+          <button type="button" class="split-fill" data-action="click->split#fill" title="Poner lo que falta">Resto</button>
+          <button type="button" class="split-del" data-action="click->split#removeRow" aria-label="Quitar">×</button>
+          <small class="split-usd"></small>
+        </div>
+      </template>
+
+      <button type="button" class="split-add" data-action="click->split#addRow">+ Agregar otro método</button>
+
+      <div class="cash-row cash-row--change">
+        <span class="cash-row-label">Falta</span>
+        <strong class="cash-row-value" data-split-target="remaining">$0.00</strong>
+      </div>
+
+      <p class="cash-hint" data-split-target="hint">Elige el método y monto de cada parte.</p>
+    </div>
+
+    <footer class="cmz-foot cash-foot">
+      <button type="submit" class="auth-button cash-submit" data-split-target="submit" disabled>Confirmar cobro</button>
+    </footer>
+  <% end %>
+</dialog>

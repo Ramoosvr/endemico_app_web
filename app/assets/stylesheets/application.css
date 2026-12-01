@@ -4341,6 +4341,63 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .cash-foot { padding: 14px 22px 20px; display: flex; justify-content: flex-end; }
 .cash-submit { min-width: 200px; }
 
+/* Pago dividido */
+.cart-pay-btn--split { background: #6b4f3a; grid-column: 1 / -1; }
+.split-dialog { width: min(560px, 94vw); }
+.split-rows { display: grid; gap: 10px; }
+.split-row {
+  display: grid;
+  grid-template-columns: 1fr 130px auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.split-method,
+.split-amount {
+  background: var(--paper);
+  border: 1px solid rgba(43, 26, 16, .14);
+  border-radius: 12px;
+  padding: 12px 12px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--coffee);
+  min-height: 48px;
+  width: 100%;
+}
+.split-amount {
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.split-method:focus,
+.split-amount:focus {
+  outline: none;
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 3px rgba(196, 115, 76, .14);
+}
+.split-fill,
+.split-del,
+.split-add {
+  background: var(--paper);
+  border: 1px solid rgba(43, 26, 16, .14);
+  border-radius: 999px;
+  font-family: inherit;
+  color: var(--coffee);
+  cursor: pointer;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.split-fill { padding: 0 14px; font-size: 13px; }
+.split-del  { width: 44px; font-size: 20px; line-height: 1; }
+.split-add  { justify-self: start; padding: 0 16px; font-size: 13px; }
+.split-fill:hover,
+.split-del:hover,
+.split-add:hover {
+  border-color: var(--terracotta);
+  color: var(--terracotta-dark);
+}
+.split-usd { grid-column: 1 / -1; font-size: 12px; color: var(--ink-mute); }
+.split-usd:empty { display: none; }
+
 /* =========================================================
    API TOKENS · admin panel
    ========================================================= */

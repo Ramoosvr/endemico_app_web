@@ -68,11 +68,14 @@
               method: :post, class: "cart-pay-btn cart-pay-btn--card cart-pay-btn--lg" %>
         <button type="button" class="cart-pay-btn cart-pay-btn--usd cart-pay-btn--lg"
                 onclick="document.getElementById('usd-pay').showModal()">💲 Dólares</button>
+        <button type="button" class="cart-pay-btn cart-pay-btn--split cart-pay-btn--lg"
+                onclick="document.getElementById('split-pay').showModal()">➗ Pago dividido</button>
       </div>
     </footer>
 
     <%= render "cash_modal", order: @order %>
     <%= render "usd_modal", order: @order, usd_rate: usd_rate %>
+    <%= render "split_modal", order: @order, usd_rate: usd_rate %>
   <% else %>
     <div class="ped-empty">
       <h2>Sin pedido abierto</h2>

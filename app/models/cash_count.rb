@@ -51,8 +51,9 @@ class CashCount < ApplicationRecord
     orders = Order.completed.where(completed_at: range)
     totals = Order::PAYMENT_METHODS.to_h { |m| [ m, 0.to_d ] }
     orders.each do |o|
-      key = o.payment_method.presence
-      totals[key] += o.total if key && totals.key?(key)
+      o.amounts_by_method.each do |key, amount|
+        totals[key] += amount if totals.key?(key)
+      end
     end
     totals.merge(total: orders.sum(&:total))
   end

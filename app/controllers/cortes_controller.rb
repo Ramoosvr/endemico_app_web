@@ -82,7 +82,7 @@ class CortesController < ApplicationController
             order.completed_at.to_date.iso8601,
             order.completed_at.strftime("%H:%M"),
             order.user&.name,
-            order.payment_method.to_s,
+            order.split_summary || order.payment_method.to_s,
             item.product.name,
             item.quantity,
             format("%.2f", item.unit_price),
@@ -159,9 +159,12 @@ class CortesController < ApplicationController
     tally = Order::PAYMENT_METHODS.to_h { |m| [ m, 0.to_d ] }
     tally["sin registrar"] = 0.to_d
     orders.each do |o|
-      key = o.payment_method.presence || "sin registrar"
-      tally[key] ||= 0.to_d
-      tally[key] += o.total
+      amounts = o.amounts_by_method
+      amounts = { "sin registrar" => o.total } if amounts.empty?
+      amounts.each do |key, amount|
+        tally[key] ||= 0.to_d
+        tally[key] += amount
+      end
     end
     tally.reject { |_, v| v.zero? }
   end

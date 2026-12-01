@@ -1,9 +1,12 @@
 class Order < ApplicationRecord
   STATUSES = %w[open completed cancelled refunded].freeze
-  PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía].freeze
+  PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía dividido].freeze
   # Methods offered for new charges and edits. "transferencia" stays valid in
   # PAYMENT_METHODS so past sales keep showing in reports and cortes.
-  ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia]).freeze
+  # "dividido" is charged through its own form (with payment_splits), so it is
+  # not offered as a plain method.
+  ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia dividido]).freeze
+  SPLIT_METHODS = %w[efectivo tarjeta dolares].freeze
 
   belongs_to :user
   belongs_to :refunded_by_user, class_name: "User", optional: true
@@ -23,7 +26,25 @@ class Order < ApplicationRecord
     update!(total: order_items.sum(:line_total))
   end
 
-  def complete!(payment_method: nil, usd_received: nil, usd_rate: nil, cash_received: nil)
+  # Monto cobrado por método. Para pagos divididos reparte según payment_splits.
+  def amounts_by_method
+    if payment_method == "dividido" && payment_splits.present?
+      payment_splits.each_with_object(Hash.new(0.to_d)) do |s, h|
+        h[s["method"]] += s["amount"].to_d
+      end
+    elsif payment_method.present?
+      { payment_method => total.to_d }
+    else
+      {}
+    end
+  end
+
+  def split_summary
+    return nil unless payment_method == "dividido" && payment_splits.present?
+    payment_splits.map { |s| "#{s['method']} $#{format('%.2f', s['amount'].to_d)}" }.join(" + ")
+  end
+
+  def complete!(payment_method: nil, usd_received: nil, usd_rate: nil, cash_received: nil, payment_splits: nil)
     transaction do
       order_items.includes(
         :removed_ingredients,
@@ -42,6 +63,7 @@ class Order < ApplicationRecord
       attrs[:usd_received]   = usd_received   if usd_received.present?
       attrs[:usd_rate]       = usd_rate       if usd_rate.present?
       attrs[:cash_received]  = cash_received  if cash_received.present?
+      attrs[:payment_splits] = payment_splits if payment_splits.present?
       update!(attrs)
     end
   end
