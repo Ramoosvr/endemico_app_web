@@ -3,6 +3,10 @@ class PruebasController < ApplicationController
     @products = Product.active.includes(:product_ingredients, option_groups: :option_choices)
                         .order(:kind, :name)
                         .group_by(&:kind)
+    # Bebidas en las mismas secciones y orden que el POS.
+    @bebidas_by_subkind = (@products["bebida"] || [])
+                            .group_by { |p| p.subkind.presence || "otro" }
+                            .sort_by { |sub, _| MainController::BEBIDA_SUBKIND_ORDER.index(sub) || 99 }
 
     @recent = Order.where(payment_method: "cortesía")
                    .where("completed_at >= ?", 30.days.ago)
