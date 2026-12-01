@@ -1,0 +1,113 @@
+<% content_for :title, "Entradas · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Llegó mercancía", active: :entradas, zone: (admin? ? :backoffice : :frontoffice) %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>Registrar lo que llegó</h2>
+      <p>Elige la sección, el insumo y la marca de las listas, y escribe cuánto llegó. Se suma al stock y Matriz se actualiza sola en menos de un minuto. No hace falta tocar el Excel.</p>
+    </section>
+
+    <%= form_with url: entradas_path, method: :post, local: true, class: "insumo-form entrada-form",
+                  data: { controller: "entrada", entrada_catalog_value: @catalog.to_json,
+                          entrada_selected_value: @selected_section.to_s } do %>
+      <label class="insumo-field">
+        <span>1 · Sección</span>
+        <select name="section" required data-entrada-target="section" data-action="entrada#pickSection">
+          <option value="">Elige la sección…</option>
+          <% @catalog.each do |s| %>
+            <option value="<%= s[:section] %>"><%= s[:section] %></option>
+          <% end %>
+        </select>
+      </label>
+
+      <label class="insumo-field">
+        <span>2 · Insumo</span>
+        <select name="ingredient_id" required disabled data-entrada-target="item" data-action="entrada#pickItem">
+          <option value="">Primero elige la sección</option>
+        </select>
+      </label>
+
+      <label class="insumo-field">
+        <span>3 · Marca</span>
+        <select name="brand" required disabled data-entrada-target="brand" data-action="entrada#refresh">
+          <option value="">Primero elige el insumo</option>
+        </select>
+      </label>
+
+      <p class="entrada-stock" data-entrada-target="stock" hidden></p>
+
+      <div class="insumo-field-row">
+        <label class="insumo-field">
+          <span>4 · Cantidad que llegó</span>
+          <input type="number" name="amount" step="0.001" min="0.001" max="100000" required disabled
+                 inputmode="decimal" placeholder="0" data-entrada-target="amount" data-action="input->entrada#refresh">
+        </label>
+        <label class="insumo-field">
+          <span>En</span>
+          <select name="mode" disabled data-entrada-target="mode" data-action="entrada#refresh"></select>
+        </label>
+      </div>
+
+      <label class="insumo-field">
+        <span>Nota (opcional)</span>
+        <input type="text" name="note" maxlength="120" placeholder="ej. compra Costco" data-entrada-target="note">
+      </label>
+
+      <div class="insumo-form-actions">
+        <button type="button" class="insumo-submit" disabled data-entrada-target="review" data-action="entrada#review">Revisar y registrar</button>
+      </div>
+
+      <dialog class="cmz cname-dialog" data-entrada-target="dialog">
+        <div class="cmz-form cname-form">
+          <header class="cmz-head">
+            <h2 class="cmz-title">¿Está bien?</h2>
+            <button type="button" class="cmz-close" data-action="entrada#close" aria-label="Cerrar">×</button>
+          </header>
+          <div class="cmz-body cname-body entrada-confirm" data-entrada-target="summary"></div>
+          <footer class="cmz-foot cname-foot entrada-confirm-foot">
+            <button type="button" class="insumo-btn" data-action="entrada#close">Cambiar algo</button>
+            <button type="submit" class="auth-button cname-submit" data-turbo-submits-with="Guardando…">Sí, sumar al stock</button>
+          </footer>
+        </div>
+      </dialog>
+    <% end %>
+
+    <section>
+      <div class="corte-section-head"><h2>Últimas entradas</h2></div>
+      <% if @entries.empty? %>
+        <p class="pos-empty">Todavía no hay entradas registradas.</p>
+      <% else %>
+        <table class="pruebas-table entrada-table">
+          <thead>
+            <tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th>Quién</th><th>Nota</th><% if admin? %><th></th><% end %></tr>
+          </thead>
+          <tbody>
+            <% @entries.each do |m| %>
+              <% annulled = @annulled.include?(m.id) %>
+              <tr class="<%= "entrada-annulled" if annulled %>">
+                <td><%= l(m.created_at.in_time_zone, format: "%d/%m %H:%M") %></td>
+                <td><%= m.ingredient.name %></td>
+                <td>+<%= number_with_precision(m.quantity, precision: 3, strip_insignificant_zeros: true, delimiter: ",") %> <%= m.ingredient.unit %></td>
+                <td><%= m.user&.name || "—" %></td>
+                <td><%= m.note.presence || "—" %><%= " · ANULADA" if annulled %></td>
+                <% if admin? %>
+                  <td>
+                    <% unless annulled %>
+                      <%= button_to "Anular", anular_entrada_path(m), method: :post, class: "insumo-btn",
+                                    form: { data: { turbo_confirm: "¿Anular esta entrada? Se restan #{m.quantity.to_f.round(3)} #{m.ingredient.unit} de #{m.ingredient.name}." } } %>
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
+  </div>
+</div>

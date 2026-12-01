@@ -7,7 +7,8 @@
     [ "pendientes",  pendientes_path,     :pendientes ],
     [ "caja",        new_cash_count_path, :caja ],
     [ "pruebas",     pruebas_path,        :pruebas ],
-    [ "merma",       merma_path,          :merma ]
+    [ "merma",       merma_path,          :merma ],
+    [ "entradas",    entradas_path,       :entradas ]
   ]
   front_links << [ "corte", corte_path,    :corte ]   if admin?
   front_links << [ "stock", insumos_path,  :insumos ] if admin?
@@ -18,6 +19,7 @@
     [ "pruebas",      pruebas_path,       :pruebas ],
     [ "devoluciones", devoluciones_path,  :devoluciones ],
     [ "merma",        merma_path,         :merma ],
+    [ "entradas",     entradas_path,      :entradas ],
     [ "caja",         cash_counts_path,   :caja ],
     [ "reportes",     reportes_path,      :reportes ],
     [ "análisis",     analisis_path,      :analisis ],

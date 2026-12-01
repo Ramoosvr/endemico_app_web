@@ -36,6 +36,10 @@ Rails.application.routes.draw do
   get  "merma" => "mermas#index",  as: :merma
   post "merma" => "mermas#create"
 
+  get  "entradas"             => "entradas#index",  as: :entradas
+  post "entradas"             => "entradas#create"
+  post "entradas/:id/anular"  => "entradas#anular", as: :anular_entrada
+
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
 
   get  "caja"        => "cash_counts#index",  as: :cash_counts
