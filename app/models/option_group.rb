@@ -5,7 +5,11 @@ class OptionGroup < ApplicationRecord
   belongs_to :product
   has_many :option_choices, -> { where(active: true).order(:position, :id) }, dependent: :destroy, inverse_of: :option_group
 
-  accepts_nested_attributes_for :option_choices, allow_destroy: true, reject_if: :all_blank
+  # The form always sends empty "Nueva opción" rows with a price of 0 and an
+  # unchecked "default" box, so :all_blank would keep them. A new row with no
+  # name is just an unused blank row.
+  accepts_nested_attributes_for :option_choices, allow_destroy: true,
+                                reject_if: ->(attrs) { attrs["id"].blank? && attrs["name"].to_s.strip.blank? }
 
   validates :name, presence: true
   validates :selection_mode, inclusion: { in: SELECTION_MODES }
