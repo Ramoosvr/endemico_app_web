@@ -60,6 +60,7 @@ class CashCount < ApplicationRecord
         totals[key] += amount if totals.key?(key)
       end
     end
-    totals.merge(total: orders.sum(&:total))
+    # Views read @sales[:efectivo]; keys are strings, so allow both.
+    totals.merge("total" => orders.sum(&:total)).with_indifferent_access
   end
 end
