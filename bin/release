@@ -1,0 +1,13 @@
+#!/bin/bash -e
+# Fly release step (fly.toml [deploy] release_command).
+# Live must only be published by the GitHub "Fly Deploy" workflow, which
+# builds main with DEPLOY_SOURCE=github-main. A `fly deploy` run from someone's
+# computer builds without it, so it stops here and live keeps the version it
+# had. This is what kept overwriting each other's changes (28 and 30 Nov).
+if [ "${DEPLOY_SOURCE}" != "github-main" ]; then
+  echo "DEPLOY RECHAZADO: esta versión no viene de GitHub (main)."
+  echo "Live no cambió. Para publicar: abre un PR a main y mézclalo; GitHub publica solo."
+  exit 1
+fi
+echo "Deploy desde GitHub main (commit ${GIT_SHA:-desconocido})."
+exec ./bin/rails db:prepare
