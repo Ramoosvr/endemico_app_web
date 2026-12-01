@@ -6,24 +6,38 @@
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
+  <% v = @valuation %>
+  <% money = ->(x) { "$" + number_with_delimiter(format("%.2f", x.abs)) } %>
+  <% loaded_label = v.loaded_at && "#{v.loaded_at.day} #{%w[ene feb mar abr may jun jul ago sep oct nov dic][v.loaded_at.month - 1]}, #{v.loaded_at.strftime("%-I:%M %p")}" %>
   <section class="corte-metrics">
     <div class="corte-metric corte-metric--primary">
       <span class="corte-metric-label">valor en stock (tiempo real)</span>
-      <strong class="corte-metric-value">$<%= format("%.2f", @current_value) %></strong>
+      <strong class="corte-metric-value"><%= money.(v.current) %></strong>
     </div>
     <div class="corte-metric">
-      <span class="corte-metric-label">inventario inicial</span>
-      <strong class="corte-metric-value">$<%= format("%.2f", @initial_value) %></strong>
+      <span class="corte-metric-label">inventario inicial<%= " · #{loaded_label}" if loaded_label %></span>
+      <strong class="corte-metric-value"><%= money.(v.initial) %></strong>
     </div>
     <div class="corte-metric">
-      <span class="corte-metric-label">consumido</span>
-      <strong class="corte-metric-value">$<%= format("%.2f", @consumed_value) %></strong>
+      <span class="corte-metric-label">consumido a costo</span>
+      <strong class="corte-metric-value"><%= money.(v.sales) %></strong>
     </div>
     <div class="corte-metric">
       <span class="corte-metric-label">debajo del mínimo</span>
       <strong class="corte-metric-value"><%= @below_min_count %></strong>
     </div>
   </section>
+  <% if v.loaded_at %>
+    <p class="stock-valuation-note">
+      Desde la carga inicial, a costo:
+      merma <%= money.(v.merma) %> ·
+      conteos <%= v.adjustments.negative? ? "−" : "+" %><%= money.(v.adjustments) %> ·
+      llegó producto +<%= money.(v.entries) %>
+      <% if v.unrecorded.abs >= 1 %>
+        · cambios sin registro <%= v.unrecorded.negative? ? "−" : "+" %><%= money.(v.unrecorded) %>
+      <% end %>
+    </p>
+  <% end %>
 
   <div class="insumos-layout">
     <section class="insumos-list">

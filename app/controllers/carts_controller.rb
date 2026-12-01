@@ -115,10 +115,16 @@ class CartsController < ApplicationController
   end
 
   def remove_item
-    item = @order.order_items.find(params[:id])
+    item = @order.order_items.find_by(id: params[:id])
+    # Another iPad (or an old tab) may have already charged or removed it.
+    unless item
+      redirect_back fallback_location: pedido_path, alert: "Ese producto ya no estaba en el pedido. Revisa la lista de nuevo."
+      return
+    end
+
     item.destroy
     @order.recalc_total!
-    redirect_to main_path, notice: "Artículo quitado."
+    redirect_back fallback_location: main_path, notice: "Artículo quitado."
   end
 
   def checkout
