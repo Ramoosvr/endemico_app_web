@@ -4826,6 +4826,14 @@ html, body { overflow-x: hidden; }
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
 }
+.pruebas-subgroup-title {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--coffee);
+  letter-spacing: .02em;
+}
+.pruebas-section h3 + .pruebas-subgroup-title { margin-top: 4px; }
 .pruebas-card {
   background: var(--paper);
   border: 1px solid rgba(43, 26, 16, .12);

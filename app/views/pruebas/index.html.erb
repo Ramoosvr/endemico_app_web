@@ -17,8 +17,11 @@
       <% next if items.empty? %>
       <section class="pruebas-section">
         <h3><%= kind.capitalize %></h3>
+        <% groups = kind == "bebida" ? @bebidas_by_subkind : [ [ nil, items ] ] %>
+        <% groups.each do |sub, group_items| %>
+        <% if sub %><h4 class="pruebas-subgroup-title"><%= Product::SUBKIND_LABELS[sub] || "Otros" %></h4><% end %>
         <div class="pruebas-grid">
-          <% items.each do |p| %>
+          <% group_items.each do |p| %>
             <div class="pruebas-card">
               <div class="pruebas-card-name"><%= p.name %></div>
               <div class="pruebas-card-price">$<%= format("%.2f", p.price) %></div>
@@ -37,6 +40,7 @@
             </div>
           <% end %>
         </div>
+        <% end %>
       </section>
     <% end %>
 
