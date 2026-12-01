@@ -60,6 +60,26 @@
         </div>
       </section>
 
+      <section class="caja-grid-section">
+        <h3 class="caja-section-title">Dólares en caja (USD)</h3>
+        <div class="caja-grid">
+          <% CashCount::USD_DENOMINATIONS.each do |denom| %>
+            <label class="caja-cell">
+              <span class="caja-cell-denom">US$<%= denom %></span>
+              <%= f.number_field "usd#{denom}",
+                    value: @cash_count.public_send("usd#{denom}").to_i,
+                    min: 0,
+                    step: 1,
+                    inputmode: "numeric",
+                    placeholder: "0",
+                    class: "caja-cell-input",
+                    data: { denom: denom, cash_count_target: "usdInput", action: "input->cash-count#recalc" } %>
+              <span class="caja-cell-sub" data-cash-count-target="usdSubtotal" data-denom="<%= denom %>">US$0</span>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
       <% if @kind == "cierre" %>
         <section class="caja-sold-section">
           <h3 class="caja-section-title">Montos vendidos en el turno</h3>
@@ -96,6 +116,10 @@
         <div class="caja-total">
           <span>Efectivo en caja</span>
           <strong data-cash-count-target="total">$0.00</strong>
+        </div>
+        <div class="caja-total">
+          <span>Dólares en caja</span>
+          <strong data-cash-count-target="usdTotal">US$0.00</strong>
         </div>
         <%= f.submit "Guardar corte de #{@kind == "apertura" ? "entrada" : "cierre"}", class: "auth-button caja-submit" %>
       </footer>

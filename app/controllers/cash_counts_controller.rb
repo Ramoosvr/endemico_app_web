@@ -50,7 +50,8 @@ class CashCountsController < ApplicationController
     permitted = [
       :kind, :shift, :notes,
       :sold_cash, :sold_card, :sold_usd, :sold_transfer
-    ] + CashCount::DENOMINATIONS.map { |d| :"d#{d}" }
+    ] + CashCount::DENOMINATIONS.map { |d| :"d#{d}" } +
+      CashCount::USD_DENOMINATIONS.map { |d| :"usd#{d}" }
     params.require(:cash_count).permit(*permitted)
   end
 end

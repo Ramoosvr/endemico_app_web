@@ -24,6 +24,18 @@
         <div class="caja-detail-total">Total efectivo: <strong>$<%= format('%.2f', @cash_count.total) %></strong></div>
       </section>
 
+      <section class="caja-detail-section">
+        <h3>Dólares contados</h3>
+        <ul class="caja-detail-denoms">
+          <% CashCount::USD_DENOMINATIONS.each do |d| %>
+            <% qty = @cash_count.public_send("usd#{d}").to_i %>
+            <% next if qty.zero? %>
+            <li><strong>US$<%= d %></strong> × <%= qty %> = <span>US$<%= format('%.2f', qty * d) %></span></li>
+          <% end %>
+        </ul>
+        <div class="caja-detail-total">Total dólares: <strong>US$<%= format('%.2f', @cash_count.total_usd || 0) %></strong></div>
+      </section>
+
       <% if @cash_count.kind == "cierre" %>
         <section class="caja-detail-section">
           <h3>Montos vendidos</h3>

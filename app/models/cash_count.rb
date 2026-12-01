@@ -3,6 +3,7 @@ class CashCount < ApplicationRecord
   SHIFTS = %w[manana tarde].freeze
   SHIFT_LABELS = { "manana" => "Mañana (6:00 – 14:00)", "tarde" => "Tarde (14:00 – 21:00)" }.freeze
   DENOMINATIONS = [ 1, 2, 5, 10, 20, 50, 100, 200, 500 ].freeze
+  USD_DENOMINATIONS = [ 1, 5, 10, 20, 50, 100 ].freeze
 
   belongs_to :user
 
@@ -10,6 +11,9 @@ class CashCount < ApplicationRecord
   validates :shift, inclusion: { in: SHIFTS }, allow_nil: true
   DENOMINATIONS.each do |d|
     validates :"d#{d}", numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  end
+  USD_DENOMINATIONS.each do |d|
+    validates :"usd#{d}", numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   end
 
   before_save :recalc_total
@@ -20,6 +24,7 @@ class CashCount < ApplicationRecord
 
   def recalc_total
     self.total = DENOMINATIONS.sum { |d| public_send("d#{d}").to_i * d }
+    self.total_usd = USD_DENOMINATIONS.sum { |d| public_send("usd#{d}").to_i * d }
   end
 
   def kind_label
