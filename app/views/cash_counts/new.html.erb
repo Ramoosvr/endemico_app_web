@@ -81,16 +81,39 @@
       </section>
 
       <% if @kind == "cierre" %>
+        <section class="caja-sold-section caja-reparto" data-controller="corte-sobre"
+                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>">
+          <h3 class="caja-section-title">Reparto del efectivo</h3>
+          <div class="caja-reparto-grid">
+            <label class="caja-sold-field">
+              <span>💵 Venta total en efectivo</span>
+              <%= f.number_field :sold_cash, step: "0.01", min: 0, placeholder: "0.00", required: true,
+                    value: (@cash_count.sold_cash unless @cash_count.new_record? && @cash_count.sold_cash.to_d.zero?),
+                    class: "caja-sold-input",
+                    data: { corte_sobre_target: "venta", action: "input->corte-sobre#recalc" } %>
+            </label>
+            <div class="caja-sold-field">
+              <span>🏦 Se queda de fondo</span>
+              <strong class="caja-reparto-fondo" data-corte-sobre-target="fondo">$<%= number_with_delimiter(CashCount::FONDO.to_i) %>.00</strong>
+            </div>
+            <label class="caja-sold-field">
+              <span>✉️ Va en el sobre</span>
+              <%= f.number_field :cash_sobre, step: "0.01", min: 0, placeholder: "0.00", required: true,
+                    class: "caja-sold-input",
+                    data: { corte_sobre_target: "sobre", action: "input->corte-sobre#recalc" } %>
+            </label>
+          </div>
+          <p class="caja-reparto-hint" data-corte-sobre-target="hint">
+            Escribe la venta total en efectivo. Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
+          </p>
+        </section>
+
         <section class="caja-sold-section">
           <h3 class="caja-section-title">Montos vendidos en el turno</h3>
           <% if @sales %>
             <p class="caja-sold-sys">Sistema: efectivo $<%= format('%.2f', @sales[:efectivo] || 0) %> · tarjeta $<%= format('%.2f', @sales[:tarjeta] || 0) %> · dólares $<%= format('%.2f', @sales[:dolares] || 0) %> · transferencia $<%= format('%.2f', @sales[:transferencia] || 0) %></p>
           <% end %>
           <div class="caja-sold-grid">
-            <label class="caja-sold-field">
-              <span>💵 Efectivo</span>
-              <%= f.number_field :sold_cash, step: "0.01", min: 0, placeholder: "0.00", class: "caja-sold-input" %>
-            </label>
             <label class="caja-sold-field">
               <span>💳 Tarjeta</span>
               <%= f.number_field :sold_card, step: "0.01", min: 0, placeholder: "0.00", class: "caja-sold-input" %>
