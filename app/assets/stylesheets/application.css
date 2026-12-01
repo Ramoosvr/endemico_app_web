@@ -5148,3 +5148,18 @@ html, body { overflow-x: hidden; }
 }
 .pos-confirm-no  { background: transparent; border: 1px solid rgba(43, 26, 16, .2); color: var(--ink, #2b1a10); }
 .pos-confirm-yes { background: var(--terracotta, #b5532f); border: 0; color: #fff; }
+
+/* Llegó mercancía (entradas) */
+.entrada-form { max-width: 560px; width: 100%; background: var(--paper); border-radius: 14px; padding: 18px 20px; box-sizing: border-box; }
+.entrada-form .insumo-field select, .entrada-form .insumo-field input { font-size: 17px; padding: 12px 14px; }
+.entrada-form .insumo-field select:disabled, .entrada-form .insumo-field input:disabled { opacity: .55; }
+.entrada-form .insumo-submit { padding: 14px; font-size: 17px; }
+.entrada-form .insumo-submit:disabled { opacity: .45; cursor: default; }
+.entrada-stock { margin: -4px 0 0; font-size: 13px; color: var(--ink-mute); }
+.entrada-confirm { font-size: 17px; line-height: 1.5; color: var(--coffee); }
+.entrada-confirm p { margin: 0 0 6px; }
+.entrada-warn { color: var(--danger-text, #a33); font-weight: 600; }
+.entrada-confirm-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+.entrada-table .button_to { margin: 0; }
+.entrada-annulled td { color: var(--ink-mute); text-decoration: line-through; }
+.entrada-annulled td:nth-child(5) { text-decoration: none; }
