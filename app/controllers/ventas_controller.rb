@@ -1,0 +1,83 @@
+# Ventas por día: totals by payment method, the last two weeks, and which
+# products sold most and least in each shift. Refunded orders are not sales,
+# and cortesías count apart (they bring no money).
+class VentasController < ApplicationController
+  before_action :require_admin!
+
+  METHODS = %w[efectivo tarjeta dolares transferencia].freeze
+  METHOD_LABELS = { "efectivo" => "Efectivo", "tarjeta" => "Tarjeta",
+                    "dolares" => "Dólares", "transferencia" => "Transferencia" }.freeze
+  HISTORY_DAYS = 14
+  RANK_SIZE = 5
+
+  def index
+    @day = parse_day(params[:dia]) || Time.zone.today
+    orders = completed_in(@day.all_day).includes(order_items: :product).to_a
+    paid = orders.reject { |o| o.payment_method == "cortesía" }
+
+    @summary = summarize(paid)
+    @courtesies = orders.count { |o| o.payment_method == "cortesía" }
+    @usd_received = paid.select { |o| o.payment_method == "dolares" }.sum { |o| o.usd_received.to_d }
+
+    @shifts = CashCount::SHIFTS.map do |shift|
+      list = paid.select { |o| shift_of(o) == shift }
+      ranking = product_ranking(list)
+      { key: shift, label: CashCount::SHIFT_LABELS[shift], total: list.sum { |o| o.total.to_d },
+        orders: list.size, top: ranking.first(RANK_SIZE),
+        bottom: ranking.size > RANK_SIZE ? ranking.last([ ranking.size - RANK_SIZE, RANK_SIZE ].min).reverse : [] }
+    end
+
+    sold_ids = paid.flat_map { |o| o.order_items.map(&:product_id) }.uniq
+    @not_sold = Product.where(active: true).where.not(id: sold_ids).order(:kind, :name).pluck(:name)
+
+    @history = history
+  end
+
+  private
+
+  def completed_in(range)
+    Order.completed.where(completed_at: range)
+  end
+
+  # Before 14:00 is mañana, after is tarde (same rule as Caja).
+  def shift_of(order)
+    order.completed_at.in_time_zone.hour < 14 ? "manana" : "tarde"
+  end
+
+  def summarize(orders)
+    by_method = Hash.new(0.to_d)
+    orders.each { |o| o.amounts_by_method.each { |m, amount| by_method[m] += amount.to_d } }
+    { total: orders.sum { |o| o.total.to_d }, orders: orders.size, by_method: by_method }
+  end
+
+  def product_ranking(orders)
+    rows = Hash.new { |h, k| h[k] = { qty: 0, amount: 0.to_d } }
+    orders.each do |o|
+      o.order_items.each do |item|
+        row = rows[item.product&.name || "Producto eliminado"]
+        row[:qty] += item.quantity.to_i
+        row[:amount] += item.line_total.to_d
+      end
+    end
+    rows.map { |name, r| r.merge(name: name) }.sort_by { |r| [ -r[:qty], -r[:amount], r[:name] ] }
+  end
+
+  def history
+    from = (Time.zone.today - (HISTORY_DAYS - 1)).beginning_of_day
+    orders = completed_in(from..Time.current)
+             .where("orders.payment_method IS NULL OR orders.payment_method != ?", "cortesía").to_a
+    by_day = orders.group_by { |o| o.completed_at.in_time_zone.to_date }
+    (0...HISTORY_DAYS).map do |i|
+      day = Time.zone.today - i
+      summarize(by_day[day] || []).merge(day: day)
+    end
+  end
+
+  def parse_day(value)
+    return nil if value.blank?
+    day = Date.parse(value.to_s)
+    day > Time.zone.today ? nil : day
+  rescue ArgumentError
+    nil
+  end
+end
