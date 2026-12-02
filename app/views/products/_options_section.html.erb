@@ -24,6 +24,15 @@
               </div>
             </header>
 
+            <% if og.multiple? %>
+              <%# Sandwich "Aderezo": hasta 3, 1 incluido, +$10 cada extra. %>
+              <div class="ogroup-limits">
+                <label>Máximo <%= f.number_field :max_choices, min: 1, step: 1, placeholder: "sin límite" %></label>
+                <label>Incluidos <%= f.number_field :included_choices, min: 0, step: 1 %></label>
+                <label>Cada extra $<%= f.number_field :extra_choice_price, min: 0, step: 0.01 %></label>
+              </div>
+            <% end %>
+
             <ul class="ochoices">
               <% og.option_choices.ordered.each do |oc| %>
                 <%= f.fields_for :option_choices, oc do |cf| %>

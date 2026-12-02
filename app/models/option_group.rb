@@ -13,6 +13,9 @@ class OptionGroup < ApplicationRecord
 
   validates :name, presence: true
   validates :selection_mode, inclusion: { in: SELECTION_MODES }
+  validates :max_choices, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :included_choices, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :extra_choice_price, numericality: { greater_than_or_equal_to: 0 }
 
   scope :ordered, -> { order(:position, :id) }
 
@@ -34,9 +37,23 @@ class OptionGroup < ApplicationRecord
       (required && single? && preselect_first? ? available.first : nil)
   end
 
-  # A required single choice that starts empty: the barista has to pick one.
+  # A required choice that starts empty: the barista has to pick one.
+  # (Required "elegir varias" groups with nothing marked by default too.)
   def must_pick?
-    required && single? && preselected_choice.nil? && option_choices.any?(&:available)
+    return false unless required && option_choices.any?(&:available)
+    return preselected_choice.nil? if single?
+    multiple? && option_choices.none? { |oc| oc.default_selected && oc.available }
+  end
+
+  # "Elegir varias" limits: Sandwich "Aderezo" = up to 3, 1 included, +$10 each extra.
+  def max_picks = (max_choices if multiple? && max_choices.to_i > 0)
+  def charges_extra_picks? = multiple? && extra_choice_price.to_d > 0
+
+  # What the n-th pick (0-based) of this choice costs.
+  def pick_price(choice, index)
+    price = choice.extra_price.to_d
+    price += extra_choice_price.to_d if charges_extra_picks? && index >= included_choices.to_i
+    price
   end
 
   # Required groups go at the top of the pop-up; the rest go under "Extras".
