@@ -12,7 +12,8 @@ class VentasController < ApplicationController
 
   def index
     @day = parse_day(params[:dia]) || Time.zone.today
-    orders = completed_in(@day.all_day).includes(order_items: :product).to_a
+    orders = completed_in(@day.all_day).includes(:user, order_items: :product).to_a
+    @orders = orders.sort_by(&:completed_at).reverse
     paid = orders.reject { |o| o.payment_method == "cortesía" }
 
     @summary = summarize(paid)
@@ -61,6 +62,24 @@ class VentasController < ApplicationController
     end
     rows.map { |name, r| r.merge(name: name) }.sort_by { |r| [ -r[:qty], -r[:amount], r[:name] ] }
   end
+
+  # "Dólares US$20 · cambio $125" / "Efectivo $100 + Tarjeta $50".
+  def method_label(order)
+    case order.payment_method
+    when "dividido"
+      (order.payment_splits || []).map { |s| "#{METHOD_LABELS[s["method"]] || s["method"]} $#{format('%.2f', s["amount"].to_d)}" }.join(" + ")
+    when "dolares"
+      label = "Dólares"
+      label += " US$#{format('%.2f', order.usd_received)}" if order.usd_received.to_d.positive?
+      change = order.usd_change_mxn
+      label += " · cambio $#{format('%.2f', change)}" if change&.positive?
+      label
+    when "cortesía" then "Cortesía"
+    when nil then "Sin registrar"
+    else METHOD_LABELS[order.payment_method] || order.payment_method.capitalize
+    end
+  end
+  helper_method :method_label
 
   def history
     from = (Time.zone.today - (HISTORY_DAYS - 1)).beginning_of_day

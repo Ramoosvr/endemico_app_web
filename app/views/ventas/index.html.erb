@@ -81,6 +81,40 @@
     </details>
   <% end %>
 
+  <section class="rep-table-wrap ven-orders">
+    <h2 class="rep-table-title">Pedidos del día <small>(<%= @orders.size %>)</small></h2>
+    <% if @orders.empty? %>
+      <p class="pos-empty">Sin pedidos este día.</p>
+    <% else %>
+      <table class="rep-table">
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Productos</th>
+            <th>Método de pago</th>
+            <th>Cajero</th>
+            <th class="rep-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @orders.each do |o| %>
+            <tr class="<%= "ven-order--courtesy" if o.payment_method == "cortesía" %>">
+              <td><%= o.completed_at.in_time_zone.strftime("%H:%M") %> <small class="rep-row-id">#<%= o.id %></small></td>
+              <td class="rep-items">
+                <% o.order_items.each do |item| %>
+                  <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %></div>
+                <% end %>
+              </td>
+              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span></td>
+              <td><%= o.user&.name || "—" %></td>
+              <td class="rep-right rep-total"><%= o.payment_method == "cortesía" ? "—" : "$#{number_with_delimiter(format("%.2f", o.total))}" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+
   <section class="rep-table-wrap ven-history">
     <h2 class="rep-table-title">Últimos <%= VentasController::HISTORY_DAYS %> días</h2>
     <table class="rep-table">
