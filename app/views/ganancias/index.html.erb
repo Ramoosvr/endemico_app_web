@@ -1,0 +1,102 @@
+<% content_for :title, "Ganancias · Endémico" %>
+<% money = ->(v) { "#{v.negative? ? "−" : ""}$#{number_with_delimiter(format('%.2f', v.abs))}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Ganancias", active: :ganancias, zone: :backoffice %>
+
+  <section class="rep-filters">
+    <div class="gan-ranges">
+      <% GananciasController::RANGES.each do |key, label| %>
+        <%= link_to label, ganancias_path(rango: key),
+              class: "gan-range #{"gan-range--active" if @range == key || (key == "todo" && @range.nil? && @from.nil? && @to.nil?)}" %>
+      <% end %>
+    </div>
+    <%= form_with url: ganancias_path, method: :get, local: true, class: "rep-filters-form" do %>
+      <label class="rep-filter">
+        <span>Desde</span>
+        <input type="date" name="from" value="<%= @from&.to_date unless @range %>">
+      </label>
+      <label class="rep-filter">
+        <span>Hasta</span>
+        <input type="date" name="to" value="<%= @to&.to_date unless @range %>">
+      </label>
+      <button type="submit" class="rep-filter-submit">Filtrar</button>
+    <% end %>
+  </section>
+
+  <section class="rep-summary">
+    <div class="rep-summary-card">
+      <span class="rep-summary-label">Vendido</span>
+      <strong class="rep-summary-value"><%= money.(@totals[:income]) %></strong>
+      <small><%= @totals[:sold] %> piezas cobradas</small>
+    </div>
+    <div class="rep-summary-card">
+      <span class="rep-summary-label">Nos costó</span>
+      <strong class="rep-summary-value"><%= money.(@totals[:cost]) %></strong>
+      <small>Incluye <%= @totals[:given] %> cortesías</small>
+    </div>
+    <div class="rep-summary-card rep-summary-card--money">
+      <span class="rep-summary-label"><%= @totals[:profit].negative? ? "Perdido" : "Ganado" %></span>
+      <strong class="rep-summary-value <%= "gan-neg" if @totals[:profit].negative? %>"><%= money.(@totals[:profit]) %></strong>
+      <small><%= @totals[:margin] ? "Margen #{@totals[:margin]}%" : "Sin ventas" %></small>
+    </div>
+  </section>
+
+  <% if @missing_cost.positive? %>
+    <div class="pos-flash pos-flash--error gan-warn">
+      <%= @missing_cost %> <%= @missing_cost == 1 ? "producto vendido no tiene" : "productos vendidos no tienen" %> costo capturado:
+      su ganancia sale igual a lo vendido. Ponles costo en <%= link_to "Productos", stock_path %>.
+    </div>
+  <% end %>
+
+  <% @sections.each do |sec| %>
+    <section class="rep-table-wrap gan-section">
+      <h2 class="rep-table-title">
+        <%= sec[:label] %>
+        <small><%= money.(sec[:totals][:profit]) %> <%= sec[:totals][:profit].negative? ? "perdido" : "ganado" %></small>
+      </h2>
+      <table class="rep-table gan-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th class="rep-right">Costo c/u</th>
+            <th class="rep-right">Precio</th>
+            <th class="rep-right">Vendidos</th>
+            <th class="rep-right">Cortesías</th>
+            <th class="rep-right">Vendido</th>
+            <th class="rep-right">Nos costó</th>
+            <th class="rep-right">Ganancia</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% sec[:rows].each do |r| %>
+            <% p = r[:product] %>
+            <% idle = (r[:sold] + r[:given]).zero? %>
+            <tr class="<%= "gan-row--idle" if idle %>">
+              <td>
+                <strong><%= p.name %></strong>
+                <% unless p.active %><small class="rep-row-id">oculto</small><% end %>
+              </td>
+              <td class="rep-right">
+                <% if r[:no_cost] %><span class="gan-nocost">sin costo</span><% else %><%= money.(p.cost.to_d) %><% end %>
+              </td>
+              <td class="rep-right"><%= money.(p.price.to_d) %></td>
+              <td class="rep-right"><%= r[:sold] %></td>
+              <td class="rep-right"><%= r[:given].zero? ? "—" : r[:given] %></td>
+              <td class="rep-right"><%= money.(r[:income]) %></td>
+              <td class="rep-right"><%= money.(r[:cost]) %></td>
+              <td class="rep-right rep-total <%= r[:profit].negative? ? "gan-neg" : (r[:profit].positive? ? "gan-pos" : "") %>">
+                <%= idle ? "—" : money.(r[:profit]) %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+
+  <p class="gan-note">
+    Ganancia = lo cobrado − (piezas vendidas + cortesías) × costo actual del producto.
+    No resta mermas ni gastos fijos. Los extras cobrados cuentan como venta.
+  </p>
+</div>
