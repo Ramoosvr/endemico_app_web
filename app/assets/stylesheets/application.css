@@ -5322,3 +5322,17 @@ html, body { overflow-x: hidden; }
   .caja-reparto-grid,
   .caja-detail-reparto { grid-template-columns: 1fr; }
 }
+
+/* ─── Ganancias por producto ─── */
+.gan-ranges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.gan-range { padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(43,26,16,.15); color: var(--coffee); text-decoration: none; font-size: 13px; }
+.gan-range:hover { border-color: var(--terracotta); }
+.gan-range--active { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
+.gan-section { margin-top: 22px; }
+.gan-table tbody td { font-variant-numeric: tabular-nums; }
+.gan-pos { color: #3a5b23; }
+.gan-neg { color: #b03a1e !important; }
+.gan-row--idle td { opacity: .5; }
+.gan-nocost { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f2d6c5; color: #7a2a10; }
+.gan-warn a { color: inherit; font-weight: 600; }
+.gan-note { margin: 18px 0 30px; font-size: 12px; color: var(--ink-mute); }
