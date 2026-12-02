@@ -5386,3 +5386,12 @@ html, body { overflow-x: hidden; }
 .ven-row a:hover { color: var(--terracotta); }
 .ven-row--active td { background: #f6e3d3 !important; }
 .ven-row--empty td { opacity: .5; }
+
+.ven-orders { margin: 10px 0 22px; }
+.ven-method { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eee3d6; color: var(--coffee); }
+.ven-method--efectivo { background: #d9e8c6; color: #3a5b23; }
+.ven-method--tarjeta { background: #d6e2f0; color: #24476b; }
+.ven-method--dolares { background: #e8f0d0; color: #4d5a14; }
+.ven-method--dividido { background: #efe0f2; color: #5b2a66; }
+.ven-method--cortesía { background: #f2d6c5; color: #7a2a10; }
+.ven-order--courtesy td { opacity: .7; }
