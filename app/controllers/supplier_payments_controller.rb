@@ -7,6 +7,8 @@ class SupplierPaymentsController < ApplicationController
 
   def create
     @payment = current_user.supplier_payments.new(
+      supplier: params.dig(:supplier_payment, :supplier).to_s.squish,
+      paid_with: params.dig(:supplier_payment, :paid_with).to_s,
       description: params.dig(:supplier_payment, :description).to_s.strip,
       amount: params.dig(:supplier_payment, :amount).to_s.tr(",", ".").presence
     )
@@ -14,7 +16,7 @@ class SupplierPaymentsController < ApplicationController
     @payment.photo.attach(photo) if photo.present?
 
     if @payment.save
-      redirect_to proveedores_path, notice: "Pago registrado: $#{format('%.2f', @payment.amount)} · #{@payment.description}."
+      redirect_to proveedores_path, notice: "Pago registrado: $#{format('%.2f', @payment.amount)} a #{@payment.supplier} (#{@payment.paid_with_label.downcase})."
     else
       load_lists
       flash.now[:alert] = @payment.errors.full_messages.join(". ")
@@ -25,9 +27,11 @@ class SupplierPaymentsController < ApplicationController
   private
 
   def load_lists
-    today = Time.current.all_day
-    @today_total = SupplierPayment.where(created_at: today).sum(:amount)
-    @today_count = SupplierPayment.where(created_at: today).count
+    today = SupplierPayment.where(created_at: Time.current.all_day)
+    @today_total = today.sum(:amount)
+    @today_count = today.count
+    @today_cash = today.where(paid_with: "efectivo").sum(:amount)
+    @suppliers = SupplierPayment.known_suppliers
     @payments = SupplierPayment.recent.includes(:user, photo_attachment: :blob).limit(40)
   end
 end

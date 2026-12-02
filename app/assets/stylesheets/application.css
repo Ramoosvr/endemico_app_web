@@ -5386,3 +5386,9 @@ html, body { overflow-x: hidden; }
 .ven-row a:hover { color: var(--terracotta); }
 .ven-row--active td { background: #f6e3d3 !important; }
 .ven-row--empty td { opacity: .5; }
+
+.prov-method { border: 0; padding: 0; margin: 0; }
+.prov-method-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.prov-method-option { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid rgba(59,36,21,.15); border-radius: 999px; background: #fff; color: var(--coffee); font-size: 15px; cursor: pointer; }
+.prov-method-option:has(input:checked) { border-color: var(--terracotta); background: #f6e3d3; font-weight: 600; }
+.prov-method-option input { width: auto; padding: 0; border: 0; accent-color: var(--terracotta); }

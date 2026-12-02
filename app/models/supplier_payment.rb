@@ -2,18 +2,34 @@
 # photo of the ticket. Only a record; it does not touch stock or cortes.
 class SupplierPayment < ApplicationRecord
   MAX_PHOTO = 15.megabytes
+  PAID_WITH = { "efectivo" => "Efectivo de la caja", "transferencia" => "Transferencia", "tarjeta" => "Tarjeta" }.freeze
 
   belongs_to :user
   has_one_attached :photo
 
-  validate :description_and_amount
+  validate :required_fields
   validate :photo_is_image
 
   scope :recent, -> { order(created_at: :desc) }
 
+  def paid_with_label
+    PAID_WITH[paid_with] || "—"
+  end
+
+  # Suppliers already used, most recent first, to suggest while typing.
+  def self.known_suppliers
+    where.not(supplier: [ nil, "" ]).group(:supplier).order(Arel.sql("MAX(created_at) DESC")).limit(50).pluck(:supplier)
+  end
+
   private
 
-  def description_and_amount
+  def required_fields
+    if supplier.blank?
+      errors.add(:base, "Escribe a qué proveedor se le pagó")
+    elsif supplier.length > 80
+      errors.add(:base, "El nombre del proveedor es muy largo")
+    end
+    errors.add(:base, "Elige con qué se pagó") unless PAID_WITH.key?(paid_with)
     if description.blank?
       errors.add(:base, "Escribe qué se pagó")
     elsif description.length > 200

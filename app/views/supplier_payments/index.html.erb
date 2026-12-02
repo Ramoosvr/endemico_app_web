@@ -9,13 +9,34 @@
   <div class="pruebas-wrap">
     <section class="pruebas-intro">
       <h2>Registrar un pago</h2>
-      <p>Anota qué se pagó y cuánto. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
+      <p>Anota a qué proveedor, con qué se pagó, qué fue y cuánto. Queda registrado quién lo hizo y a qué hora. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
     </section>
 
     <%= form_with model: @payment, url: proveedores_path, method: :post, local: true,
                   multipart: true, class: "insumo-form prov-form" do |f| %>
       <label class="insumo-field">
-        <span>Descripción</span>
+        <span>Proveedor</span>
+        <%= f.text_field :supplier, required: true, maxlength: 80, list: "prov-suppliers", autocomplete: "off",
+              placeholder: "ej. Panadería La Espiga, Fresko, Hielo Polar" %>
+        <datalist id="prov-suppliers">
+          <% @suppliers.each do |s| %><option value="<%= s %>"></option><% end %>
+        </datalist>
+      </label>
+
+      <fieldset class="insumo-field prov-method">
+        <span>Se pagó con</span>
+        <div class="prov-method-options">
+          <% SupplierPayment::PAID_WITH.each do |key, label| %>
+            <label class="prov-method-option">
+              <%= f.radio_button :paid_with, key, required: true %>
+              <%= label %>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+
+      <label class="insumo-field">
+        <span>Qué se pagó</span>
         <%= f.text_field :description, required: true, maxlength: 200,
               placeholder: "ej. Pan de la panadería, 30 conchas" %>
       </label>
@@ -39,20 +60,22 @@
     <section>
       <div class="corte-section-head">
         <h2>Pagos recientes</h2>
-        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %></p>
+        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · salió de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %></p>
       </div>
       <% if @payments.empty? %>
         <p class="pos-empty">Todavía no hay pagos registrados.</p>
       <% else %>
         <table class="pruebas-table prov-table">
           <thead>
-            <tr><th>Fecha</th><th>Descripción</th><th class="rep-right">Cantidad</th><th>Quién</th><th>Foto</th></tr>
+            <tr><th>Fecha</th><th>Proveedor</th><th>Qué se pagó</th><th>Se pagó con</th><th class="rep-right">Cantidad</th><th>Quién</th><th>Foto</th></tr>
           </thead>
           <tbody>
             <% @payments.each do |p| %>
               <tr>
                 <td><%= p.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
+                <td><strong><%= p.supplier.presence || "—" %></strong></td>
                 <td><%= p.description %></td>
+                <td><%= p.paid_with_label %></td>
                 <td class="rep-right">$<%= number_with_delimiter(format("%.2f", p.amount)) %></td>
                 <td><%= p.user&.name || "—" %></td>
                 <td>

@@ -28,6 +28,9 @@
       <%= link_to pruebas_path, class: "pos-pruebas-btn" do %>
         ☕ Pruebas y cortesías
       <% end %>
+      <%= link_to proveedores_path, class: "pos-pruebas-btn" do %>
+        🧾 Pago a proveedores
+      <% end %>
       <% if admin? %>
         <button type="button" class="pos-withdraw-btn" onclick="document.getElementById('withdraw-dialog').showModal()">
           💰 Retiro de caja
