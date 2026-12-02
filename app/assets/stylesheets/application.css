@@ -1882,6 +1882,9 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 }
 .ogroup-name:focus { border-color: var(--terracotta); }
 .ogroup-flags { display: inline-flex; gap: 10px; align-items: center; }
+.ogroup-limits { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; font-size: 13px; color: var(--ink-mute); }
+.ogroup-limits label { display: inline-flex; align-items: center; gap: 6px; }
+.ogroup-limits input { width: 76px; padding: 6px 8px; border: 1px solid rgba(43, 26, 16, .15); border-radius: 8px; font: inherit; color: var(--coffee); }
 .ogroup-mode {
   padding: 8px 10px;
   border-radius: 8px;
@@ -2145,6 +2148,9 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .cmz-list--chips.cmz-list--row .cmz-check { padding: 12px 10px; gap: 6px; justify-content: center; }
 .cmz-list--chips.cmz-list--row .cmz-item-name { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .cmz-list--chips.cmz-list--row .cmz-item-price { padding: 2px 7px; font-size: 11px; white-space: nowrap; }
+.cmz-multi-hint { margin: -4px 0 10px; color: var(--ink-mute); font-size: 13px; }
+/* Limit reached ("Hasta 3"): the chips not picked fade out. */
+.cmz-list--chips .cmz-item:not(.cmz-item--soldout):has(> .cmz-check > input:disabled:not(:checked)) { opacity: .4; }
 .cmz-list--chips .cmz-check input {
   position: absolute;
   opacity: 0;

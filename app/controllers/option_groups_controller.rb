@@ -44,7 +44,7 @@ class OptionGroupsController < ApplicationController
 
   def permitted_params
     params.require(:option_group).permit(
-      :name, :required, :selection_mode,
+      :name, :required, :selection_mode, :max_choices, :included_choices, :extra_choice_price,
       option_choices_attributes: [ :id, :name, :extra_price, :default_selected, :available, :_destroy ]
     )
   end

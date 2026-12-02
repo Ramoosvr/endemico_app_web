@@ -1,7 +1,25 @@
 <%# A single- or multiple-choice option group rendered as chips. %>
 <% preselected = og.preselected_choice %>
+<% fmt = ->(n) { n.to_d.frac.zero? ? n.to_i : format("%.2f", n) } %>
+<% if og.max_picks || og.charges_extra_picks? %>
+  <%# "Hasta 3 · 1 incluido · +$10 c/u extra" (Sandwich "Aderezo") %>
+  <p class="cmz-multi-hint">
+    <%= [ ("Hasta #{og.max_picks}" if og.max_picks),
+          ("#{og.included_choices} incluido#{"s" if og.included_choices.to_i != 1}" if og.charges_extra_picks? && og.included_choices.to_i > 0),
+          ("+$#{fmt.(og.extra_choice_price)} c/u extra" if og.charges_extra_picks?) ].compact.join(" · ") %>
+  </p>
+<% end %>
 <%# Required single choices (Leche, Endulzante…) stay on one line. %>
-<ul class="cmz-list <%= og.single? ? 'cmz-list--chips' : '' %><%= ' cmz-list--row' if og.single? && og.required %>">
+<%# Limited "elegir varias" groups (Aderezo) look like the single chips. %>
+<% chips = og.single? || og.max_picks.present? %>
+<ul class="cmz-list <%= 'cmz-list--chips' if chips %><%= ' cmz-list--row' if chips && og.required %>"
+    <% if og.multiple? %>
+      data-multi-group="<%= og.id %>"
+      data-max-picks="<%= og.max_picks %>"
+      data-included-picks="<%= og.included_choices.to_i %>"
+      data-extra-pick-price="<%= og.charges_extra_picks? ? og.extra_choice_price.to_f : 0 %>"
+      <% if og.must_pick? %>data-required-multi="<%= og.name %>"<% end %>
+    <% end %>>
   <% og.option_choices.each do |oc| %>
     <li class="cmz-item<%= " cmz-item--soldout" unless oc.available %>">
       <label class="cmz-check">
@@ -19,19 +37,22 @@
                  name="option_choice_ids[]"
                  value="<%= oc.id %>"
                  data-extra-price="<%= oc.extra_price.to_f %>"
-                 data-action="change->customize#recalc"
+                 data-action="change->customize#toggleMulti"
                  <%= "checked" if oc.default_selected && oc.available %>
-                 <%= "disabled" unless oc.available %>>
+                 <%= "disabled data-soldout" unless oc.available %>>
         <% end %>
         <span class="cmz-item-name"><%= oc.name %></span>
         <% unless oc.available %><span class="cmz-soldout-tag">agotado</span><% end %>
         <% if oc.available && oc.extra_price.to_f > 0 %>
-          <span class="cmz-item-price">+$<%= oc.extra_price.to_d.frac.zero? ? oc.extra_price.to_i : format("%.2f", oc.extra_price) %></span>
+          <span class="cmz-item-price">+$<%= fmt.(oc.extra_price) %></span>
         <% end %>
       </label>
     </li>
   <% end %>
 </ul>
+<% if og.multiple? && og.must_pick? %>
+  <p class="cmz-error" data-required-error="multi-<%= og.id %>" hidden>Elige <%= og.name %>.</p>
+<% end %>
 <% if og.single? %>
   <%= hidden_field_tag "option_choice_ids[]", preselected&.id, data: { group_hidden: og.id, required_name: (og.name if og.must_pick?) } %>
   <% if og.must_pick? %>

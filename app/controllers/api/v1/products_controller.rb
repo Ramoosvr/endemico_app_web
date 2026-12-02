@@ -85,6 +85,9 @@ module Api
               name: og.name,
               selection_mode: og.selection_mode,
               required: og.required,
+              max_choices: og.max_picks,
+              included_choices: og.included_choices,
+              extra_choice_price: og.extra_choice_price.to_f,
               position: og.position,
               choices: og.option_choices.map { |oc|
                 {

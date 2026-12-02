@@ -6,7 +6,10 @@ export default class extends Controller {
   static targets = ["form", "total", "qty", "error"]
   static values  = { basePrice: Number }
 
-  connect() { this.recalc() }
+  connect() {
+    this.element.querySelectorAll("[data-multi-group]").forEach(list => this.capMulti(list))
+    this.recalc()
+  }
 
   open(event) {
     const dialogId = event.currentTarget.dataset.dialogId
@@ -60,6 +63,29 @@ export default class extends Controller {
     radio.dataset.wasChecked = "true"
   }
 
+  // "Elegir varias" (Sandwich "Aderezo"): once the max is picked, the other
+  // chips are disabled until one is unpicked.
+  toggleMulti(event) {
+    const list = event.target.closest("[data-multi-group]")
+    if (list) {
+      this.capMulti(list)
+      const msg = this.element.querySelector(`[data-required-error="multi-${list.dataset.multiGroup}"]`)
+      if (msg) msg.hidden = true
+    }
+    this.recalc()
+  }
+
+  capMulti(list) {
+    const max = parseInt(list.dataset.maxPicks, 10)
+    if (!max) return
+    const boxes = list.querySelectorAll('input[type="checkbox"]')
+    const picked = Array.from(boxes).filter(el => el.checked).length
+    boxes.forEach(el => {
+      if (el.hasAttribute("data-soldout") || el.checked) return
+      el.disabled = picked >= max
+    })
+  }
+
   increment(event) { this.step(event, 1) }
   decrement(event) { this.step(event, -1) }
 
@@ -83,7 +109,20 @@ export default class extends Controller {
   pickFlavor() { this.hideError() }
 
   validate(event) {
-    // Required choices with nothing preselected (e.g. Sandwich "Aderezo").
+    // Required "elegir varias" with nothing picked (Sandwich "Aderezo").
+    const emptyMulti = Array.from(this.element.querySelectorAll("[data-required-multi]"))
+      .find(list => !list.querySelector('input[type="checkbox"]:checked'))
+    if (emptyMulti) {
+      event.preventDefault()
+      const msg = this.element.querySelector(`[data-required-error="multi-${emptyMulti.dataset.multiGroup}"]`)
+      if (msg) {
+        msg.hidden = false
+        msg.closest(".cmz-section")?.scrollIntoView({ block: "center", behavior: "smooth" })
+      }
+      return
+    }
+
+    // Required choices with nothing preselected (e.g. Sandwich "Pan").
     const unpicked = Array.from(this.element.querySelectorAll("[data-required-name]")).find(el => !el.value)
     if (unpicked) {
       event.preventDefault()
@@ -126,8 +165,16 @@ export default class extends Controller {
     const singleRadios = this.element.querySelectorAll('input[type="radio"][data-choice-id]:checked')
     singleRadios.forEach(el => modifiers += parseFloat(el.dataset.extraPrice || "0"))
 
-    const multiChecks = this.element.querySelectorAll('input[type="checkbox"][name="option_choice_ids[]"]:checked')
-    multiChecks.forEach(el => modifiers += parseFloat(el.dataset.extraPrice || "0"))
+    // Same rule as the server: in groups with included picks, each pick after
+    // the included ones adds the group's extra price (Aderezo: 1 incluido, +$10).
+    this.element.querySelectorAll("[data-multi-group]").forEach(list => {
+      const included = parseInt(list.dataset.includedPicks, 10) || 0
+      const extraPick = parseFloat(list.dataset.extraPickPrice || "0")
+      list.querySelectorAll('input[type="checkbox"][name="option_choice_ids[]"]:checked').forEach((el, i) => {
+        modifiers += parseFloat(el.dataset.extraPrice || "0")
+        if (extraPick > 0 && i >= included) modifiers += extraPick
+      })
+    })
 
     this.element.querySelectorAll("[data-counter-group]").forEach(box => {
       const n = parseInt(box.querySelector("[data-counter-qty]").value, 10) || 0

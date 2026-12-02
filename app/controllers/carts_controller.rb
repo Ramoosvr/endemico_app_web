@@ -38,10 +38,16 @@ class CartsController < ApplicationController
                               .where(products: { id: product.id }, id: choice_ids)
                               .where(option_groups: { active: true }, active: true, available: true)
                               .where.not(option_groups: { selection_mode: "counter" })
+                              .includes(:option_group).order(:position, :id).to_a
     unpicked = product.option_groups.select { |g| g.active && g.must_pick? }
                       .find { |g| choices.none? { |c| c.option_group_id == g.id } }
     if unpicked
       redirect_back fallback_location: main_path, alert: "Elige #{unpicked.name} antes de agregarlo."
+      return
+    end
+    too_many = choices.group_by(&:option_group).find { |og, picked| og.max_picks && picked.size > og.max_picks }&.first
+    if too_many
+      redirect_back fallback_location: main_path, alert: "En #{too_many.name} puedes elegir máximo #{too_many.max_picks}."
       return
     end
     counters    = counter_choices_for(product)
@@ -75,13 +81,18 @@ class CartsController < ApplicationController
         )
       end
 
-      choices.includes(:option_group).each do |oc|
+      # In "elegir varias" groups with included picks (Sandwich "Aderezo"),
+      # the first pick is included and each one after it costs extra.
+      picks = Hash.new(0)
+      choices.each do |oc|
+        og = oc.option_group
         item.chosen_options.create!(
           option_choice_id: oc.id,
-          option_group_name: oc.option_group.name,
+          option_group_name: og.name,
           choice_name: oc.name,
-          extra_price: oc.extra_price
+          extra_price: og.pick_price(oc, picks[og.id])
         )
+        picks[og.id] += 1
       end
 
       counters.each do |oc, count|
