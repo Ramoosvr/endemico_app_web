@@ -30,6 +30,7 @@ Rails.application.routes.draw do
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
 
+  get  "ventas"       => "ventas#index",   as: :ventas
   get  "devoluciones" => "refunds#index",  as: :devoluciones
   post "devoluciones" => "refunds#create"
 

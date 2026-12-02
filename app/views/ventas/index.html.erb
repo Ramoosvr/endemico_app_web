@@ -1,0 +1,114 @@
+<% content_for :title, "Ventas · Endémico" %>
+<% money = ->(v) { "$#{number_with_delimiter(format('%.2f', v))}" } %>
+<% dias = %w[domingo lunes martes miércoles jueves viernes sábado] %>
+<% meses = %w[_ enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre] %>
+<% fecha = ->(d) { "#{dias[d.wday]} #{d.day} de #{meses[d.month]}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Ventas", active: :ventas, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="ven-head">
+    <div class="ven-daynav">
+      <%= link_to "←", ventas_path(dia: @day - 1), class: "ven-arrow", "aria-label": "Día anterior" %>
+      <h2><%= @day == Time.zone.today ? "Hoy, " : "" %><%= fecha.(@day) %></h2>
+      <% if @day < Time.zone.today %>
+        <%= link_to "→", ventas_path(dia: @day + 1), class: "ven-arrow", "aria-label": "Día siguiente" %>
+      <% else %>
+        <span class="ven-arrow ven-arrow--off">→</span>
+      <% end %>
+    </div>
+    <%= form_with url: ventas_path, method: :get, local: true, class: "ven-pick" do %>
+      <input type="date" name="dia" value="<%= @day %>" max="<%= Time.zone.today %>" onchange="this.form.submit()">
+    <% end %>
+    <%= link_to "Devoluciones →", devoluciones_path, class: "ven-refunds-link" %>
+  </section>
+
+  <section class="rep-summary ven-summary">
+    <div class="rep-summary-card rep-summary-card--money">
+      <span class="rep-summary-label">Total vendido</span>
+      <strong class="rep-summary-value"><%= money.(@summary[:total]) %></strong>
+      <small><%= @summary[:orders] %> <%= @summary[:orders] == 1 ? "pedido" : "pedidos" %><%= " · #{@courtesies} cortesías" if @courtesies.positive? %></small>
+    </div>
+    <% VentasController::METHODS.each do |m| %>
+      <% amount = @summary[:by_method][m] %>
+      <% next if m == "transferencia" && amount.zero? %>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label"><%= VentasController::METHOD_LABELS[m] %></span>
+        <strong class="rep-summary-value"><%= money.(amount) %></strong>
+        <% if m == "dolares" %>
+          <small><%= @usd_received.positive? ? "US$#{format('%.2f', @usd_received)} recibidos · en pesos" : "en pesos" %></small>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="ven-shifts">
+    <% @shifts.each do |s| %>
+      <div class="ven-shift">
+        <header class="ven-shift-head">
+          <h3><%= s[:label] %></h3>
+          <span><strong><%= money.(s[:total]) %></strong> · <%= s[:orders] %> <%= s[:orders] == 1 ? "pedido" : "pedidos" %></span>
+        </header>
+        <% if s[:top].empty? %>
+          <p class="pos-empty">Sin ventas en este turno.</p>
+        <% else %>
+          <h4 class="ven-rank-title">Más vendidos</h4>
+          <ol class="ven-rank">
+            <% s[:top].each do |r| %>
+              <li><span><%= r[:name] %></span><strong><%= r[:qty] %></strong><small><%= money.(r[:amount]) %></small></li>
+            <% end %>
+          </ol>
+          <% if s[:bottom].any? %>
+            <h4 class="ven-rank-title ven-rank-title--low">Menos vendidos</h4>
+            <ol class="ven-rank ven-rank--low">
+              <% s[:bottom].each do |r| %>
+                <li><span><%= r[:name] %></span><strong><%= r[:qty] %></strong><small><%= money.(r[:amount]) %></small></li>
+              <% end %>
+            </ol>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if @not_sold.any? && @summary[:orders].positive? %>
+    <details class="ven-notsold">
+      <summary>No se vendieron este día (<%= @not_sold.size %>)</summary>
+      <p><%= @not_sold.join(" · ") %></p>
+    </details>
+  <% end %>
+
+  <section class="rep-table-wrap ven-history">
+    <h2 class="rep-table-title">Últimos <%= VentasController::HISTORY_DAYS %> días</h2>
+    <table class="rep-table">
+      <thead>
+        <tr>
+          <th>Día</th>
+          <th class="rep-right">Pedidos</th>
+          <th class="rep-right">Efectivo</th>
+          <th class="rep-right">Tarjeta</th>
+          <th class="rep-right">Dólares</th>
+          <th class="rep-right">Transferencia</th>
+          <th class="rep-right">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @history.each do |h| %>
+          <tr class="ven-row <%= "ven-row--active" if h[:day] == @day %> <%= "ven-row--empty" if h[:orders].zero? %>">
+            <td><%= link_to fecha.(h[:day]).capitalize, ventas_path(dia: h[:day]) %></td>
+            <td class="rep-right"><%= h[:orders] %></td>
+            <% VentasController::METHODS.each do |m| %>
+              <td class="rep-right"><%= money.(h[:by_method][m]) %></td>
+            <% end %>
+            <td class="rep-right rep-total"><%= money.(h[:total]) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <p class="gan-note">No cuenta pedidos devueltos. Las cortesías no suman dinero. Los pagos divididos se reparten en cada método. Turno mañana: antes de las 14:00; tarde: desde las 14:00.</p>
+</div>
