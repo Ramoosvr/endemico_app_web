@@ -1,0 +1,74 @@
+<% content_for :title, "Pago a proveedores · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Pago a proveedores", active: :proveedores, zone: (admin? ? :backoffice : :frontoffice) %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>Registrar un pago</h2>
+      <p>Anota qué se pagó y cuánto. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
+    </section>
+
+    <%= form_with model: @payment, url: proveedores_path, method: :post, local: true,
+                  multipart: true, class: "insumo-form prov-form" do |f| %>
+      <label class="insumo-field">
+        <span>Descripción</span>
+        <%= f.text_field :description, required: true, maxlength: 200,
+              placeholder: "ej. Pan de la panadería, 30 conchas" %>
+      </label>
+
+      <label class="insumo-field">
+        <span>Cantidad pagada ($)</span>
+        <%= f.number_field :amount, required: true, step: "0.01", min: "0.01", max: 100000,
+              inputmode: "decimal", placeholder: "0.00" %>
+      </label>
+
+      <label class="insumo-field">
+        <span>Foto del ticket (opcional)</span>
+        <%= f.file_field :photo, accept: "image/*", class: "prov-file" %>
+      </label>
+
+      <div class="insumo-form-actions">
+        <%= f.submit "Registrar pago", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+      </div>
+    <% end %>
+
+    <section>
+      <div class="corte-section-head">
+        <h2>Pagos recientes</h2>
+        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %></p>
+      </div>
+      <% if @payments.empty? %>
+        <p class="pos-empty">Todavía no hay pagos registrados.</p>
+      <% else %>
+        <table class="pruebas-table prov-table">
+          <thead>
+            <tr><th>Fecha</th><th>Descripción</th><th class="rep-right">Cantidad</th><th>Quién</th><th>Foto</th></tr>
+          </thead>
+          <tbody>
+            <% @payments.each do |p| %>
+              <tr>
+                <td><%= p.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
+                <td><%= p.description %></td>
+                <td class="rep-right">$<%= number_with_delimiter(format("%.2f", p.amount)) %></td>
+                <td><%= p.user&.name || "—" %></td>
+                <td>
+                  <% if p.photo.attached? %>
+                    <%= link_to rails_blob_path(p.photo, disposition: "inline"), target: "_blank", rel: "noopener", class: "prov-thumb" do %>
+                      <%= image_tag p.photo.variant(resize_to_limit: [ 160, 160 ]), alt: "Ticket", loading: "lazy" %>
+                    <% end %>
+                  <% else %>
+                    —
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
+  </div>
+</div>

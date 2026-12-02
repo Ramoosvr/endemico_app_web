@@ -42,6 +42,9 @@ Rails.application.routes.draw do
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
 
+  get  "proveedores" => "supplier_payments#index", as: :proveedores
+  post "proveedores" => "supplier_payments#create"
+
   get  "caja"        => "cash_counts#index",  as: :cash_counts
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count
   get  "caja/:id"    => "cash_counts#show",   as: :cash_count

@@ -8,7 +8,8 @@
     [ "caja",        new_cash_count_path, :caja ],
     [ "pruebas",     pruebas_path,        :pruebas ],
     [ "merma",       merma_path,          :merma ],
-    [ "entradas",    entradas_path,       :entradas ]
+    [ "entradas",    entradas_path,       :entradas ],
+    [ "proveedores", proveedores_path,    :proveedores ]
   ]
   front_links << [ "corte", corte_path,    :corte ]   if admin?
   front_links << [ "stock", insumos_path,  :insumos ] if admin?
@@ -20,6 +21,7 @@
     [ "devoluciones", devoluciones_path,  :devoluciones ],
     [ "merma",        merma_path,         :merma ],
     [ "entradas",     entradas_path,      :entradas ],
+    [ "proveedores",  proveedores_path,   :proveedores ],
     [ "caja",         cash_counts_path,   :caja ],
     [ "reportes",     reportes_path,      :reportes ],
     [ "ganancias",    ganancias_path,     :ganancias ],
