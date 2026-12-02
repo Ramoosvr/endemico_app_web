@@ -3993,6 +3993,7 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .rep-table tbody td:first-child { border-radius: 10px 0 0 10px; border-left: 1px solid rgba(43,26,16,.04); }
 .rep-table tbody td:last-child  { border-radius: 0 10px 10px 0; border-right: 1px solid rgba(43,26,16,.04); }
 .rep-right { text-align: right; white-space: nowrap; }
+.rep-table thead th.rep-right { text-align: right; }
 .rep-row--cancelled td { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(192,57,43,.45); }
 .rep-row-id { display: block; color: var(--ink-mute); font-size: 11px; }
 .rep-badge {
