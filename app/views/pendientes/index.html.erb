@@ -160,8 +160,8 @@
             </div>
             <%= render "shared/refund_prepared_choice" %>
             <label class="cname-label">
-              Motivo
-              <textarea name="reason" rows="2" placeholder="ej. método de pago equivocado, error…" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
+              Motivo (obligatorio)
+              <textarea name="reason" rows="2" placeholder="ej. método de pago equivocado, error…" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
             </label>
             <label class="cname-label">
               PIN de autorización (4 dígitos)

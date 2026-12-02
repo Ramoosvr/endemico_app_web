@@ -1,5 +1,7 @@
 class Order < ApplicationRecord
   STATUSES = %w[open completed cancelled refunded].freeze
+  # Every refund needs a written reason at least this long.
+  REFUND_REASON_MIN = 10
   PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía dividido].freeze
   # Methods offered for new charges and edits. "transferencia" stays valid in
   # PAYMENT_METHODS so past sales keep showing in reports and cortes.
@@ -106,6 +108,9 @@ class Order < ApplicationRecord
   # Orders sold before recipes existed have no movements, so stock is untouched.
   def refund!(reason:, user:, prepared: false)
     raise ArgumentError, "Solo se pueden devolver pedidos completados" unless status == "completed"
+    if reason.to_s.strip.length < REFUND_REASON_MIN
+      raise ArgumentError, "escribe el motivo de la devolución (mínimo #{REFUND_REASON_MIN} letras)"
+    end
 
     transaction do
       order_items.includes(:product).each do |item|

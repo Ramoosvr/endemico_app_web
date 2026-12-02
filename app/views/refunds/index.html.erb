@@ -59,8 +59,8 @@
             </div>
             <%= render "shared/refund_prepared_choice" %>
             <label class="cname-label">
-              Motivo
-              <textarea name="reason" rows="2" placeholder="ej. método de pago equivocado, cliente canceló, error de cajero…" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
+              Motivo (obligatorio)
+              <textarea name="reason" rows="2" placeholder="ej. método de pago equivocado, cliente canceló, error de cajero…" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
             </label>
           </div>
           <footer class="cmz-foot cname-foot">
