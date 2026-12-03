@@ -31,6 +31,7 @@ class CashCountsController < ApplicationController
 
   def create
     @cash_count = current_user.cash_counts.build(cash_count_params)
+    @cash_count.counted_stock = params.fetch(:stock_count, {}).permit(*CashCount::STOCK_COUNT_CODES).to_h
     if @cash_count.save
       redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}."
     else
@@ -46,6 +47,7 @@ class CashCountsController < ApplicationController
 
   def load_supplier_cash
     @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
+    @stock_items = CashCount.stock_count_items
   end
 
   def set_cash_count

@@ -113,6 +113,27 @@
           </p>
         </section>
 
+        <% if @stock_items.any? %>
+          <section class="caja-sold-section caja-stock" data-controller="stock-count">
+            <h3 class="caja-section-title">Conteo de stock</h3>
+            <p class="caja-stock-hint">Cuenta las piezas que hay ahorita. Tiene que coincidir con el sistema; si no, vuelve a contar o explica la diferencia en Notas.</p>
+            <div class="caja-stock-grid">
+              <% @stock_items.each do |ing| %>
+                <% system = ing.stock.to_d %>
+                <label class="caja-stock-cell" data-stock-count-target="cell" data-system="<%= system.to_f %>">
+                  <span class="caja-stock-name"><%= ing.name %></span>
+                  <input type="number" name="stock_count[<%= ing.external_id %>]" min="0" step="1" inputmode="numeric" required
+                         placeholder="0" class="caja-cell-input"
+                         value="<%= @cash_count.counted_stock&.dig(ing.external_id) %>"
+                         data-action="input->stock-count#check">
+                  <span class="caja-stock-sys">Sistema: <%= number_with_precision(system, precision: 3, strip_insignificant_zeros: true) %></span>
+                  <span class="caja-stock-diff" data-stock-count-target="diff"></span>
+                </label>
+              <% end %>
+            </div>
+          </section>
+        <% end %>
+
         <section class="caja-sold-section">
           <h3 class="caja-section-title">Montos vendidos en el turno</h3>
           <% if @sales %>

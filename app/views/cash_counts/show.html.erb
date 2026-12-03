@@ -50,6 +50,26 @@
         </section>
       <% end %>
 
+      <% if @cash_count.stock_counts.present? %>
+        <section class="caja-detail-section">
+          <h3>Conteo de stock</h3>
+          <table class="pruebas-table caja-stock-table">
+            <thead><tr><th>Producto</th><th class="rep-right">Sistema</th><th class="rep-right">Contado</th><th class="rep-right">Diferencia</th></tr></thead>
+            <tbody>
+              <% @cash_count.stock_counts.each do |r| %>
+                <% delta = r["counted"].to_d - r["system"].to_d %>
+                <tr class="<%= "caja-stock-row--bad" unless delta.zero? %>">
+                  <td><%= r["name"] %></td>
+                  <td class="rep-right"><%= number_with_precision(r["system"].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
+                  <td class="rep-right"><%= r["counted"] %></td>
+                  <td class="rep-right"><%= delta.zero? ? "✓" : number_with_precision(delta, precision: 3, strip_insignificant_zeros: true).sub(/\A(?!-)/, "+") %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </section>
+      <% end %>
+
       <% if @cash_count.kind == "cierre" %>
         <section class="caja-detail-section">
           <h3>Montos vendidos</h3>

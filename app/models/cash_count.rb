@@ -6,6 +6,8 @@ class CashCount < ApplicationRecord
   USD_DENOMINATIONS = [ 1, 5, 10, 20, 50, 100 ].freeze
   # Efectivo que se queda en caja al cierre; el resto de la venta va al sobre.
   FONDO = 1500.to_d
+  # Piezas que se cuentan a mano en cada cierre (códigos de Matriz).
+  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 EMB-01 EMB-02].freeze
 
   belongs_to :user
 
@@ -19,6 +21,24 @@ class CashCount < ApplicationRecord
   end
 
   validate :reparto_cuadra, if: -> { kind == "cierre" }
+  validate :stock_cuadra, if: -> { kind == "cierre" }
+
+  # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
+  def self.stock_count_items
+    by_code = Ingredient.active.where(external_id: STOCK_COUNT_CODES).index_by(&:external_id)
+    STOCK_COUNT_CODES.filter_map { |c| by_code[c] }
+  end
+
+  # Form input: { "POS-05" => "9", ... }
+  attr_reader :counted_stock
+
+  def counted_stock=(hash)
+    @counted_stock = hash.to_h.transform_keys(&:to_s)
+  end
+
+  def stock_mismatches
+    Array(stock_counts).reject { |r| r["counted"].to_d == r["system"].to_d }
+  end
 
   before_save :recalc_total
 
@@ -87,6 +107,33 @@ class CashCount < ApplicationRecord
   end
 
   private
+
+  # Every listed piece is counted; the system stock is read at save time.
+  # A difference is allowed only with a note that explains it.
+  def stock_cuadra
+    return unless new_record?
+    counted = counted_stock || {}
+    rows = []
+    missing = []
+    self.class.stock_count_items.each do |ing|
+      raw = counted[ing.external_id].to_s.strip
+      if raw !~ /\A\d+\z/
+        missing << ing.name
+        next
+      end
+      rows << { "code" => ing.external_id, "name" => ing.name, "system" => ing.stock.to_d.round(3).to_s, "counted" => raw }
+    end
+    if missing.any?
+      errors.add(:base, "Falta contar: #{missing.join(', ')}")
+      return
+    end
+    self.stock_counts = rows
+    diffs = stock_mismatches
+    if diffs.any? && notes.to_s.strip.length < 5
+      detail = diffs.map { |r| "#{r['name']} (sistema #{r['system'].to_d.to_i}, contado #{r['counted']})" }.join(", ")
+      errors.add(:base, "El stock no coincide: #{detail}. Vuelve a contar o explica la diferencia en Notas")
+    end
+  end
 
   # Venta total en efectivo − pagos a proveedores en efectivo = fondo + sobre.
   def reparto_cuadra
