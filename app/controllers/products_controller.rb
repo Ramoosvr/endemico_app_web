@@ -72,6 +72,9 @@ class ProductsController < ApplicationController
   end
 
   def product_params
-    params.require(:product).permit(:name, :kind, :subkind, :cost, :price, :stock, :photo, :ingredients_list, :active)
+    permitted = params.require(:product).permit(:name, :kind, :subkind, :cost, :price, :stock, :photo, :ingredients_list, :active)
+    # With a Matriz recipe the cost comes from Matriz and can't be typed.
+    permitted.delete(:cost) if @product&.recipe_lines&.any?
+    permitted
   end
 end

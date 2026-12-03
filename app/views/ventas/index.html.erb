@@ -125,7 +125,7 @@
           <th class="rep-right">Efectivo</th>
           <th class="rep-right">Tarjeta</th>
           <th class="rep-right">Dólares</th>
-          <th class="rep-right">Transferencia</th>
+          <% if @show_transfer_column %><th class="rep-right">Transferencia</th><% end %>
           <th class="rep-right">Total</th>
         </tr>
       </thead>
@@ -135,6 +135,7 @@
             <td><%= link_to fecha.(h[:day]).capitalize, ventas_path(dia: h[:day]) %></td>
             <td class="rep-right"><%= h[:orders] %></td>
             <% VentasController::METHODS.each do |m| %>
+              <% next if m == "transferencia" && !@show_transfer_column %>
               <td class="rep-right"><%= money.(h[:by_method][m]) %></td>
             <% end %>
             <td class="rep-right rep-total"><%= money.(h[:total]) %></td>

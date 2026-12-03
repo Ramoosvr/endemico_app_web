@@ -32,6 +32,8 @@ class VentasController < ApplicationController
     @not_sold = Product.where(active: true).where.not(id: sold_ids).order(:kind, :name).pluck(:name)
 
     @history = history
+    # Transfers are no longer accepted: the column only shows when old ones exist.
+    @show_transfer_column = @history.any? { |h| h[:by_method]["transferencia"].to_d.positive? }
   end
 
   private

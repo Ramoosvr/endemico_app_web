@@ -42,10 +42,17 @@
     </div>
   </section>
 
-  <% if @missing_cost.positive? %>
+  <% if @missing_recipe.any? %>
     <div class="pos-flash pos-flash--error gan-warn">
-      <%= @missing_cost %> <%= @missing_cost == 1 ? "producto vendido no tiene" : "productos vendidos no tienen" %> costo capturado:
-      su ganancia sale igual a lo vendido. Ponles costo en <%= link_to "Productos", stock_path %>.
+      Falta receta en Matriz: <%= @missing_recipe.to_sentence(words_connector: ", ", last_word_connector: " y ") %>.
+      Su costo no se resta, así que su ganancia sale igual a lo vendido.
+      Agrégalos en Matriz y presiona Actualizar recetas en <%= link_to "Recetas", recetas_ingredients_path %>.
+    </div>
+  <% end %>
+  <% if @zero_cost_ingredients.any? %>
+    <div class="pos-flash gan-warn">
+      Insumos sin precio en Matriz: <%= @zero_cost_ingredients.to_sentence(words_connector: ", ", last_word_connector: " y ") %>.
+      Cuentan como $0 hasta que tengan precio.
     </div>
   <% end %>
 
@@ -78,7 +85,7 @@
                 <% unless p.active %><small class="rep-row-id">oculto</small><% end %>
               </td>
               <td class="rep-right">
-                <% if r[:no_cost] %><span class="gan-nocost">sin costo</span><% else %><%= money.(p.cost.to_d) %><% end %>
+                <% if r[:missing].positive? %><span class="gan-nocost">falta receta</span><% elsif r[:unit_cost] %><%= money.(r[:unit_cost]) %><% elsif p.cost.to_d.positive? %><%= money.(p.cost.to_d) %><% else %>—<% end %>
               </td>
               <td class="rep-right"><%= money.(p.price.to_d) %></td>
               <td class="rep-right"><%= r[:sold] %></td>
@@ -96,7 +103,11 @@
   <% end %>
 
   <p class="gan-note">
-    Ganancia = lo cobrado − (piezas vendidas + cortesías) × costo actual del producto.
-    No resta mermas ni gastos fijos. Los extras cobrados cuentan como venta.
+    Ganancia = lo cobrado − lo que costó cada pieza (vendidas y cortesías), con los precios de Matriz:
+    leche, vaso, extras, proteína y aderezos incluidos. Cada venta usa el costo del día en que se vendió.
+    <% if @estimated.positive? %>
+      <%= @estimated == 1 ? "1 pieza de antes de conectar Matriz se calculó" : "#{@estimated} piezas de antes de conectar Matriz se calcularon" %> con la receta de hoy.
+    <% end %>
+    No resta mermas ni gastos fijos.
   </p>
 </div>
