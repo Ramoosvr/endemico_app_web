@@ -21,7 +21,7 @@ class CashCount < ApplicationRecord
   end
 
   validate :reparto_cuadra, if: -> { kind == "cierre" }
-  validate :stock_cuadra, if: -> { kind == "cierre" }
+  validate :stock_cuadra
 
   # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
   def self.stock_count_items
