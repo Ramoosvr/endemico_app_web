@@ -86,7 +86,7 @@ class Ingredient < ApplicationRecord
       new_stock = stock.to_d + delta.to_d
       update_columns(stock: new_stock, updated_at: Time.current)
       inventory_movements.create!(
-        kind: kind, quantity: delta, stock_after: new_stock,
+        kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
         order: order, order_item: order_item, user: user, note: note
       )
     end

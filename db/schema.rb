@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_300000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_400000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -144,6 +144,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_300000) do
     t.string "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "unit_cost", precision: 16, scale: 6
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
     t.index ["order_id"], name: "index_inventory_movements_on_order_id"

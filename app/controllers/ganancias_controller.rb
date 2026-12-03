@@ -4,29 +4,48 @@ class GananciasController < ApplicationController
   KIND_LABELS = { "bebida" => "Bebidas", "comida" => "Comida", "postre" => "Postres" }.freeze
   RANGES = { "hoy" => "Hoy", "7d" => "7 días", "mes" => "Este mes", "todo" => "Todo" }.freeze
 
-  # Per product: what we charged minus what it cost us. Cost is the product's
-  # current cost; cortesías count as cost with no income.
+  # Per product: what we charged minus what it cost us. The cost comes from
+  # Matriz: what each sale took out of inventory (milk, protein, extra
+  # aderezo…) at that day's unit price. Cortesías count as cost with no income.
   def index
     @range = RANGES.key?(params[:rango]) ? params[:rango] : nil
     @from, @to = date_range
 
-    items = OrderItem.joins(:order).where(orders: { status: "completed" })
-    items = items.where(orders: { completed_at: @from..@to }) if @from || @to
+    orders = Order.where(status: "completed")
+    orders = orders.where(completed_at: @from..@to) if @from || @to
+    items = OrderItem.where(order_id: orders.select(:id))
+                     .includes(:order, :removed_ingredients, :extras,
+                               chosen_options: { option_choice: [ :ingredient, { option_choice_ingredients: :ingredient } ] },
+                               product: [ { recipe_lines: :ingredient }, { product_ingredients: :ingredient } ])
+                     .to_a
 
-    courtesy = "orders.payment_method = 'cortesía'"
-    stats = items.group(:product_id).pluck(
-      :product_id,
-      Arel.sql("SUM(CASE WHEN #{courtesy} THEN 0 ELSE order_items.quantity END)"),
-      Arel.sql("SUM(CASE WHEN #{courtesy} THEN order_items.quantity ELSE 0 END)"),
-      Arel.sql("SUM(CASE WHEN #{courtesy} THEN 0 ELSE order_items.line_total END)")
-    ).to_h { |id, sold, given, income| [ id, [ sold.to_i, given.to_i, income.to_d ] ] }
+    costing = Costing::ItemCosts.new(items)
+    costs = costing.call
+    @zero_cost_ingredients = costing.zero_cost_ingredients.to_a.sort
+
+    stats = Hash.new { |h, k| h[k] = { sold: 0, given: 0, income: 0.to_d, cost: 0.to_d, estimated: 0, missing: 0 } }
+    items.each do |item|
+      s = stats[item.product_id]
+      qty = item.quantity.to_i
+      if item.order.payment_method == "cortesía"
+        s[:given] += qty
+      else
+        s[:sold] += qty
+        s[:income] += item.line_total.to_d
+      end
+      result = costs[item.id]
+      s[:cost] += result.cost
+      s[:estimated] += qty if result.source == "receta"
+      s[:missing] += qty if result.source == "sin_receta"
+    end
 
     products = Product.where(active: true).or(Product.where(id: stats.keys))
     rows = products.map do |p|
-      sold, given, income = stats[p.id] || [ 0, 0, 0.to_d ]
-      cost = (sold + given) * p.cost.to_d
-      { product: p, sold: sold, given: given, income: income, cost: cost,
-        profit: income - cost, no_cost: p.cost.to_d.zero? }
+      s = stats.fetch(p.id) { { sold: 0, given: 0, income: 0.to_d, cost: 0.to_d, estimated: 0, missing: 0 } }
+      pieces = s[:sold] + s[:given]
+      { product: p, sold: s[:sold], given: s[:given], income: s[:income], cost: s[:cost],
+        profit: s[:income] - s[:cost], estimated: s[:estimated], missing: s[:missing],
+        unit_cost: pieces.positive? && s[:missing] < pieces ? s[:cost] / (pieces - s[:missing]) : nil }
     end
 
     @sections = Product::KINDS.filter_map do |kind|
@@ -37,7 +56,8 @@ class GananciasController < ApplicationController
     end
 
     @totals = totals_for(rows)
-    @missing_cost = rows.count { |r| r[:no_cost] && (r[:sold] + r[:given]).positive? }
+    @missing_recipe = rows.select { |r| r[:missing].positive? }.map { |r| r[:product].name }
+    @estimated = rows.sum { |r| r[:estimated] }
   end
 
   private

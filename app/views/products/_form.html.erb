@@ -26,10 +26,19 @@
   <div class="pform-grid">
     <div class="pform-field">
       <%= f.label :cost, "Costo", class: "pform-label" %>
-      <div class="pform-money">
-        <span>$</span>
-        <%= f.number_field :cost, step: 0.01, min: 0, required: true, placeholder: "0", class: "pform-input" %>
-      </div>
+      <% if f.object.persisted? && f.object.recipe_lines.any? %>
+        <div class="pform-money">
+          <span>$</span>
+          <input type="text" value="<%= format("%.2f", f.object.cost) %>" class="pform-input" readonly aria-readonly="true">
+        </div>
+        <p class="pform-hint">Sale de la receta en Matriz (con las opciones de inicio). Se actualiza solo al sincronizar.</p>
+      <% else %>
+        <div class="pform-money">
+          <span>$</span>
+          <%= f.number_field :cost, step: 0.01, min: 0, required: true, placeholder: "0", class: "pform-input" %>
+        </div>
+        <p class="pform-hint">Sin receta en Matriz: costo a mano.</p>
+      <% end %>
     </div>
 
     <div class="pform-field">

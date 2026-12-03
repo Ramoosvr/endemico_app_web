@@ -56,6 +56,7 @@ module Matriz
       sync_recetario if @payload["recetario"].present?
       sync_recipes   if @payload["recetas"].present?
       sync_options   if @payload["opciones"].present?
+      refresh_product_costs
       self
     end
 
@@ -72,6 +73,15 @@ module Matriz
     end
 
     private
+
+    # Prices or recipes may have changed: the "Costo" of every product with a
+    # recipe follows Matriz. Never blocks the sync.
+    def refresh_product_costs
+      return unless %w[inventario recetario recetas opciones].any? { |k| @payload[k].present? }
+      Costing::RecipeCost.refresh_all!
+    rescue StandardError => e
+      Rails.logger.error("[matriz] costos de productos: #{e.class}: #{e.message}")
+    end
 
     # ---------- Inventario ----------
 
