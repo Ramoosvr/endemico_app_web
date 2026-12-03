@@ -105,7 +105,7 @@
                   <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %></div>
                 <% end %>
               </td>
-              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span></td>
+              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span><% if o.staff? %> <span class="ven-method ven-method--staff">Barista · costo</span><% end %></td>
               <td><%= o.user&.name || "—" %></td>
               <td class="rep-right rep-total"><%= o.payment_method == "cortesía" ? "—" : "$#{number_with_delimiter(format("%.2f", o.total))}" %></td>
             </tr>

@@ -5406,3 +5406,9 @@ html, body { overflow-x: hidden; }
 .ven-order--courtesy td { opacity: .7; }
 
 .caja-reparto-pagos { color: #b03a1e; }
+
+/* ─── Baristas (pedido a precio de costo) ─── */
+.staff-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; background: #2b1a10; color: #f6e3d3; font-size: 14px; }
+.staff-banner strong { color: #fff; font-size: 15px; }
+.staff-banner a { color: #ffd2b0; font-weight: 600; }
+.ven-method--staff { background: #2b1a10; color: #f6e3d3; }

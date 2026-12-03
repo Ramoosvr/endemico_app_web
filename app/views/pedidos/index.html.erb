@@ -2,6 +2,7 @@
 
 <div class="pos">
   <%= render "shared/header", heading: "Pedido", active: :pedido, zone: :frontoffice %>
+  <%= render "shared/staff_banner" if @staff %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>

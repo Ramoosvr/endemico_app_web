@@ -1,4 +1,4 @@
-<dialog id="customize-<%= product.id %>" class="cmz" data-controller="customize" data-customize-base-price-value="<%= product.price.to_f %>">
+<dialog id="customize-<%= product.id %>" class="cmz" data-controller="customize" data-customize-base-price-value="<%= pos_base_price(product).to_f %>">
   <%= form_with url: items_cart_path, method: :post, local: true, class: "cmz-form", data: { customize_target: "form", action: "submit->customize#validate" } do %>
     <%= hidden_field_tag :product_id, product.id %>
     <%= hidden_field_tag :quantity, 1 %>
@@ -33,13 +33,13 @@
                            name="single_choice_<%= og.id %>"
                            data-group-id="<%= og.id %>"
                            data-choice-id="<%= oc.id %>"
-                           data-extra-price="<%= oc.extra_price.to_f %>"
+                           data-extra-price="<%= pos_extra(oc.extra_price).to_f %>"
                            data-action="change->customize#selectSingle"
                            <%= "checked" if oc == preselected %>
                            <%= "disabled" unless oc.available %>>
                     <span class="cmz-size-name"><%= oc.name %></span>
                     <% if oc.available %>
-                      <span class="cmz-size-price">$<%= format("%.2f", product.price.to_d + oc.extra_price.to_d) %></span>
+                      <span class="cmz-size-price">$<%= format("%.2f", pos_base_price(product) + pos_extra(oc.extra_price)) %></span>
                     <% else %>
                       <span class="cmz-soldout-tag">agotado</span>
                     <% end %>
@@ -62,13 +62,13 @@
               <% if og.counter? %>
                 <% choices = og.option_choices.to_a %>
                 <% sold_out = choices.none?(&:available) %>
-                <div class="cmz-counter<%= " cmz-item--soldout" if sold_out %>" data-counter-group="<%= og.id %>" data-extra-price="<%= choices.first&.extra_price.to_f %>">
+                <div class="cmz-counter<%= " cmz-item--soldout" if sold_out %>" data-counter-group="<%= og.id %>" data-extra-price="<%= pos_extra(choices.first&.extra_price).to_f %>">
                   <div class="cmz-counter-row">
                     <span class="cmz-counter-name"><%= og.name %></span>
                     <% if sold_out %>
                       <span class="cmz-soldout-tag">agotado</span>
                     <% else %>
-                    <span class="cmz-counter-price">+$<%= format("%.2f", choices.first&.extra_price.to_f) %> c/u</span>
+                    <span class="cmz-counter-price"><%= staff_mode? ? "sin cargo" : "+$#{format("%.2f", choices.first&.extra_price.to_f)} c/u" %></span>
                     <% end %>
                     <div class="cmz-stepper"<%= " hidden" if sold_out %>>
                       <button type="button" class="cmz-step" data-action="customize#decrement" aria-label="Quitar uno">−</button>
@@ -110,9 +110,9 @@
                              name="extra_product_ingredient_ids[]"
                              value="<%= pi.id %>"
                              data-action="change->customize#recalc"
-                             data-extra-price="<%= pi.extra_price.to_f %>">
+                             data-extra-price="<%= pos_extra(pi.extra_price).to_f %>">
                       <span class="cmz-item-name"><%= pi.ingredient.name %></span>
-                      <% if pi.extra_price.to_f > 0 %>
+                      <% if pos_extra(pi.extra_price) > 0 %>
                         <span class="cmz-item-price">+$<%= format("%.2f", pi.extra_price) %></span>
                       <% end %>
                     </label>
@@ -144,9 +144,9 @@
                            name="extra_product_ingredient_ids[]"
                            value="<%= pi.id %>"
                            data-action="change->customize#recalc"
-                           data-extra-price="<%= pi.extra_price.to_f %>">
+                           data-extra-price="<%= pos_extra(pi.extra_price).to_f %>">
                     <span class="cmz-item-name">+ extra</span>
-                    <span class="cmz-item-price">+$<%= format("%.2f", pi.extra_price) %></span>
+                    <span class="cmz-item-price"><%= staff_mode? ? "sin cargo" : "+$#{format("%.2f", pi.extra_price)}" %></span>
                   </label>
                 <% end %>
               </li>
@@ -173,7 +173,7 @@
       </div>
       <div class="cmz-total">
         <span>Total</span>
-        <strong data-customize-target="total">$<%= format("%.2f", product.price) %></strong>
+        <strong data-customize-target="total">$<%= format("%.2f", pos_base_price(product)) %></strong>
       </div>
       <button type="submit" class="auth-button cmz-submit">Agregar al pedido</button>
     </footer>

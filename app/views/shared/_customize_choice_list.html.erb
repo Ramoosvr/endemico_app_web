@@ -6,7 +6,7 @@
   <p class="cmz-multi-hint">
     <%= [ ("Hasta #{og.max_picks}" if og.max_picks),
           ("#{og.included_choices} incluido#{"s" if og.included_choices.to_i != 1}" if og.charges_extra_picks? && og.included_choices.to_i > 0),
-          ("+$#{fmt.(og.extra_choice_price)} c/u extra" if og.charges_extra_picks?) ].compact.join(" · ") %>
+          ("+$#{fmt.(og.extra_choice_price)} c/u extra" if og.charges_extra_picks? && !staff_mode?) ].compact.join(" · ") %>
   </p>
 <% end %>
 <%# Required single choices (Leche, Endulzante…) stay on one line. %>
@@ -17,7 +17,7 @@
       data-multi-group="<%= og.id %>"
       data-max-picks="<%= og.max_picks %>"
       data-included-picks="<%= og.included_choices.to_i %>"
-      data-extra-pick-price="<%= og.charges_extra_picks? ? og.extra_choice_price.to_f : 0 %>"
+      data-extra-pick-price="<%= og.charges_extra_picks? ? pos_extra(og.extra_choice_price).to_f : 0 %>"
       <% if og.must_pick? %>data-required-multi="<%= og.name %>"<% end %>
     <% end %>>
   <% og.option_choices.each do |oc| %>
@@ -28,7 +28,7 @@
                  name="single_choice_<%= og.id %>"
                  data-group-id="<%= og.id %>"
                  data-choice-id="<%= oc.id %>"
-                 data-extra-price="<%= oc.extra_price.to_f %>"
+                 data-extra-price="<%= pos_extra(oc.extra_price).to_f %>"
                  data-action="change->customize#selectSingle<%= " click->customize#toggleOptional" unless og.required %>"
                  <% if oc == preselected %>checked data-was-checked="true"<% end %>
                  <%= "disabled" unless oc.available %>>
@@ -36,14 +36,14 @@
           <input type="checkbox"
                  name="option_choice_ids[]"
                  value="<%= oc.id %>"
-                 data-extra-price="<%= oc.extra_price.to_f %>"
+                 data-extra-price="<%= pos_extra(oc.extra_price).to_f %>"
                  data-action="change->customize#toggleMulti"
                  <%= "checked" if oc.default_selected && oc.available %>
                  <%= "disabled data-soldout" unless oc.available %>>
         <% end %>
         <span class="cmz-item-name"><%= oc.name %></span>
         <% unless oc.available %><span class="cmz-soldout-tag">agotado</span><% end %>
-        <% if oc.available && oc.extra_price.to_f > 0 %>
+        <% if oc.available && pos_extra(oc.extra_price) > 0 %>
           <span class="cmz-item-price">+$<%= fmt.(oc.extra_price) %></span>
         <% end %>
       </label>

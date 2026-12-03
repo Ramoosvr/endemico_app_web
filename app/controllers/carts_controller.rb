@@ -11,14 +11,15 @@ class CartsController < ApplicationController
     name = params[:customer_name].to_s.strip.presence
     @order.update(customer_name: name)
 
+    home = @order.staff? ? :baristas_path : :main_path
     product = Product.active.find_by(id: params[:product_id])
     if product.nil? || product.stock.to_i <= 0
-      redirect_to main_path
+      redirect_to send(home)
     elsif product.customizable?
-      redirect_to main_path(abrir: product.id)
+      redirect_to send(home, abrir: product.id)
     else
       add_plain_item(product)
-      redirect_to main_path, notice: "#{product.name} agregado."
+      redirect_to send(home), notice: "#{product.name} agregado."
     end
   end
 
@@ -60,9 +61,9 @@ class CartsController < ApplicationController
       item = @order.order_items.create!(
         product: product,
         quantity: quantity,
-        unit_price: product.price,
+        unit_price: @order.price_for(product),
         modifiers_price: 0,
-        line_total: product.price * quantity,
+        line_total: @order.price_for(product) * quantity,
         notes: notes
       )
 
@@ -77,7 +78,7 @@ class CartsController < ApplicationController
         item.extras.create!(
           ingredient_id: pi.ingredient_id,
           ingredient_name: pi.ingredient.name,
-          extra_price: pi.extra_price
+          extra_price: @order.extra_for(pi.extra_price)
         )
       end
 
@@ -90,7 +91,7 @@ class CartsController < ApplicationController
           option_choice_id: oc.id,
           option_group_name: og.name,
           choice_name: oc.name,
-          extra_price: og.pick_price(oc, picks[og.id])
+          extra_price: @order.extra_for(og.pick_price(oc, picks[og.id]))
         )
         picks[og.id] += 1
       end
@@ -100,7 +101,7 @@ class CartsController < ApplicationController
           option_choice_id: oc.id,
           option_group_name: oc.option_group.name,
           choice_name: oc.name,
-          extra_price: oc.extra_price,
+          extra_price: @order.extra_for(oc.extra_price),
           quantity: count
         )
       end
@@ -221,8 +222,8 @@ class CartsController < ApplicationController
   def add_plain_item(product)
     OrderItem.transaction do
       item = @order.order_items.create!(
-        product: product, quantity: 1, unit_price: product.price,
-        modifiers_price: 0, line_total: product.price
+        product: product, quantity: 1, unit_price: @order.price_for(product),
+        modifiers_price: 0, line_total: @order.price_for(product)
       )
       item.recalc_line_total!
       @order.recalc_total!

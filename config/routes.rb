@@ -14,6 +14,7 @@ Rails.application.routes.draw do
   delete "usuarios/:id"      => "users#destroy"
 
   get "main" => "main#index", as: :main
+  get "baristas" => "main#baristas", as: :baristas
 
   get "catalogo/:kind" => "catalogo#show", as: :catalogo, constraints: { kind: /bebida|comida|postre/ }
 

@@ -4,6 +4,29 @@ class MainController < ApplicationController
   BEBIDA_SUBKIND_ORDER = %w[cafe_negro cafe_con_leche chai_caliente chai_frio frios refrescos otro].freeze
 
   def index
+    @order = current_order
+    # An empty barista order goes back to a normal one when leaving Baristas.
+    @order.update!(staff: false) if @order.staff? && @order.order_items.empty?
+    render_pos
+  end
+
+  # Same products as main, charged at what they cost us.
+  def baristas
+    @order = current_order
+    unless @order.staff?
+      if @order.order_items.any?
+        redirect_to main_path, alert: "Hay un pedido de cliente abierto. Cóbralo o vacíalo antes de entrar a Baristas."
+        return
+      end
+      @order.update!(staff: true)
+    end
+    render_pos
+  end
+
+  private
+
+  def render_pos
+    @staff = @order.staff?
     includes = [ :product_ingredients, { option_groups: :option_choices } ]
 
     @bebidas = featured_or_fallback("bebida", includes)
@@ -13,11 +36,9 @@ class MainController < ApplicationController
     @comida  = featured_or_fallback("comida", includes)
     @postres = featured_or_fallback("postre", includes)
 
-    @order       = current_order
     @order_items = @order.order_items.includes(:product, :removed_ingredients, :extras, :chosen_options)
+    render :index
   end
-
-  private
 
   def featured_or_fallback(kind, includes)
     scope = Product.active.where(kind: kind).includes(includes)

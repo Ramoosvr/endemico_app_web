@@ -20,6 +20,7 @@ class CatalogoController < ApplicationController
                           .sort_by  { |sk, _| Product::SUBKINDS[@kind].index(sk) || 999 }
 
     @order       = current_order
+    @staff       = @order.staff?
     @order_items = @order.order_items.includes(:product, :removed_ingredients, :extras, :chosen_options)
   end
 end

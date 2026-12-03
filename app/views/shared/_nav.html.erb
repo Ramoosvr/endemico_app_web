@@ -37,6 +37,7 @@
       back_links
     else
       list = front_links.dup
+      list.unshift([ "baristas", baristas_path, :baristas ])
       list.unshift([ "main", main_path, :main ])
       list
     end

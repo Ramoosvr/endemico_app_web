@@ -4,7 +4,8 @@
      data-controller="name-prompt"
      data-name-prompt-needed-value="<%= @order.customer_name.blank? && @order_items.empty? %>"
      data-name-prompt-open-value="<%= params[:abrir].to_i %>">
-  <%= render "shared/header", heading: "Endemico", active: :main, zone: :frontoffice %>
+  <%= render "shared/header", heading: (@staff ? "Baristas" : "Endemico"), active: (@staff ? :baristas : :main), zone: :frontoffice %>
+  <%= render "shared/staff_banner" if @staff %>
 
   <% if flash[:notice] %>
     <div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div>

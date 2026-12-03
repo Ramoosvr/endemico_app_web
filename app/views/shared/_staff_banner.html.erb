@@ -1,0 +1,7 @@
+<%# Shown while the open order is a barista order (charged at cost). %>
+<div class="staff-banner">
+  <strong>Pedido de barista · precio de costo</strong>
+  <span>Cada producto se cobra a lo que nos cuesta; extras y opciones sin cargo.
+    <% if @order.order_items.any? %>Cóbralo o vacíalo para volver a pedidos de clientes.<% else %><%= link_to "Volver a clientes", main_path %><% end %>
+  </span>
+</div>

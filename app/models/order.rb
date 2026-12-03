@@ -24,6 +24,14 @@ class Order < ApplicationRecord
   scope :pending_preparation, -> { where(status: "completed", prepared_at: nil) }
   scope :prepared,            -> { where.not(prepared_at: nil) }
 
+  def price_for(product)
+    staff? ? product.cost.to_d : product.price.to_d
+  end
+
+  def extra_for(amount)
+    staff? ? 0.to_d : amount.to_d
+  end
+
   def recalc_total!
     update!(total: order_items.sum(:line_total))
   end
