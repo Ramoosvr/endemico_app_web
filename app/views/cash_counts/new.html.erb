@@ -82,7 +82,8 @@
 
       <% if @kind == "cierre" %>
         <section class="caja-sold-section caja-reparto" data-controller="corte-sobre"
-                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>">
+                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>"
+                 data-corte-sobre-pagos-value="<%= @supplier_cash.to_json %>">
           <h3 class="caja-section-title">Reparto del efectivo</h3>
           <div class="caja-reparto-grid">
             <label class="caja-sold-field">
@@ -92,6 +93,10 @@
                     class: "caja-sold-input",
                     data: { corte_sobre_target: "venta", action: "input->corte-sobre#recalc" } %>
             </label>
+            <div class="caja-sold-field">
+              <span>🧾 Pagado a proveedores (efectivo de caja)</span>
+              <strong class="caja-reparto-fondo caja-reparto-pagos" data-corte-sobre-target="pagos">−$0.00</strong>
+            </div>
             <div class="caja-sold-field">
               <span>🏦 Se queda de fondo</span>
               <strong class="caja-reparto-fondo" data-corte-sobre-target="fondo">$<%= number_with_delimiter(CashCount::FONDO.to_i) %>.00</strong>
@@ -104,7 +109,7 @@
             </label>
           </div>
           <p class="caja-reparto-hint" data-corte-sobre-target="hint">
-            Escribe la venta total en efectivo. Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
+            Escribe la venta total en efectivo. Se restan los pagos a proveedores, se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
           </p>
         </section>
 

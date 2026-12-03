@@ -57,6 +57,19 @@ class CashCount < ApplicationRecord
     hour < 14 ? "manana" : "tarde"
   end
 
+  # Whole day split at 14:00 (same rule as current_shift), so a payment
+  # made at 21:30 still belongs to the tarde shift.
+  def self.payments_range(date, shift)
+    day = date.in_time_zone.all_day
+    split = Time.zone.parse("#{date} 14:00")
+    shift == "manana" ? (day.begin...split) : (split..day.end)
+  end
+
+  # Cash paid to suppliers from the drawer during a shift.
+  def self.supplier_cash_in_shift(date, shift)
+    SupplierPayment.where(paid_with: "efectivo", created_at: payments_range(date, shift)).sum(:amount).to_d
+  end
+
   # Ventas registradas por el sistema en el turno
   def self.sales_in_shift(date, shift)
     range = shift_range(date, shift)
@@ -75,20 +88,26 @@ class CashCount < ApplicationRecord
 
   private
 
-  # Venta total en efectivo = fondo + sobre.
+  # Venta total en efectivo − pagos a proveedores en efectivo = fondo + sobre.
   def reparto_cuadra
     venta = sold_cash.to_d
     if venta.negative?
       errors.add(:base, "La venta en efectivo no puede ser negativa")
       return
     end
-    self.cash_fondo = self.class.fondo_for(venta)
-    esperado = venta - cash_fondo
+    if new_record?
+      self.cash_supplier_payments = self.class.supplier_cash_in_shift(Time.zone.today, shift.presence || self.class.current_shift)
+    end
+    pagos = cash_supplier_payments.to_d
+    disponible = venta - pagos
+    self.cash_fondo = self.class.fondo_for(disponible)
+    esperado = disponible - cash_fondo
 
     if cash_sobre.nil?
       errors.add(:base, "Falta lo que va en el sobre (debe ser $#{format('%.2f', esperado)})")
     elsif cash_sobre.to_d != esperado
-      errors.add(:base, "No cuadra: venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)} en el sobre, pero pusiste $#{format('%.2f', cash_sobre)}")
+      pagos_txt = pagos.positive? ? " − proveedores $#{format('%.2f', pagos)}" : ""
+      errors.add(:base, "No cuadra: venta $#{format('%.2f', venta)}#{pagos_txt} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)} en el sobre, pero pusiste $#{format('%.2f', cash_sobre)}")
     end
   end
 end

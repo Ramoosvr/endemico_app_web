@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_300000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -91,6 +91,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_200000) do
     t.decimal "total_usd", precision: 10, scale: 2, default: "0.0", null: false
     t.decimal "cash_fondo", precision: 10, scale: 2
     t.decimal "cash_sobre", precision: 10, scale: 2
+    t.decimal "cash_supplier_payments", precision: 10, scale: 2
     t.index ["kind", "created_at"], name: "index_cash_counts_on_kind_and_created_at"
     t.index ["shift"], name: "index_cash_counts_on_shift"
     t.index ["user_id"], name: "index_cash_counts_on_user_id"

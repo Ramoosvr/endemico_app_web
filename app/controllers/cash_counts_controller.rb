@@ -26,6 +26,7 @@ class CashCountsController < ApplicationController
     @shift = params[:shift].to_s.presence_in(CashCount::SHIFTS) || CashCount.current_shift
     @cash_count = CashCount.new(kind: @kind, shift: @shift)
     @sales = CashCount.sales_in_shift(Date.current, @shift) if @kind == "cierre"
+    load_supplier_cash
   end
 
   def create
@@ -36,11 +37,16 @@ class CashCountsController < ApplicationController
       @kind  = @cash_count.kind
       @shift = @cash_count.shift || CashCount.current_shift
       @sales = CashCount.sales_in_shift(Date.current, @shift) if @kind == "cierre"
+      load_supplier_cash
       render :new, status: :unprocessable_entity
     end
   end
 
   private
+
+  def load_supplier_cash
+    @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
+  end
 
   def set_cash_count
     @cash_count = admin? ? CashCount.find(params[:id]) : current_user.cash_counts.find(params[:id])

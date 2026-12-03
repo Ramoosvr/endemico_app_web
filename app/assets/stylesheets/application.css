@@ -5301,7 +5301,7 @@ html, body { overflow-x: hidden; }
 /* Cierre: reparto del efectivo (venta = fondo + sobre) */
 .caja-reparto-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   align-items: end;
 }
@@ -5324,7 +5324,10 @@ html, body { overflow-x: hidden; }
 }
 .caja-reparto-hint--ok    { color: #4e7c3a; }
 .caja-reparto-hint--error { color: #c0392b; }
-.caja-detail-reparto { grid-template-columns: repeat(3, 1fr); }
+.caja-detail-reparto { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+@media (max-width: 900px) {
+  .caja-reparto-grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 700px) {
   .caja-reparto-grid,
   .caja-detail-reparto { grid-template-columns: 1fr; }
@@ -5401,3 +5404,5 @@ html, body { overflow-x: hidden; }
 .ven-method--dividido { background: #efe0f2; color: #5b2a66; }
 .ven-method--cortesía { background: #f2d6c5; color: #7a2a10; }
 .ven-order--courtesy td { opacity: .7; }
+
+.caja-reparto-pagos { color: #b03a1e; }
