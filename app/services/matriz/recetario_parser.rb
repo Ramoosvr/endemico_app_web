@@ -12,6 +12,7 @@ module Matriz
   #         | Cafe en grano | 20 | gr
   #         | Leche         | 210 | ml
   #   ...   (until "Costo Insumos")
+  #   Costo Total (costo + gastos) | $22.60   <- what one piece costs us
   #
   # Equivalencias rows (header row is skipped):
   #   TIPO | NOMBRE | EN EL POS | TAMAÑO | SE ELIGE EN | CANTIDAD | SOLO EN PRODUCTO
@@ -25,9 +26,10 @@ module Matriz
     SKIP = [ "no descontar", "no se descuenta", "-" ].freeze
     MAX_INGREDIENT_ROWS = 25
 
-    Card = Struct.new(:name, :portions, :ingredients, keyword_init: true)
+    Card = Struct.new(:name, :portions, :ingredients, :total_cost, keyword_init: true)
+    COST_ROWS = 60
 
-    attr_reader :errors, :notes, :recipes, :options
+    attr_reader :errors, :notes, :recipes, :options, :costs
 
     def initialize(grid, equivalencias)
       @grid = Array(grid).map { |row| Array(row).map { |v| v.to_s.strip } }
@@ -36,6 +38,7 @@ module Matriz
       @notes = []
       @recipes = []
       @options = []
+      @costs = []
     end
 
     def call
@@ -82,7 +85,25 @@ module Matriz
         ingredients << { name: ing, quantity: row[c + 2], unit: row[c + 3] }
       end
       portions = 1.to_d unless portions&.positive?
-      Card.new(name: name, portions: portions, ingredients: ingredients)
+      Card.new(name: name, portions: portions, ingredients: ingredients, total_cost: total_cost(header, c))
+    end
+
+    # "Costo Total (costo + gastos)" of the card: the first number to the
+    # right of that label, below the ingredients.
+    def total_cost(header, c)
+      (header + 1..[ header + COST_ROWS, @grid.size - 1 ].min).each do |i|
+        row = @grid[i]
+        (c..c + 8).each do |j|
+          next unless row[j].to_s.downcase.start_with?("costo total")
+          row[(j + 1)..(j + 4)].to_a.each do |v|
+            n = number(v)
+            return n if n&.positive?
+          end
+        end
+        # Stop at the next card below.
+        break if i > header && row[c].to_s.casecmp?("Nombre")
+      end
+      nil
     end
 
     def load_equivalencias
@@ -111,6 +132,12 @@ module Matriz
 
     def add_card(card)
       targets = @drinks[card.name.downcase] || [ { producto: card.name, tamano: nil } ]
+      if card.total_cost
+        targets.each do |t|
+          next if t[:producto].to_s.downcase.in?(SKIP)
+          @costs << { "producto" => t[:producto], "tamano" => t[:tamano], "costo" => card.total_cost, "tarjeta" => card.name }
+        end
+      end
       card.ingredients.each do |ing|
         map = @insumos[ing[:name].downcase] || { insumo: ing[:name], elegido_en: nil }
         next if SKIP.include?(map[:insumo].to_s.downcase)

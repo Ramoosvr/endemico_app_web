@@ -185,6 +185,7 @@ module Matriz
       @payload["opciones"] = parser.options if parser.options.any?
       sync_recipes if parser.recipes.any?
       sync_options if parser.options.any?
+      apply_total_costs(parser.costs) if parser.costs.any?
       Setting.find_by(key: REQUEST_KEY)&.destroy
       Setting.set(RESULT_KEY, {
         at: Time.current.iso8601,
@@ -194,6 +195,25 @@ module Matriz
       }.to_json)
       @payload.delete("recetas")
       @payload.delete("opciones")
+    end
+
+    # ---------- Costo Total ----------
+
+    # The "Costo Total" of each card becomes the product's fixed cost (what a
+    # barista pays). A product with several sizes takes the default size's
+    # card, or the cheapest one.
+    def apply_total_costs(costs)
+      costs.group_by { |r| r["producto"].to_s.strip.downcase }.each_value do |rows|
+        product = find_product(rows.first["producto"])
+        next unless product
+        default = product.option_groups.find(&:size?)&.preselected_choice&.name.to_s.strip.downcase
+        row = rows.find { |r| r["tamano"].blank? } ||
+              rows.find { |r| r["tamano"].to_s.strip.downcase == default } ||
+              rows.min_by { |r| r["costo"].to_d }
+        cost = row["costo"].to_d.round(2)
+        next if product.fixed_cost.to_d == cost && product.cost.to_d == cost
+        product.update_columns(fixed_cost: cost, cost: cost)
+      end
     end
 
     # ---------- Recetas ----------

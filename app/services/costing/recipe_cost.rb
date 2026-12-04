@@ -10,13 +10,21 @@ module Costing
       new(product).call
     end
 
-    # Products with a recipe get their cost from Matriz; the others keep the
-    # cost typed in Productos. Returns how many changed.
+    # A product with a fixed cost (the card's "Costo Total" in Matriz, or one
+    # set by hand) keeps it. Other products with a recipe get it from the
+    # recipe; the rest keep the cost typed in Productos. Returns how many
+    # changed.
     def self.refresh_all!
       changed = 0
       Product.includes(recipe_lines: :ingredient,
                        option_groups: { option_choices: [ :ingredient, { option_choice_ingredients: :ingredient } ] })
              .find_each do |product|
+        if product.fixed_cost.present?
+          next if product.cost.to_d == product.fixed_cost.to_d
+          product.update_column(:cost, product.fixed_cost)
+          changed += 1
+          next
+        end
         next if product.recipe_lines.empty?
         cost = self.for(product).round(2)
         next if cost == product.cost.to_d

@@ -29,9 +29,9 @@
       <% if f.object.persisted? && f.object.recipe_lines.any? %>
         <div class="pform-money">
           <span>$</span>
-          <input type="text" value="<%= format("%.2f", f.object.cost) %>" class="pform-input" readonly aria-readonly="true">
+          <%= f.number_field :fixed_cost, step: 0.01, min: 0, placeholder: format("%.2f", f.object.cost), class: "pform-input" %>
         </div>
-        <p class="pform-hint">Sale de la receta en Matriz (con las opciones de inicio). Se actualiza solo al sincronizar.</p>
+        <p class="pform-hint">Es lo que paga un barista. Se llena con el "Costo Total" de la tarjeta en Matriz al actualizar recetas; puedes cambiarlo a mano. Si lo dejas vacío, se calcula con la receta ($<%= format("%.2f", f.object.cost) %>).</p>
       <% else %>
         <div class="pform-money">
           <span>$</span>

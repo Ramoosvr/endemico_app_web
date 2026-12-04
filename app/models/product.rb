@@ -32,6 +32,11 @@ class Product < ApplicationRecord
   validates :kind, presence: true, inclusion: { in: KINDS }
   validates :cost, numericality: { greater_than_or_equal_to: 0 }
   validates :price, numericality: { greater_than_or_equal_to: 0 }
+  validates :fixed_cost, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+
+  # Fixed cost (Matriz "Costo Total" or typed by hand) is the cost; cleared,
+  # the cost goes back to the recipe's.
+  before_save :apply_fixed_cost, if: :will_save_change_to_fixed_cost?
   validates :stock, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   scope :active,   -> { where(active: true) }
@@ -102,6 +107,15 @@ class Product < ApplicationRecord
         extra_price: suggested_extra_price,
         position: idx
       )
+    end
+  end
+
+
+  def apply_fixed_cost
+    if fixed_cost.present?
+      self.cost = fixed_cost
+    elsif persisted? && recipe_lines.any?
+      self.cost = Costing::RecipeCost.for(self).round(2)
     end
   end
 end
