@@ -49,6 +49,23 @@ class Order < ApplicationRecord
     end
   end
 
+  # Dólares que entraron a la caja por este pedido, en US$ (no en pesos).
+  # Usa lo recibido en dólares; si no se anotó, convierte con el tipo de
+  # cambio del pedido (o el de Ajustes).
+  def usd_amount
+    mxn =
+      case payment_method
+      when "dolares"
+        return usd_received.to_d if usd_received.to_d.positive?
+        total.to_d
+      when "dividido" then amounts_by_method["dolares"].to_d
+      else 0.to_d
+      end
+    return 0.to_d unless mxn.positive?
+    rate = usd_rate.to_d.positive? ? usd_rate.to_d : Setting.get("usd_rate").to_d
+    rate.positive? ? (mxn / rate).round(2) : 0.to_d
+  end
+
   def split_summary
     return nil unless payment_method == "dividido" && payment_splits.present?
     payment_splits.map { |s| "#{s['method']} $#{format('%.2f', s['amount'].to_d)}" }.join(" + ")

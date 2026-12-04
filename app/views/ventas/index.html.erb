@@ -1,5 +1,6 @@
 <% content_for :title, "Ventas · Endémico" %>
 <% money = ->(v) { "$#{number_with_delimiter(format('%.2f', v))}" } %>
+<% dollars = ->(v) { "US$#{number_with_delimiter(format('%.2f', v))}" } %>
 <% dias = %w[domingo lunes martes miércoles jueves viernes sábado] %>
 <% meses = %w[_ enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre] %>
 <% fecha = ->(d) { "#{dias[d.wday]} #{d.day} de #{meses[d.month]}" } %>
@@ -37,9 +38,11 @@
       <% next if m == "transferencia" && amount.zero? %>
       <div class="rep-summary-card">
         <span class="rep-summary-label"><%= VentasController::METHOD_LABELS[m] %></span>
-        <strong class="rep-summary-value"><%= money.(amount) %></strong>
         <% if m == "dolares" %>
-          <small><%= @usd_received.positive? ? "US$#{format('%.2f', @usd_received)} recibidos · en pesos" : "en pesos" %></small>
+          <strong class="rep-summary-value"><%= dollars.(@summary[:usd]) %></strong>
+          <small>equivale a <%= money.(amount) %> de la venta</small>
+        <% else %>
+          <strong class="rep-summary-value"><%= money.(amount) %></strong>
         <% end %>
       </div>
     <% end %>
@@ -124,7 +127,7 @@
           <th class="rep-right">Pedidos</th>
           <th class="rep-right">Efectivo</th>
           <th class="rep-right">Tarjeta</th>
-          <th class="rep-right">Dólares</th>
+          <th class="rep-right">Dólares (US$)</th>
           <% if @show_transfer_column %><th class="rep-right">Transferencia</th><% end %>
           <th class="rep-right">Total</th>
         </tr>
@@ -136,7 +139,7 @@
             <td class="rep-right"><%= h[:orders] %></td>
             <% VentasController::METHODS.each do |m| %>
               <% next if m == "transferencia" && !@show_transfer_column %>
-              <td class="rep-right"><%= money.(h[:by_method][m]) %></td>
+              <td class="rep-right"><%= m == "dolares" ? dollars.(h[:usd]) : money.(h[:by_method][m]) %></td>
             <% end %>
             <td class="rep-right rep-total"><%= money.(h[:total]) %></td>
           </tr>

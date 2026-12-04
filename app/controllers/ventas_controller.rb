@@ -18,7 +18,6 @@ class VentasController < ApplicationController
 
     @summary = summarize(paid)
     @courtesies = orders.count { |o| o.payment_method == "cortesía" }
-    @usd_received = paid.select { |o| o.payment_method == "dolares" }.sum { |o| o.usd_received.to_d }
 
     @shifts = CashCount::SHIFTS.map do |shift|
       list = paid.select { |o| shift_of(o) == shift }
@@ -50,7 +49,9 @@ class VentasController < ApplicationController
   def summarize(orders)
     by_method = Hash.new(0.to_d)
     orders.each { |o| o.amounts_by_method.each { |m, amount| by_method[m] += amount.to_d } }
-    { total: orders.sum { |o| o.total.to_d }, orders: orders.size, by_method: by_method }
+    # Los dólares se muestran en US$, tal como entraron a la caja.
+    { total: orders.sum { |o| o.total.to_d }, orders: orders.size, by_method: by_method,
+      usd: orders.sum { |o| o.usd_amount } }
   end
 
   def product_ranking(orders)
