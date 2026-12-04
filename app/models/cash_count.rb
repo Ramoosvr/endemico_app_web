@@ -41,6 +41,11 @@ class CashCount < ApplicationRecord
   end
 
   before_save :recalc_total
+  before_create :assign_code
+
+  # Unambiguous characters only (no 0/O, 1/I/L, 2/Z, 5/S, 8/B), so the code
+  # written by hand on the envelope reads back the same.
+  CODE_ALPHABET = "ACDEFHJKMNPRTUVWXY34679".chars.freeze
 
   scope :aperturas, -> { where(kind: "apertura") }
   scope :cierres,   -> { where(kind: "cierre") }
@@ -107,6 +112,17 @@ class CashCount < ApplicationRecord
   end
 
   private
+
+  # "0312-T-K7XM": day+month, shift, 4 random characters.
+  def assign_code
+    time = (created_at || Time.current).in_time_zone
+    prefix = "#{time.strftime('%d%m')}-#{(shift.presence || self.class.current_shift) == 'manana' ? 'M' : 'T'}-"
+    20.times do
+      self.code = prefix + Array.new(4) { CODE_ALPHABET.sample }.join
+      return unless self.class.exists?(code: code)
+    end
+    self.code = prefix + SecureRandom.alphanumeric(6).upcase
+  end
 
   # Every listed piece is counted; the system stock is read at save time.
   # A difference is allowed only with a note that explains it.

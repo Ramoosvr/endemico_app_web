@@ -31,7 +31,7 @@
               <% if @today_cierres.any? %>
                 <ul class="caja-history-today-list">
                   <% @today_cierres.each do |c| %>
-                    <li><%= link_to "#{c.user.name} · #{c.shift_label} · $#{format('%.2f', c.total)}", cash_count_path(c) %></li>
+                    <li><%= link_to "#{c.code} · #{c.user.name} · #{c.shift_label} · $#{format('%.2f', c.total)}", cash_count_path(c) %></li>
                   <% end %>
                 </ul>
               <% else %>
@@ -62,6 +62,7 @@
           <thead>
             <tr>
               <th>Fecha</th>
+              <th>Código</th>
               <% if admin? %><th>Cajero</th><% end %>
               <th>Tipo</th>
               <th>Turno</th>
@@ -74,6 +75,7 @@
             <% @counts.each do |c| %>
               <tr>
                 <td><%= c.created_at.strftime("%d/%m %H:%M") %></td>
+                <td><code class="caja-code-small"><%= c.code || "—" %></code></td>
                 <% if admin? %><td><%= c.user.name %></td><% end %>
                 <td><%= c.kind_label %></td>
                 <td><%= c.shift ? CashCount::SHIFT_LABELS[c.shift].split(' ').first : "—" %></td>

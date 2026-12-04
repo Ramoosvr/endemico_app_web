@@ -12,6 +12,13 @@
         <p class="caja-detail-sub"><%= @cash_count.user.name %> · <%= @cash_count.created_at.strftime("%d/%m/%Y %H:%M") %></p>
       </header>
 
+      <% if @cash_count.code.present? %>
+        <div class="caja-code">
+          <span class="caja-code-label"><%= @cash_count.kind == "cierre" ? "Escribe este código en el sobre" : "Código del corte" %></span>
+          <strong class="caja-code-value"><%= @cash_count.code %></strong>
+        </div>
+      <% end %>
+
       <section class="caja-detail-section">
         <h3>Efectivo contado</h3>
         <ul class="caja-detail-denoms">

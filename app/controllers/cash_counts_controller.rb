@@ -33,7 +33,7 @@ class CashCountsController < ApplicationController
     @cash_count = current_user.cash_counts.build(cash_count_params)
     @cash_count.counted_stock = params.fetch(:stock_count, {}).permit(*CashCount::STOCK_COUNT_CODES).to_h
     if @cash_count.save
-      redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}."
+      redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}. Código: #{@cash_count.code}."
     else
       @kind  = @cash_count.kind
       @shift = @cash_count.shift || CashCount.current_shift
