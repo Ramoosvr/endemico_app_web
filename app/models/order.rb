@@ -90,7 +90,12 @@ class Order < ApplicationRecord
         new_stock = product.stock.to_i - item.quantity.to_i
         product.update!(stock: [ new_stock, 0 ].max)
 
-        consume_ingredients_for(item)
+        # Batch products (Sandwich) used their ingredients when produced.
+        if product.batch_production?
+          item.update_column(:inventory_status, "produccion")
+        else
+          consume_ingredients_for(item)
+        end
       end
       attrs = { status: "completed", completed_at: Time.current }
       attrs[:payment_method] = payment_method if payment_method.present?

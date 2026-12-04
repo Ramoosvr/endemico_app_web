@@ -1,4 +1,5 @@
 class Product < ApplicationRecord
+  has_many :productions, dependent: :restrict_with_error
   KINDS = %w[bebida comida postre].freeze
 
   SUBKINDS = {

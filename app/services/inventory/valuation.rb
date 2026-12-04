@@ -46,7 +46,7 @@ module Inventory
                               .group(:ingredient_id).sum(:amount)
                               .sum(0.to_d) { |id, amount| amount.to_d * cost(id) }
 
-      sales   = -(by_kind["venta"] + by_kind["devolucion"]) - prepared_refunds
+      sales   = -(by_kind["venta"] + by_kind["devolucion"] + by_kind["produccion"]) - prepared_refunds
       merma   = -by_kind["merma"] + prepared_refunds
       adjust  = by_kind["ajuste"]
       entries = by_kind["compra"] + by_kind["carga_inicial"]

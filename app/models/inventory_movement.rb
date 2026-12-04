@@ -6,6 +6,7 @@ class InventoryMovement < ApplicationRecord
     "devolucion_merma"  => "Devolución ya preparada (merma)",
     "merma"             => "Merma",
     "compra"            => "Compra",
+    "produccion"        => "Producción (sandwiches)",
     "ajuste"            => "Ajuste manual",
     "carga_inicial"     => "Carga inicial desde Matriz"
   }.freeze

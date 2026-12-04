@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_040000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -315,6 +315,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_030000) do
     t.index ["product_id"], name: "index_product_ingredients_on_product_id"
   end
 
+  create_table "productions", force: :cascade do |t|
+    t.integer "product_id", null: false
+    t.integer "user_id", null: false
+    t.integer "quantity", null: false
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_productions_on_created_at"
+    t.index ["product_id"], name: "index_productions_on_product_id"
+    t.index ["user_id"], name: "index_productions_on_user_id"
+  end
+
   create_table "products", force: :cascade do |t|
     t.string "name", null: false
     t.string "kind", null: false
@@ -328,6 +341,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_030000) do
     t.string "external_id"
     t.boolean "active", default: true, null: false
     t.decimal "fixed_cost", precision: 10, scale: 2
+    t.boolean "batch_production", default: false, null: false
     t.index ["external_id"], name: "index_products_on_external_id", unique: true
     t.index ["featured"], name: "index_products_on_featured"
     t.index ["kind", "subkind"], name: "index_products_on_kind_and_subkind"
@@ -406,6 +420,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_030000) do
   add_foreign_key "orders", "users", column: "refunded_by_user_id"
   add_foreign_key "product_ingredients", "ingredients"
   add_foreign_key "product_ingredients", "products"
+  add_foreign_key "productions", "products"
+  add_foreign_key "productions", "users"
   add_foreign_key "recipe_lines", "ingredients"
   add_foreign_key "recipe_lines", "products"
   add_foreign_key "supplier_payments", "users"

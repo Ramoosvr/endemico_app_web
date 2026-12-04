@@ -5458,3 +5458,9 @@ html, body { overflow-x: hidden; }
 .caja-week-strip strong { color: var(--coffee); }
 .prov-sources { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
 .prov-sources li { margin-bottom: 4px; }
+
+/* ─── Producción por lote ─── */
+.prod-stock { color: var(--ink-mute); font-weight: 400; }
+.prod-row--annulled td { color: var(--ink-mute); text-decoration: line-through; }
+.prod-row--annulled td:last-child { text-decoration: none; }
+.pcard-left { display: block; font-size: 11px; color: var(--ink-mute); }

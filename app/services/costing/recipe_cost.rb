@@ -39,9 +39,14 @@ module Costing
     end
 
     def call
+      amounts.sum(0.to_d) { |ing, amount| amount.to_d * ing.effective_unit_cost }
+    end
+
+    # What one piece uses of each ingredient, with the default options.
+    def amounts
       item = Item.new(product: @product, quantity: 1, chosen_options: default_picks,
                       removed_ingredients: [], extras: [])
-      Inventory::Deduction.for(item).amounts.sum(0.to_d) { |ing, amount| amount.to_d * ing.effective_unit_cost }
+      Inventory::Deduction.for(item).amounts
     end
 
     private
