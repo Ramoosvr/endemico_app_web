@@ -50,6 +50,7 @@ class CashCountsController < ApplicationController
 
   def load_stock_items
     @week = EnvelopeWeek.current
+    @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
     @stock_items = CashCount.stock_count_items
   end
 

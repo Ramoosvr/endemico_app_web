@@ -1,9 +1,15 @@
 # "Pago a proveedores": what a barista paid a supplier, with an optional
-# photo of the ticket. It does not touch stock. Cash payments come out of the
-# week's envelopes (see EnvelopeWeek), never out of the current shift.
+# photo of the ticket. It does not touch stock. Cash can come from two places:
+# "sobres" (the week's envelopes, see EnvelopeWeek) or "efectivo" (the drawer,
+# subtracted from the shift's cierre).
 class SupplierPayment < ApplicationRecord
   MAX_PHOTO = 15.megabytes
-  PAID_WITH = { "efectivo" => "Efectivo de los sobres", "transferencia" => "Transferencia", "tarjeta" => "Tarjeta" }.freeze
+  PAID_WITH = {
+    "sobres" => "Dinero semanal (sobres)",
+    "efectivo" => "Efectivo de caja (ventas de hoy)",
+    "transferencia" => "Transferencia",
+    "tarjeta" => "Tarjeta"
+  }.freeze
 
   belongs_to :user
   has_one_attached :photo
@@ -24,8 +30,8 @@ class SupplierPayment < ApplicationRecord
     where.not(supplier: [ nil, "" ]).group(:supplier).order(Arel.sql("MAX(created_at) DESC")).limit(50).pluck(:supplier)
   end
 
-  def cash?
-    paid_with == "efectivo"
+  def from_envelopes?
+    paid_with == "sobres"
   end
 
   private
@@ -33,7 +39,7 @@ class SupplierPayment < ApplicationRecord
   # This week's envelopes if they cover the payment; otherwise last week's
   # (e.g. a Monday morning, before any cierre of the new week).
   def assign_envelope_week
-    return unless cash?
+    return unless from_envelopes?
     week = EnvelopeWeek.for(created_at || Time.current)
     self.envelope_week = week.available >= amount.to_d ? week.start : week.previous.start
   end

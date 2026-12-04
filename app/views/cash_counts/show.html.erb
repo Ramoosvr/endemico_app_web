@@ -49,7 +49,7 @@
           <dl class="caja-detail-sold caja-detail-reparto">
             <div><dt>Venta total en efectivo</dt><dd>$<%= format('%.2f', @cash_count.sold_cash || 0) %></dd></div>
             <% if @cash_count.cash_supplier_payments.to_d.positive? %>
-              <div><dt>Pagado a proveedores (efectivo)</dt><dd>−$<%= format('%.2f', @cash_count.cash_supplier_payments) %></dd></div>
+              <div><dt>Pagado a proveedores (efectivo de caja)</dt><dd>−$<%= format('%.2f', @cash_count.cash_supplier_payments) %></dd></div>
             <% end %>
             <div><dt>Se queda de fondo</dt><dd>$<%= format('%.2f', @cash_count.cash_fondo || 0) %></dd></div>
             <div><dt>Va en el sobre</dt><dd>$<%= format('%.2f', @cash_count.cash_sobre) %></dd></div>

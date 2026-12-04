@@ -5456,3 +5456,5 @@ html, body { overflow-x: hidden; }
 .caja-week-sales-methods li { padding: 6px 10px; border-radius: 8px; background: rgba(43, 26, 16, .05); font-size: 13px; }
 .caja-week-strip { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: rgba(43, 26, 16, .05); color: var(--ink); font-size: 13px; text-decoration: none; }
 .caja-week-strip strong { color: var(--coffee); }
+.prov-sources { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.prov-sources li { margin-bottom: 4px; }

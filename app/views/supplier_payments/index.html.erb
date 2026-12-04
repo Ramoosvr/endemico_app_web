@@ -10,7 +10,10 @@
     <section class="pruebas-intro">
       <h2>Registrar un pago</h2>
       <p>Anota a qué proveedor, con qué se pagó, qué fue y cuánto. Queda registrado quién lo hizo y a qué hora. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
-      <p>Si pagas en efectivo, el dinero se toma de <strong>los sobres de la semana</strong>, no de la caja del día. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres; si no alcanza, se toma de los sobres de la semana anterior (<strong>$<%= number_with_delimiter(format("%.2f", @week.previous.available)) %></strong>).</p>
+      <ul class="prov-sources">
+        <li><strong>Dinero semanal (sobres):</strong> se descuenta de los sobres de la semana. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres; si no alcanza, se toma de la semana anterior (<strong>$<%= number_with_delimiter(format("%.2f", @week.previous.available)) %></strong>).</li>
+        <li><strong>Efectivo de caja:</strong> se descuenta de las ventas de hoy, en el cierre del turno.</li>
+      </ul>
     </section>
 
     <%= form_with model: @payment, url: proveedores_path, method: :post, local: true,
@@ -61,7 +64,7 @@
     <section>
       <div class="corte-section-head">
         <h2>Pagos recientes</h2>
-        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · salió de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %></p>
+        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %></p>
       </div>
       <% if @payments.empty? %>
         <p class="pos-empty">Todavía no hay pagos registrados.</p>
