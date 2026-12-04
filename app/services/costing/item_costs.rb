@@ -1,15 +1,28 @@
 module Costing
   # Cost of each sold order item, priced with the Matriz unit prices.
   #
-  # - "venta":  the item has its inventory movements (everything the sale took
-  #             out: coffee, milk, cup, protein, extra aderezo…). Each movement
-  #             keeps the unit cost of that day; older ones (before the cost was
-  #             saved) use today's cost.
-  # - "receta": no movements (sold before Matriz was connected, or the
-  #             deduction failed): today's Matriz recipe for the same options.
-  # - "sin_receta": the product has no recipe in Matriz, so we don't know.
+  # - "venta":  the item has its inventory movements from a Matriz recipe
+  #             (coffee, milk, cup, protein, extra aderezo…). Each movement
+  #             keeps the unit cost of that day; older ones use today's cost.
+  # - "receta": no usable movements (sold before Matriz was connected, before
+  #             the product had its recipe, or the deduction failed): today's
+  #             Matriz recipe for the same options. Old products that were
+  #             replaced ("Latte 12 oz" → "Latte" with size 12 oz) use the
+  #             recipe of the product that replaced them.
+  # - "sin_receta": no recipe in Matriz for it, even today.
   class ItemCosts
     Result = Struct.new(:cost, :source, keyword_init: true)
+    Pick = Struct.new(:option_group_name, :choice_name, :option_choice, :quantity, keyword_init: true)
+    Item = Struct.new(:product, :quantity, :chosen_options, :removed_ingredients, :extras, keyword_init: true)
+
+    SIZE_GROUP = Inventory::Deduction::SIZE_GROUP
+    # Old POS names → the product that replaced them (before the size suffix).
+    ALIASES = {
+      "capuccino" => "cappuccino",
+      "chai vainilla" => "chai latte",
+      "chai latte vainilla" => "chai latte",
+      "chai helado vainilla" => "iced chai"
+    }.freeze
 
     attr_reader :zero_cost_ingredients
 
@@ -20,6 +33,7 @@ module Costing
     def initialize(items)
       @items = items.to_a
       @zero_cost_ingredients = Set.new
+      @successors = {}
     end
 
     def call
@@ -31,10 +45,9 @@ module Costing
     private
 
     def cost_for(item, movements)
-      # Deducted from the old per-product list, not from a Matriz recipe.
-      return Result.new(cost: 0.to_d, source: "sin_receta") if item.inventory_status == "sin_receta"
-
-      if movements.present?
+      # Movements count only when they came from a Matriz recipe; "sin_receta"
+      # ones came from the old per-product list of the first POS.
+      if movements.present? && item.inventory_status != "sin_receta"
         cost = movements.sum(0.to_d) do |m|
           unit = m.unit_cost || m.ingredient.effective_unit_cost
           note_zero(m.ingredient, unit)
@@ -43,9 +56,8 @@ module Costing
         return Result.new(cost: cost, source: "venta")
       end
 
-      deduction = Inventory::Deduction.for(item)
-      amounts = deduction.amounts
-      return Result.new(cost: 0.to_d, source: "sin_receta") if amounts.empty? || deduction.status == "sin_receta"
+      amounts = recipe_amounts(item)
+      return Result.new(cost: 0.to_d, source: "sin_receta") if amounts.blank?
 
       cost = amounts.sum(0.to_d) do |ing, amount|
         note_zero(ing, ing.effective_unit_cost)
@@ -55,6 +67,54 @@ module Costing
     rescue StandardError => e
       Rails.logger.error("[ganancias] item #{item.id}: #{e.class}: #{e.message}")
       Result.new(cost: 0.to_d, source: "sin_receta")
+    end
+
+    # Today's recipe for this item, or for the product that replaced it.
+    # Sales from before a product had sizes carry no size: they take the size
+    # whose price matches what was charged, or the default one.
+    def recipe_amounts(item)
+      product, size = item.product.recipe_lines.any? ? [ item.product, nil ] : successor(item.product)
+      return nil unless product
+
+      picks = item.chosen_options.to_a
+      group = product.option_groups.find(&:size?)
+      has_size = picks.any? { |c| c.option_group_name.to_s.strip.casecmp?(SIZE_GROUP) }
+      if group && (size || !has_size)
+        picks = picks.reject { |c| c.option_group_name.to_s.strip.casecmp?(SIZE_GROUP) }
+        choice = size_choice(group, size, item)
+        picks += [ Pick.new(option_group_name: group.name, choice_name: choice&.name, option_choice: choice, quantity: 1) ] if choice
+      end
+      proxy = Item.new(product: product, quantity: item.quantity, chosen_options: picks,
+                       removed_ingredients: item.removed_ingredients, extras: item.extras)
+      Inventory::Deduction.for(proxy).amounts
+    end
+
+    def size_choice(group, size, item)
+      choices = group.option_choices.to_a
+      return choices.find { |c| c.name.to_s.strip.casecmp?(size) } if size
+      paid = item.unit_price.to_d
+      choices.find { |c| (group.product.price.to_d + c.extra_price.to_d) == paid } || group.preselected_choice
+    end
+
+    # "Latte 12 oz" → [Latte, "12 oz"]; "Capuccino 12 oz" → [Cappuccino, "12 oz"].
+    def successor(product)
+      key = product.id
+      return @successors[key] if @successors.key?(key)
+
+      name = product.name.to_s.strip.downcase
+      size = nil
+      if (m = name.match(/\A(.+?)\s+(\d+)\s*oz\z/))
+        name = m[1]
+        size = "#{m[2]} oz"
+      end
+      name = ALIASES.fetch(name, name)
+      target = Product.joins(:recipe_lines).where.not(id: product.id)
+                      .where("LOWER(TRIM(products.name)) = ?", name)
+                      .order(active: :desc, id: :desc).first
+      target ||= Product.joins(:recipe_lines).where.not(id: product.id)
+                        .where("LOWER(TRIM(products.name)) = ?", product.name.to_s.strip.downcase)
+                        .order(active: :desc, id: :desc).first
+      @successors[key] = target ? [ target, (size if target.option_groups.any?(&:size?)) ] : nil
     end
 
     def note_zero(ingredient, unit)
