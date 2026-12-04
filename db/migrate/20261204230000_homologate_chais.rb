@@ -6,8 +6,11 @@
 # pasan su stock al nuevo que les toca; al quitarlos de la Matriz quedan
 # archivados con su historial (nunca se borran).
 #
-# Sabor en las 4 bebidas de chai (calientes y frías):
-#   "Vainilla sugar free" (Flamingo), "Vainilla" (Elephant) y "Especias" (Tigre).
+# Sabor en las 4 bebidas de chai: "Vainilla sugar free", "Vainilla" y "Especias".
+#   - Frías (Iced Chai, Iced dirty chai): Vainilla sugar free → Flamingo,
+#     Vainilla → Elephant, Especias → Tigre.
+#   - Calientes (Chai latte, Dirty chai): las dos vainillas → Flamingo, y
+#     "Vainilla sugar free" queda elegida por default. Especias → Tigre.
 #   El sabor "Elephant" (agregado el 03/12) se desactiva.
 # Las opciones quedan ligadas aquí para que se descuente bien desde el deploy;
 # Matriz → Equivalencias POS dice lo mismo para "Actualizar recetas".
@@ -41,8 +44,8 @@ class HomologateChais < ActiveRecord::Migration[8.1]
       move(ids[new_code], qty, new_cost, "Homologación de chais: viene de #{old["name"]} (#{old_code})")
     end
 
-    # Las 4 bebidas de chai (calientes y frías) quedan con los mismos 3 sabores.
-    chai_sabor_groups.each do |group_id, _product_name|
+    chai_sabor_groups.each do |group_id, product_name|
+      iced = product_name.to_s.strip.downcase.start_with?("iced")
       by_name = select_rows("SELECT id, LOWER(TRIM(name)) FROM option_choices WHERE option_group_id = #{group_id} AND active = 1")
                   .to_h { |id, name| [ name, id ] }
 
@@ -51,8 +54,12 @@ class HomologateChais < ActiveRecord::Migration[8.1]
 
       sf_id = by_name[SF.downcase] || insert_choice(group_id, before: by_name["vainilla"] || by_name["especias"])
       link(sf_id, ids[FLAMINGO])
-      link(by_name["vainilla"], ids[ELEPHANT])
+      link(by_name["vainilla"], ids[iced ? ELEPHANT : FLAMINGO])
       link(by_name["especias"], ids[TIGRE])
+      next if iced
+
+      # Caliente: por default, Vainilla sugar free (Flamingo).
+      execute "UPDATE option_choices SET default_selected = (id = #{sf_id}), updated_at = CURRENT_TIMESTAMP WHERE option_group_id = #{group_id}"
     end
   end
 
@@ -62,6 +69,7 @@ class HomologateChais < ActiveRecord::Migration[8.1]
     chai_sabor_groups.each do |group_id, _|
       execute "UPDATE option_choices SET active = 0 WHERE option_group_id = #{group_id} AND LOWER(name) = #{quote(SF.downcase)}"
       execute "UPDATE option_choices SET active = 1 WHERE option_group_id = #{group_id} AND LOWER(name) = 'elephant'"
+      execute "UPDATE option_choices SET default_selected = (LOWER(name) = 'vainilla') WHERE option_group_id = #{group_id}"
     end
   end
 
