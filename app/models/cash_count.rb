@@ -40,6 +40,11 @@ class CashCount < ApplicationRecord
     Array(stock_counts).reject { |r| r["counted"].to_d == r["system"].to_d }
   end
 
+  # Se guardó con diferencia en el sobre o en el stock.
+  def cuadra?
+    cash_difference.to_d.zero? && stock_mismatches.empty?
+  end
+
   before_save :recalc_total
   before_create :assign_code
 
@@ -80,19 +85,6 @@ class CashCount < ApplicationRecord
   def self.current_shift
     hour = Time.current.hour
     hour < 14 ? "manana" : "tarde"
-  end
-
-  # Whole day split at 14:00 (same rule as current_shift), so a payment
-  # made at 21:30 still belongs to the tarde shift.
-  def self.payments_range(date, shift)
-    day = date.in_time_zone.all_day
-    split = Time.zone.parse("#{date} 14:00")
-    shift == "manana" ? (day.begin...split) : (split..day.end)
-  end
-
-  # Cash paid to suppliers from the drawer during a shift.
-  def self.supplier_cash_in_shift(date, shift)
-    SupplierPayment.where(paid_with: "efectivo", created_at: payments_range(date, shift)).sum(:amount).to_d
   end
 
   # Ventas registradas por el sistema en el turno
@@ -151,26 +143,32 @@ class CashCount < ApplicationRecord
     end
   end
 
-  # Venta total en efectivo − pagos a proveedores en efectivo = fondo + sobre.
+  # Venta total en efectivo = fondo + sobre. Los pagos a proveedores ya no
+  # se restan aquí: salen de los sobres de la semana (EnvelopeWeek). Si no
+  # cuadra, se guarda igual con la diferencia, pero hay que explicarla en
+  # Notas.
   def reparto_cuadra
     venta = sold_cash.to_d
     if venta.negative?
       errors.add(:base, "La venta en efectivo no puede ser negativa")
       return
     end
-    if new_record?
-      self.cash_supplier_payments = self.class.supplier_cash_in_shift(Time.zone.today, shift.presence || self.class.current_shift)
-    end
-    pagos = cash_supplier_payments.to_d
-    disponible = venta - pagos
+    # Cortes anteriores al cambio guardaron sus pagos del turno; se respetan.
+    self.cash_supplier_payments = 0 if new_record?
+    disponible = venta - cash_supplier_payments.to_d
     self.cash_fondo = self.class.fondo_for(disponible)
     esperado = disponible - cash_fondo
 
     if cash_sobre.nil?
       errors.add(:base, "Falta lo que va en el sobre (debe ser $#{format('%.2f', esperado)})")
-    elsif cash_sobre.to_d != esperado
-      pagos_txt = pagos.positive? ? " − proveedores $#{format('%.2f', pagos)}" : ""
-      errors.add(:base, "No cuadra: venta $#{format('%.2f', venta)}#{pagos_txt} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)} en el sobre, pero pusiste $#{format('%.2f', cash_sobre)}")
+      return
+    end
+
+    diff = cash_sobre.to_d - esperado
+    self.cash_difference = diff.zero? ? nil : diff
+    if diff.nonzero? && notes.to_s.strip.length < 5
+      que = diff.positive? ? "Sobran" : "Faltan"
+      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (debían ir $#{format('%.2f', esperado)}). Vuelve a contar, o explica la diferencia en Notas y guarda así")
     end
   end
 end

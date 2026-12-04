@@ -12,6 +12,9 @@ class CashCountsController < ApplicationController
     wscope = wscope.where(user: current_user) unless admin?
     @withdrawals = wscope.limit(50)
     @today_withdrawals = CashWithdrawal.today.includes(:user)
+
+    semana = Date.parse(params[:semana].to_s) rescue nil
+    @week = EnvelopeWeek.for([ semana || Date.current, Date.current ].min)
   end
 
   def show
@@ -26,27 +29,27 @@ class CashCountsController < ApplicationController
     @shift = params[:shift].to_s.presence_in(CashCount::SHIFTS) || CashCount.current_shift
     @cash_count = CashCount.new(kind: @kind, shift: @shift)
     @sales = CashCount.sales_in_shift(Date.current, @shift) if @kind == "cierre"
-    load_supplier_cash
+    load_stock_items
   end
 
   def create
     @cash_count = current_user.cash_counts.build(cash_count_params)
     @cash_count.counted_stock = params.fetch(:stock_count, {}).permit(*CashCount::STOCK_COUNT_CODES).to_h
     if @cash_count.save
-      redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}. Código: #{@cash_count.code}."
+      redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}. Código: #{@cash_count.code}.#{' Se guardó con diferencia.' unless @cash_count.cuadra?}"
     else
       @kind  = @cash_count.kind
       @shift = @cash_count.shift || CashCount.current_shift
       @sales = CashCount.sales_in_shift(Date.current, @shift) if @kind == "cierre"
-      load_supplier_cash
+      load_stock_items
       render :new, status: :unprocessable_entity
     end
   end
 
   private
 
-  def load_supplier_cash
-    @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
+  def load_stock_items
+    @week = EnvelopeWeek.current
     @stock_items = CashCount.stock_count_items
   end
 

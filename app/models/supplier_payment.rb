@@ -1,14 +1,17 @@
 # "Pago a proveedores": what a barista paid a supplier, with an optional
-# photo of the ticket. Only a record; it does not touch stock or cortes.
+# photo of the ticket. It does not touch stock. Cash payments come out of the
+# week's envelopes (see EnvelopeWeek), never out of the current shift.
 class SupplierPayment < ApplicationRecord
   MAX_PHOTO = 15.megabytes
-  PAID_WITH = { "efectivo" => "Efectivo de la caja", "transferencia" => "Transferencia", "tarjeta" => "Tarjeta" }.freeze
+  PAID_WITH = { "efectivo" => "Efectivo de los sobres", "transferencia" => "Transferencia", "tarjeta" => "Tarjeta" }.freeze
 
   belongs_to :user
   has_one_attached :photo
 
   validate :required_fields
   validate :photo_is_image
+
+  before_create :assign_envelope_week
 
   scope :recent, -> { order(created_at: :desc) }
 
@@ -21,7 +24,19 @@ class SupplierPayment < ApplicationRecord
     where.not(supplier: [ nil, "" ]).group(:supplier).order(Arel.sql("MAX(created_at) DESC")).limit(50).pluck(:supplier)
   end
 
+  def cash?
+    paid_with == "efectivo"
+  end
+
   private
+
+  # This week's envelopes if they cover the payment; otherwise last week's
+  # (e.g. a Monday morning, before any cierre of the new week).
+  def assign_envelope_week
+    return unless cash?
+    week = EnvelopeWeek.for(created_at || Time.current)
+    self.envelope_week = week.available >= amount.to_d ? week.start : week.previous.start
+  end
 
   def required_fields
     if supplier.blank?

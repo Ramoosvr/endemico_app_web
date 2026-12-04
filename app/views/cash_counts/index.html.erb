@@ -9,6 +9,58 @@
       <%= link_to "+ Nuevo corte", new_cash_count_path, class: "caja-history-new" %>
     </div>
 
+    <section class="caja-history-all caja-sobres" id="semana">
+      <div class="caja-sobres-head">
+        <h3>Semana <%= @week.label %></h3>
+        <nav class="caja-sobres-nav">
+          <%= link_to "← Anterior", cash_counts_path(semana: @week.previous.start.iso8601) %>
+          <% unless @week.current? %><%= link_to "Esta semana", cash_counts_path %> · <%= link_to "Siguiente →", cash_counts_path(semana: @week.next_week.start.iso8601) %><% end %>
+        </nav>
+      </div>
+      <% ventas = @week.sales %>
+      <div class="caja-week-sales">
+        <div class="caja-week-sales-total">
+          <span><%= @week.current? ? "Vendido esta semana (hasta ahorita)" : "Vendido en la semana" %></span>
+          <strong>$<%= number_with_delimiter(format('%.2f', ventas[:total])) %></strong>
+          <small><%= ventas[:count] %> <%= ventas[:count] == 1 ? "pedido" : "pedidos" %></small>
+        </div>
+        <ul class="caja-week-sales-methods">
+          <% ventas[:by_method].each do |m, v| %>
+            <li><span><%= m.capitalize %></span> <strong>$<%= number_with_delimiter(format('%.2f', v)) %></strong></li>
+          <% end %>
+        </ul>
+      </div>
+      <dl class="caja-sobres-sum">
+        <div><dt>Guardado en sobres</dt><dd>$<%= number_with_delimiter(format('%.2f', @week.sobres_total)) %></dd></div>
+        <div><dt>Pagado a proveedores</dt><dd>−$<%= number_with_delimiter(format('%.2f', @week.payments_total)) %></dd></div>
+        <div class="caja-sobres-left <%= 'caja-sobres-left--neg' if @week.available.negative? %>"><dt>Debe quedar en sobres</dt><dd>$<%= number_with_delimiter(format('%.2f', @week.available)) %></dd></div>
+      </dl>
+      <% cierres = @week.cierres.to_a; pagos = @week.payments.to_a %>
+      <% if cierres.any? || pagos.any? %>
+        <table class="caja-table">
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Quién</th><th class="rep-right">Monto</th></tr></thead>
+          <tbody>
+            <% (cierres.map { |c| [ c.created_at, c ] } + pagos.map { |p| [ p.created_at, p ] }).sort_by(&:first).each do |at, r| %>
+              <tr>
+                <td><%= at.in_time_zone.strftime("%d/%m %H:%M") %></td>
+                <% if r.is_a?(CashCount) %>
+                  <td>✉️ Sobre <%= link_to r.code || "corte", cash_count_path(r) %> · <%= r.shift_label.split(' ').first %><% unless r.cuadra? %> <span class="caja-badge-bad">no cuadró</span><% end %></td>
+                  <td><%= r.user.name %></td>
+                  <td class="rep-right">+$<%= number_with_delimiter(format('%.2f', r.cash_sobre)) %></td>
+                <% else %>
+                  <td>🧾 <%= r.supplier %> · <%= r.description %><% unless r.created_at.between?(@week.range.begin, @week.range.end) %> <span class="caja-badge-note">pagado <%= r.created_at.in_time_zone.strftime('%d/%m') %></span><% end %></td>
+                  <td><%= r.user&.name || "—" %></td>
+                  <td class="rep-right">−$<%= number_with_delimiter(format('%.2f', r.amount)) %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% else %>
+        <p class="caja-empty">Sin sobres ni pagos esta semana.</p>
+      <% end %>
+    </section>
+
     <% if @counts.any? %>
       <section class="caja-history-today">
         <h3>Hoy</h3>
@@ -75,7 +127,7 @@
             <% @counts.each do |c| %>
               <tr>
                 <td><%= c.created_at.strftime("%d/%m %H:%M") %></td>
-                <td><code class="caja-code-small"><%= c.code || "—" %></code></td>
+                <td><code class="caja-code-small"><%= c.code || "—" %></code><% unless c.cuadra? %> <span class="caja-badge-bad">no cuadró</span><% end %></td>
                 <% if admin? %><td><%= c.user.name %></td><% end %>
                 <td><%= c.kind_label %></td>
                 <td><%= c.shift ? CashCount::SHIFT_LABELS[c.shift].split(' ').first : "—" %></td>

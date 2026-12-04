@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -94,6 +94,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
     t.decimal "cash_supplier_payments", precision: 10, scale: 2
     t.json "stock_counts"
     t.string "code"
+    t.decimal "cash_difference", precision: 10, scale: 2
     t.index ["code"], name: "index_cash_counts_on_code", unique: true
     t.index ["kind", "created_at"], name: "index_cash_counts_on_kind_and_created_at"
     t.index ["shift"], name: "index_cash_counts_on_shift"
@@ -360,7 +361,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
     t.datetime "updated_at", null: false
     t.string "supplier"
     t.string "paid_with"
+    t.date "envelope_week"
     t.index ["created_at"], name: "index_supplier_payments_on_created_at"
+    t.index ["envelope_week"], name: "index_supplier_payments_on_envelope_week"
     t.index ["supplier"], name: "index_supplier_payments_on_supplier"
     t.index ["user_id"], name: "index_supplier_payments_on_user_id"
   end

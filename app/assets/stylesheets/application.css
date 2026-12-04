@@ -5431,3 +5431,28 @@ html, body { overflow-x: hidden; }
 .caja-code-label { font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; }
 .caja-code-value { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 34px; letter-spacing: 4px; color: #fff; }
 .caja-code-small { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 1px; color: var(--coffee); white-space: nowrap; }
+
+/* ─── Sobres de la semana y cortes que no cuadraron ─── */
+.caja-sobres-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.caja-sobres-nav { font-size: 13px; }
+.caja-sobres-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
+.caja-sobres-sum > div { padding: 10px 12px; border-radius: 10px; background: rgba(43, 26, 16, .05); }
+.caja-sobres-sum dt { font-size: 12px; color: var(--ink-mute); }
+.caja-sobres-sum dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
+.caja-sobres-left { background: #2b1a10 !important; color: #f6e3d3; }
+.caja-sobres-left dt { color: #e0c6b2; }
+.caja-sobres-left--neg { background: #b03a1e !important; }
+.caja-badge-bad, .caja-badge-note { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.caja-badge-bad  { background: #f6dcd3; color: #b03a1e; }
+.caja-badge-note { background: rgba(43, 26, 16, .08); color: var(--ink-mute); }
+.caja-detail-diff dt, .caja-detail-diff dd { color: #b03a1e; font-weight: 700; }
+@media (max-width: 700px) { .caja-sobres-sum { grid-template-columns: 1fr; } }
+.caja-week-sales { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
+.caja-week-sales-total { display: flex; flex-direction: column; }
+.caja-week-sales-total span { font-size: 12px; color: var(--ink-mute); }
+.caja-week-sales-total strong { font-family: Georgia, serif; font-size: 26px; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.caja-week-sales-total small { font-size: 12px; color: var(--ink-mute); }
+.caja-week-sales-methods { display: flex; gap: 8px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.caja-week-sales-methods li { padding: 6px 10px; border-radius: 8px; background: rgba(43, 26, 16, .05); font-size: 13px; }
+.caja-week-strip { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: rgba(43, 26, 16, .05); color: var(--ink); font-size: 13px; text-decoration: none; }
+.caja-week-strip strong { color: var(--coffee); }

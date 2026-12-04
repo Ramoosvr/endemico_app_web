@@ -16,6 +16,12 @@
       <%= link_to "📋 Historial", cash_counts_path, class: "caja-history-link" %>
     </div>
 
+    <%= link_to cash_counts_path(anchor: "semana"), class: "caja-week-strip" do %>
+      <span>Esta semana <%= @week.label %>:</span>
+      <span>vendido <strong>$<%= number_with_delimiter(format('%.2f', @week.sales[:total])) %></strong></span>
+      <span>· en sobres <strong>$<%= number_with_delimiter(format('%.2f', @week.available)) %></strong></span>
+    <% end %>
+
     <%= form_with model: @cash_count, url: cash_counts_path, local: true, class: "caja-form" do |f| %>
       <%= f.hidden_field :kind, value: @kind %>
 
@@ -103,8 +109,7 @@
 
       <% if @kind == "cierre" %>
         <section class="caja-sold-section caja-reparto" data-controller="corte-sobre"
-                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>"
-                 data-corte-sobre-pagos-value="<%= @supplier_cash.to_json %>">
+                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>">
           <h3 class="caja-section-title">Reparto del efectivo</h3>
           <div class="caja-reparto-grid">
             <label class="caja-sold-field">
@@ -114,10 +119,6 @@
                     class: "caja-sold-input",
                     data: { corte_sobre_target: "venta", action: "input->corte-sobre#recalc" } %>
             </label>
-            <div class="caja-sold-field">
-              <span>🧾 Pagado a proveedores (efectivo de caja)</span>
-              <strong class="caja-reparto-fondo caja-reparto-pagos" data-corte-sobre-target="pagos">−$0.00</strong>
-            </div>
             <div class="caja-sold-field">
               <span>🏦 Se queda de fondo</span>
               <strong class="caja-reparto-fondo" data-corte-sobre-target="fondo">$<%= number_with_delimiter(CashCount::FONDO.to_i) %>.00</strong>
@@ -130,7 +131,7 @@
             </label>
           </div>
           <p class="caja-reparto-hint" data-corte-sobre-target="hint">
-            Escribe la venta total en efectivo. Se restan los pagos a proveedores, se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
+            Escribe la venta total en efectivo. Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
           </p>
         </section>
 
@@ -157,8 +158,8 @@
       <% end %>
 
       <div class="caja-notes">
-        <%= f.label :notes, "Notas (opcional)", class: "caja-notes-label" %>
-        <%= f.text_area :notes, rows: 2, placeholder: "ej. falta llave de caja fuerte", class: "caja-notes-input" %>
+        <%= f.label :notes, "Notas", class: "caja-notes-label" %>
+        <%= f.text_area :notes, rows: 2, placeholder: "Si algo no cuadra (sobre o stock), explica aquí por qué y se guarda así", class: "caja-notes-input" %>
       </div>
 
       <footer class="caja-foot">
