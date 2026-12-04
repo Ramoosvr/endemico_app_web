@@ -12,7 +12,8 @@
   size_group      = product.option_groups.find(&:size?)
   sizes           = size_group ? size_group.option_choices.select(&:available) : []
   card_classes << "pcard--sized" if sizes.size > 1
-  sizes = sizes.first(1) if staff_mode? # one cost for every size
+  # Barista: one price unless the sizes have their own cost in Matriz.
+  sizes = sizes.first(1) if staff_mode? && sizes.none?(&:fixed_cost)
 %>
 
 <% card_body = capture do %>
@@ -26,7 +27,7 @@
     <span class="pcard-body">
       <span class="pcard-name"><%= product.name %></span>
       <% if sizes.size > 1 %>
-        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_extra(oc.extra_price))}" }.join(" / ") %></span>
+        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
       <% else %>
         <span class="pcard-price">$<%= format("%.2f", pos_base_price(product)) %></span>
       <% end %>
@@ -35,7 +36,7 @@
     <span class="pcard-textonly">
       <span class="pcard-name"><%= product.name %></span>
       <% if sizes.size > 1 %>
-        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_extra(oc.extra_price))}" }.join(" / ") %></span>
+        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
       <% else %>
         <span class="pcard-price">$<%= format("%.2f", pos_base_price(product)) %></span>
       <% end %>

@@ -91,7 +91,7 @@ class CartsController < ApplicationController
           option_choice_id: oc.id,
           option_group_name: og.name,
           choice_name: oc.name,
-          extra_price: @order.extra_for(og.pick_price(oc, picks[og.id]))
+          extra_price: @order.choice_extra_for(product, oc, og.pick_price(oc, picks[og.id]))
         )
         picks[og.id] += 1
       end

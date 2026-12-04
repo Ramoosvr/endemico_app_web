@@ -33,13 +33,13 @@
                            name="single_choice_<%= og.id %>"
                            data-group-id="<%= og.id %>"
                            data-choice-id="<%= oc.id %>"
-                           data-extra-price="<%= pos_extra(oc.extra_price).to_f %>"
+                           data-extra-price="<%= pos_size_extra(product, oc).to_f %>"
                            data-action="change->customize#selectSingle"
                            <%= "checked" if oc == preselected %>
                            <%= "disabled" unless oc.available %>>
                     <span class="cmz-size-name"><%= oc.name %></span>
                     <% if oc.available %>
-                      <span class="cmz-size-price">$<%= format("%.2f", pos_base_price(product) + pos_extra(oc.extra_price)) %></span>
+                      <span class="cmz-size-price">$<%= format("%.2f", pos_base_price(product) + pos_size_extra(product, oc)) %></span>
                     <% else %>
                       <span class="cmz-soldout-tag">agotado</span>
                     <% end %>

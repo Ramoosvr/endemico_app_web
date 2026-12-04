@@ -199,21 +199,34 @@ module Matriz
 
     # ---------- Costo Total ----------
 
-    # The "Costo Total" of each card becomes the product's fixed cost (what a
-    # barista pays). A product with several sizes takes the default size's
-    # card, or the cheapest one.
+    # The "Costo Total" of each card is what a barista pays. A card for one
+    # size (Latte 12oz) sets that size's cost; the product's cost is the
+    # default size's (or the card without size, or the cheapest).
     def apply_total_costs(costs)
+      updated = []
       costs.group_by { |r| r["producto"].to_s.strip.downcase }.each_value do |rows|
         product = find_product(rows.first["producto"])
         next unless product
-        default = product.option_groups.find(&:size?)&.preselected_choice&.name.to_s.strip.downcase
+        size_group = product.option_groups.find(&:size?)
+        default = size_group&.preselected_choice&.name.to_s.strip.downcase
+
+        rows.select { |r| r["tamano"].present? }.each do |r|
+          choice = size_group&.option_choices&.find { |c| c.name.to_s.strip.downcase == r["tamano"].to_s.strip.downcase }
+          next unless choice
+          cost = r["costo"].to_d.round(2)
+          choice.update_column(:fixed_cost, cost) unless choice.fixed_cost.to_d == cost && choice.fixed_cost
+          updated << "#{product.name} #{choice.name} $#{format('%.2f', cost)}"
+        end
+
         row = rows.find { |r| r["tamano"].blank? } ||
               rows.find { |r| r["tamano"].to_s.strip.downcase == default } ||
               rows.min_by { |r| r["costo"].to_d }
         cost = row["costo"].to_d.round(2)
+        updated << "#{product.name} $#{format('%.2f', cost)}" if rows.none? { |r| r["tamano"].present? }
         next if product.fixed_cost.to_d == cost && product.cost.to_d == cost
         product.update_columns(fixed_cost: cost, cost: cost)
       end
+      notes << "Costo Total cargado (#{updated.size}): #{updated.join(', ')}." if updated.any?
     end
 
     # ---------- Recetas ----------

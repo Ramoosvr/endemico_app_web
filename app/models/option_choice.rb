@@ -11,4 +11,10 @@ class OptionChoice < ApplicationRecord
   validates :extra_price, numericality: { greater_than_or_equal_to: 0 }
 
   scope :ordered, -> { order(:position, :id) }
+
+  # What a size costs us minus the product's cost; 0 without a size cost.
+  def self.staff_size_delta(product, choice)
+    return 0.to_d if choice.fixed_cost.nil?
+    choice.fixed_cost.to_d - product.cost.to_d
+  end
 end

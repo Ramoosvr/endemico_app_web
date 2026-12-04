@@ -32,6 +32,13 @@ class Order < ApplicationRecord
     staff? ? 0.to_d : amount.to_d
   end
 
+  # A chosen option's extra. For a barista only sizes change the price, to
+  # what that size costs us.
+  def choice_extra_for(product, choice, amount)
+    return amount.to_d unless staff?
+    choice.option_group.size? ? OptionChoice.staff_size_delta(product, choice) : 0.to_d
+  end
+
   def recalc_total!
     update!(total: order_items.sum(:line_total))
   end
