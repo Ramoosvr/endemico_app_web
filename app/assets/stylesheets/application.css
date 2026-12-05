@@ -5464,3 +5464,12 @@ html, body { overflow-x: hidden; }
 .prod-row--annulled td { color: var(--ink-mute); text-decoration: line-through; }
 .prod-row--annulled td:last-child { text-decoration: none; }
 .pcard-left { display: block; font-size: 11px; color: var(--ink-mute); }
+
+/* ─── Switch "En main" en Productos ─── */
+.mswitch-form { margin: 0; }
+.mswitch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--ink-mute); font-size: 13px; }
+.mswitch-track { position: relative; width: 38px; height: 22px; border-radius: 11px; background: rgba(43, 26, 16, .18); transition: background .15s; }
+.mswitch-knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+.mswitch--on { color: var(--coffee); font-weight: 600; }
+.mswitch--on .mswitch-track { background: #b5522e; }
+.mswitch--on .mswitch-knob { left: 19px; }

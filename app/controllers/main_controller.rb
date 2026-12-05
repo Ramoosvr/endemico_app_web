@@ -29,21 +29,19 @@ class MainController < ApplicationController
     @staff = @order.staff?
     includes = [ :product_ingredients, { option_groups: :option_choices } ]
 
-    @bebidas = featured_or_fallback("bebida", includes)
+    @bebidas = in_main("bebida", includes)
     @bebidas_by_subkind = @bebidas
                            .group_by { |p| p.subkind.presence || "otro" }
                            .sort_by { |sub, _| BEBIDA_SUBKIND_ORDER.index(sub) || 99 }
-    @comida  = featured_or_fallback("comida", includes)
-    @postres = featured_or_fallback("postre", includes)
+    @comida  = in_main("comida", includes)
+    @postres = in_main("postre", includes)
 
     @order_items = @order.order_items.includes(:product, :removed_ingredients, :extras, :chosen_options)
     render :index
   end
 
-  def featured_or_fallback(kind, includes)
-    scope = Product.active.where(kind: kind).includes(includes)
-    featured = scope.where(featured: true).order(:name).limit(FEATURED_LIMIT).to_a
-    return featured if featured.any?
-    scope.order(:name).limit(FEATURED_LIMIT).to_a
+  # Products switched on "Se ve en main" in Productos.
+  def in_main(kind, includes)
+    Product.active.where(kind: kind, featured: true).includes(includes).order(:name).limit(FEATURED_LIMIT).to_a
   end
 end

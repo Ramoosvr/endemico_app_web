@@ -1,6 +1,13 @@
 class ProductsController < ApplicationController
   before_action :require_admin!, except: [ :index ]
-  before_action :set_product, only: [ :show, :edit, :update, :destroy ]
+  before_action :set_product, only: [ :show, :edit, :update, :destroy, :en_main ]
+
+  # Switch "Se ve en main" on the Productos page.
+  def en_main
+    @product.update!(featured: params[:on] == "1")
+    msg = @product.featured? ? "#{@product.name} ya se ve en main." : "#{@product.name} ya no se ve en main."
+    redirect_to stock_path(anchor: "product-#{@product.id}"), notice: msg
+  end
 
   def index
     @products = Product.order(active: :desc, kind: :asc, name: :asc)

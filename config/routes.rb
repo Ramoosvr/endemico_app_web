@@ -61,6 +61,7 @@ Rails.application.routes.draw do
 
   get "stock" => "products#index", as: :stock
   resources :products, except: [ :index, :new ] do
+    patch :en_main, on: :member
     resources :product_ingredients, only: [ :create, :update, :destroy ]
     resources :option_groups, only: [ :create, :update, :destroy ]
   end

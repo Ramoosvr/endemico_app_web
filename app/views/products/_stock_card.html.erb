@@ -3,7 +3,7 @@
 <% extras   = ingredients.reject { |pi| pi.default_included } %>
 <% options  = product.option_groups.to_a %>
 
-<article class="scard scard--<%= product.kind %><%= " scard--inactive" unless product.active %>">
+<article id="product-<%= product.id %>" class="scard scard--<%= product.kind %><%= " scard--inactive" unless product.active %>">
   <%= link_to product_path(product), class: "scard-face", aria: { label: "Configurar #{product.name}" } do %>
     <div class="scard-thumb">
       <% if product.photo.attached? %>
@@ -96,6 +96,15 @@
       <span class="scard-stock-label">stock</span>
       <strong class="scard-stock-num <%= 'scard-stock-num--low' if product.stock <= 3 %>"><%= product.stock %></strong>
     </div>
+    <% if admin? %>
+      <%= button_to en_main_product_path(product, on: product.featured? ? "0" : "1"), method: :patch,
+            class: "mswitch #{'mswitch--on' if product.featured?}",
+            title: (product.active ? nil : "Está oculto en el POS: actívalo en Configurar"),
+            form: { class: "mswitch-form" } do %>
+        <span class="mswitch-track"><span class="mswitch-knob"></span></span>
+        <span class="mswitch-label">En main</span>
+      <% end %>
+    <% end %>
     <div class="scard-actions">
       <%= link_to "Configurar", product_path(product), class: "scard-cfg" %>
       <%= button_to "Eliminar", product_path(product), method: :delete, class: "scard-del", form: { data: { turbo_confirm: "¿Eliminar #{product.name}?" } } %>
