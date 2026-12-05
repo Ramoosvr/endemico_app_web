@@ -83,12 +83,14 @@ class Ingredient < ApplicationRecord
   # Locks the row so two sales at once cannot overwrite each other.
   def apply_movement!(delta, kind:, order: nil, order_item: nil, user: nil, note: nil)
     with_lock do
-      new_stock = stock.to_d + delta.to_d
+      old_stock = stock.to_d
+      new_stock = old_stock + delta.to_d
       update_columns(stock: new_stock, updated_at: Time.current)
       inventory_movements.create!(
         kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
         order: order, order_item: order_item, user: user, note: note
       )
+      StockAlert.ingredient(self, old_stock, new_stock) unless archived?
     end
   end
 

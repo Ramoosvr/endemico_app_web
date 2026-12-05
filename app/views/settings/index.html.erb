@@ -70,6 +70,20 @@
       </div>
     </section>
 
+    <section class="ajustes-group ajustes-group--proveedor" id="slack">
+      <header class="ajustes-head">
+        <h2 class="ajustes-title">Avisos a Slack</h2>
+        <p class="ajustes-hint">Manda un mensaje cuando un insumo baja de su mínimo o se acaba, y cuando quedan <%= StockAlert::BATCH_LOW %> o menos sandwiches. Guarda primero y luego usa "Mandar prueba" (abajo).</p>
+      </header>
+
+      <div class="ajustes-grid">
+        <label class="ajustes-field">
+          <span>URL del webhook de Slack</span>
+          <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="https://hooks.slack.com/services/...">
+        </label>
+      </div>
+    </section>
+
     <section class="ajustes-group ajustes-group--agente">
       <header class="ajustes-head">
         <h2 class="ajustes-title">Terminal Clip (PinPad)</h2>
@@ -160,4 +174,11 @@
     </div>
 
   <% end %>
+
+  <div class="ajustes-actions-row">
+    <div class="ajustes-actions">
+      <small>Slack: manda un mensaje de prueba con los insumos que ya están bajo el mínimo.</small>
+      <%= button_to "Mandar prueba a Slack", ajustes_slack_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
+    </div>
+  </div>
 </div>

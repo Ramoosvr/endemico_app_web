@@ -17,7 +17,8 @@ class Setting < ApplicationRecord
     "clip_base_url"            => "https://api.payclip.io",
     "clip_enabled"             => "false",
     "usd_rate"                 => "18.00",
-    "refund_pin"               => ""
+    "refund_pin"               => "",
+    "slack_webhook_url"        => ""
   }.freeze
 
   TYPED_KEYS = {

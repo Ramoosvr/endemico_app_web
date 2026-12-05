@@ -80,6 +80,7 @@ Rails.application.routes.draw do
 
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
+  post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
 
   resources :api_tokens, only: [ :index, :create, :destroy ], path: "api-tokens"
 
