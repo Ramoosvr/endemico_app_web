@@ -81,6 +81,22 @@
                 onclick="document.getElementById('usd-pay').showModal()">💲 Dólares</button>
         <button type="button" class="cart-pay-btn cart-pay-btn--split cart-pay-btn--lg"
                 onclick="document.getElementById('split-pay').showModal()">➗ Pago dividido</button>
+        <% if @app_link && !@staff %>
+          <div class="appc-paywrap" data-controller="qr-scanner"
+               data-qr-scanner-prefix-value="EPAY:"
+               data-qr-scanner-hint-value="Apunta al QR de pago (Pagar en caja) de su app.">
+            <button type="button" class="cart-pay-btn cart-pay-btn--app cart-pay-btn--lg" data-action="qr-scanner#open">📱 Saldo de la app</button>
+            <dialog class="appc-dialog" data-qr-scanner-target="dialog" data-action="close->qr-scanner#close">
+              <p class="appc-paytotal">Cobrar <strong>$<%= format("%.2f", @order.total) %></strong> del saldo</p>
+              <video class="appc-video" data-qr-scanner-target="video" muted playsinline></video>
+              <p class="appc-status" data-qr-scanner-target="status">Abriendo cámara…</p>
+              <%= form_with url: app_wallet_pay_cart_path, method: :post, data: { qr_scanner_target: "form" } do |f| %>
+                <%= f.hidden_field :code, data: { qr_scanner_target: "input" } %>
+              <% end %>
+              <button type="button" class="appc-btn appc-btn--ghost" data-action="qr-scanner#close">Cancelar</button>
+            </dialog>
+          </div>
+        <% end %>
       </div>
     </footer>
 

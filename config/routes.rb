@@ -106,6 +106,7 @@ Rails.application.routes.draw do
     patch  "name",          to: "carts#set_name",    as: :name
     post   "cliente-app",   to: "app_customers#create",  as: :app_customer
     delete "cliente-app",   to: "app_customers#destroy"
+    post   "saldo-app",     to: "app_customers#pay",     as: :app_wallet_pay
     post   "items/:id/premio", to: "app_customers#reward", as: :item_reward
   end
 

@@ -17,6 +17,15 @@ class AppCustomersController < ApplicationController
     redirect_to pedido_path, notice: "Se quitó el cliente de la app."
   end
 
+  # Cobro con el saldo de la app (QR de pago que cambia cada 30 s).
+  def pay
+    result = AppLink::Wallet.charge!(@order, params[:code])
+    who = result["name"].to_s.strip.presence || "el cliente"
+    redirect_to main_path, notice: "Pedido cobrado con saldo de #{who}: $#{format('%.2f', @order.total)}. Le quedan $#{format('%.2f', result['balance'].to_d)}."
+  rescue AppLink::Wallet::Error => e
+    redirect_to pedido_path, alert: e.message
+  end
+
   def reward
     item = @order.order_items.find(params[:id])
     if params[:reward].present?

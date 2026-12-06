@@ -122,6 +122,11 @@ class Order < ApplicationRecord
     source == "app"
   end
 
+  # Cobro que no se puede editar: terminal Clip o saldo/pago de la app.
+  def payment_locked?
+    paid_with_clip? || payment_method == "app"
+  end
+
   def paid_with_clip?
     clip_request_id.present? && clip_status == "approved"
   end
@@ -136,7 +141,7 @@ class Order < ApplicationRecord
   def change_payment_method!(method:, user:, cash_received: nil, usd_received: nil, usd_rate: nil)
     raise ArgumentError, "Solo se puede editar un pedido cobrado" unless status == "completed"
     raise ArgumentError, "Este pedido se cobró con la terminal Clip y no se puede cambiar" if paid_with_clip?
-    raise ArgumentError, "Este pedido se pagó en la app y no se puede cambiar" if from_app?
+    raise ArgumentError, "Este pedido se pagó en la app y no se puede cambiar" if from_app? || payment_method == "app"
     raise ArgumentError, "Método de pago inválido" unless ACCEPTED_PAYMENT_METHODS.include?(method)
 
     update!(

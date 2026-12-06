@@ -5550,3 +5550,6 @@ html, body { overflow-x: hidden; }
 .appc-reward { margin-right: auto; align-self: center; font-size: 14px; font-weight: 600; color: var(--terracotta-dark); }
 .ped-card-foot { gap: 8px; flex-wrap: wrap; }
 .ped-card-del--reward { border-color: var(--terracotta); color: var(--terracotta-dark); text-transform: none; letter-spacing: 0; }
+.appc-paywrap { grid-column: 1 / -1; display: grid; }
+.cart-pay-btn--app { background: var(--terracotta-dark); width: 100%; }
+.appc-paytotal { margin: 0 0 12px; font-size: 18px; color: var(--coffee); }
