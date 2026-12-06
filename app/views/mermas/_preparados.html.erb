@@ -1,0 +1,32 @@
+<%# Sándwiches preparados que no se vendieron: bajan los preparados y quedan como merma a su costo. %>
+<%= form_with url: merma_preparados_path, method: :post, local: true, class: "merma-prep" do %>
+  <h2>Sándwiches preparados que no se vendieron</h2>
+  <fieldset class="prov-method">
+    <span class="prep-label">¿Cuál?</span>
+    <div class="prov-method-options">
+      <% @prepared_products.each do |p| %>
+        <label class="prov-method-option">
+          <%= radio_button_tag :product_id, p.id, @prepared_products.one?, required: true %>
+          <%= p.name.to_s.strip.casecmp?("sandwich") ? "Clásico" : p.name %>
+          <small class="prod-stock">listos <%= p.stock %></small>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+  <label class="insumo-field">
+    <span>¿Cuántos a merma?</span>
+    <%= number_field_tag :quantity, nil, min: 1, step: 1, required: true, inputmode: "numeric", placeholder: "ej. 2" %>
+  </label>
+  <label class="insumo-field">
+    <span>Motivo</span>
+    <%= text_field_tag :reason, nil, required: true, placeholder: "ej. no se vendieron" %>
+  </label>
+  <%= submit_tag "Mandar a merma", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+<% end %>
+
+<% if @prepared_wastes.any? %>
+  <p class="prep-hint">
+    Últimos 30 días:
+    <%= safe_join(@prepared_wastes.first(8).map { |w| "#{w.created_at.in_time_zone.strftime('%d/%m')} #{w.quantity} × #{w.product.name} ($#{format('%.2f', w.value.to_d)}, #{w.user.name})" }, " · ") %>
+  </p>
+<% end %>

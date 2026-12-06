@@ -5473,3 +5473,16 @@ html, body { overflow-x: hidden; }
 .mswitch--on { color: var(--coffee); font-weight: 600; }
 .mswitch--on .mswitch-track { background: #b5522e; }
 .mswitch--on .mswitch-knob { left: 19px; }
+
+/* --- Preparación (aderezos y sándwiches) --- */
+.prep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.prep-card { background: var(--paper); border-radius: 14px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+.prep-card h2 { font-family: Georgia, serif; font-size: 20px; color: var(--coffee); font-weight: 500; margin: 0; }
+.prep-hint { margin: 0; color: var(--ink-mute); font-size: 13px; line-height: 1.5; }
+.prep-label { display: block; margin-bottom: 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+.prep-card .insumo-field input { font-size: 17px; padding: 12px 14px; }
+.prep-card .insumo-submit { padding: 14px; font-size: 17px; }
+.prep-option--off { opacity: .45; cursor: default; }
+.merma-prep { background: var(--paper); border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.merma-prep h2 { font-family: Georgia, serif; font-size: 20px; color: var(--coffee); font-weight: 500; margin: 0 0 4px; width: 100%; }
+.merma-prep .insumo-field { min-width: 160px; }

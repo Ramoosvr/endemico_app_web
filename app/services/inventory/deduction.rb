@@ -12,12 +12,19 @@ module Inventory
 
     Result = Struct.new(:amounts, :status, keyword_init: true)
 
-    def self.for(item)
-      new(item).call
+    # only_slots / skip_slots: limit the recipe lines by their slot (a
+    # prepared Sandwich deducts everything but "Aderezo" when it is prepared,
+    # and only "Aderezo" when it is sold). options: false leaves out the
+    # option extras (the bread was used when it was prepared).
+    def self.for(item, only_slots: nil, skip_slots: nil, options: true)
+      new(item, only_slots: only_slots, skip_slots: skip_slots, options: options).call
     end
 
-    def initialize(item)
+    def initialize(item, only_slots: nil, skip_slots: nil, options: true)
       @item = item
+      @only_slots = only_slots&.map { |s| s.to_s.strip.downcase }
+      @skip_slots = Array(skip_slots).map { |s| s.to_s.strip.downcase }
+      @options = options
     end
 
     def call
@@ -34,6 +41,9 @@ module Inventory
       product.recipe_lines.each do |line|
         next unless line.applies_to_size?(size)
         recipe_ids << line.ingredient_id
+        slot = line.slot.to_s.strip.downcase
+        next if @only_slots && !@only_slots.include?(slot)
+        next if @skip_slots.include?(slot)
         # A slot in an "elegir varias" group (Sandwich "Aderezo") can have
         # several picks: each one deducts the line quantity of its own insumo.
         slot_ingredients(line, chosen).each do |ing|
@@ -43,6 +53,7 @@ module Inventory
       end
 
       chosen.each do |cop|
+        break unless @options
         choice = cop.option_choice
         next unless choice
         cup_group = CUP_GROUPS.include?(cop.option_group_name.to_s.strip.downcase)

@@ -79,9 +79,9 @@
     <label class="pform-check">
       <%= f.hidden_field :batch_production, value: "0" %>
       <%= f.check_box :batch_production, {}, "1", nil %>
-      <span>Se produce por lote (como el Sandwich)</span>
+      <span>Se prepara por lote (como el Sandwich)</span>
     </label>
-    <p class="pform-hint">Los insumos se descuentan al registrar la producción; al venderlo solo baja su stock.</p>
+    <p class="pform-hint">Los insumos se descuentan al registrarlo en Preparación; al venderlo solo bajan los preparados y se descuenta el aderezo.</p>
   </div>
 
   <%= f.submit (product.persisted? ? "Guardar cambios" : "Agregar producto"), class: "pform-submit" %>
