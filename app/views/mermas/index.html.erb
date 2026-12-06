@@ -7,6 +7,7 @@
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="pruebas-wrap">
+    <%= render "preparados" if @prepared_products.any? %>
     <% if admin? %>
       <%= render "resumen" %>
       <%= render "registrar" %>

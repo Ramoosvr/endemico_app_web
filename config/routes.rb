@@ -37,6 +37,7 @@ Rails.application.routes.draw do
 
   get  "merma" => "mermas#index",  as: :merma
   post "merma" => "mermas#create"
+  post "merma/preparados" => "mermas#preparados", as: :merma_preparados
 
   get  "entradas"             => "entradas#index",  as: :entradas
   post "entradas"             => "entradas#create"
@@ -44,9 +45,10 @@ Rails.application.routes.draw do
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
 
-  get  "produccion"            => "producciones#index",  as: :produccion
-  post "produccion"            => "producciones#create"
-  post "produccion/:id/anular" => "producciones#anular", as: :anular_produccion
+  get  "preparacion"            => "producciones#index",  as: :produccion
+  post "preparacion"            => "producciones#create"
+  post "preparacion/:id/anular" => "producciones#anular", as: :anular_produccion
+  get  "produccion", to: redirect("/preparacion")
   get  "proveedores" => "supplier_payments#index", as: :proveedores
   post "proveedores" => "supplier_payments#create"
 

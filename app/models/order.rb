@@ -90,9 +90,10 @@ class Order < ApplicationRecord
         new_stock = product.stock.to_i - item.quantity.to_i
         product.update!(stock: [ new_stock, 0 ].max)
 
-        # Batch products (Sandwich) used their ingredients when produced.
+        # Prepared products (Sandwich) used their ingredients when prepared:
+        # the sale deducts only what the customer picks (aderezo).
         if product.batch_production?
-          item.update_column(:inventory_status, "produccion")
+          consume_ingredients_for(item, only_slots: Production::SALE_SLOTS, status: "preparado")
         else
           consume_ingredients_for(item)
         end
@@ -184,15 +185,15 @@ class Order < ApplicationRecord
 
   # Never blocks the sale: if anything goes wrong the item is marked "error"
   # and the order still completes.
-  def consume_ingredients_for(item)
-    result = Inventory::Deduction.for(item)
+  def consume_ingredients_for(item, only_slots: nil, status: nil)
+    result = only_slots ? Inventory::Deduction.for(item, only_slots: only_slots, options: false) : Inventory::Deduction.for(item)
     transaction(requires_new: true) do
       result.amounts.each do |ingredient, amount|
         next unless amount.positive?
         ingredient.apply_movement!(-amount, kind: "venta", order: self, order_item: item, user: user)
       end
     end
-    item.update_column(:inventory_status, result.status)
+    item.update_column(:inventory_status, status || result.status)
   rescue StandardError => e
     Rails.logger.error("[inventario] pedido #{id} item #{item.id}: #{e.class}: #{e.message}")
     item.update_column(:inventory_status, "error")

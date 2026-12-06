@@ -22,14 +22,16 @@ module Matriz
   #   opcion | Leche: Avena | Leche de avena
   #   producto | Coca | Coca | | | 1            (products without a card)
   #   opcion | Shot extra de espresso: Shot extra de espresso | Café en grano | | | 20
+  #   preparacion | Pesto | Pesto        (card of a prepared aderezo → its insumo;
+  #                                        quantities ÷ "Rendimiento" = per gram)
   class RecetarioParser
     SKIP = [ "no descontar", "no se descuenta", "-" ].freeze
     MAX_INGREDIENT_ROWS = 25
 
-    Card = Struct.new(:name, :portions, :ingredients, :total_cost, keyword_init: true)
+    Card = Struct.new(:name, :portions, :yield_amount, :ingredients, :total_cost, keyword_init: true)
     COST_ROWS = 60
 
-    attr_reader :errors, :notes, :recipes, :options, :costs
+    attr_reader :errors, :notes, :recipes, :options, :costs, :preparations
 
     def initialize(grid, equivalencias)
       @grid = Array(grid).map { |row| Array(row).map { |v| v.to_s.strip } }
@@ -39,6 +41,7 @@ module Matriz
       @recipes = []
       @options = []
       @costs = []
+      @preparations = []
     end
 
     def call
@@ -65,10 +68,12 @@ module Matriz
     def read_card(r, c)
       name = @grid[r][c + 1]
       portions = 1.to_d
+      yield_amount = nil
       header = nil
       (r + 1..[ r + 15, @grid.size - 1 ].min).each do |i|
         label = @grid[i][c].to_s
         portions = number(@grid[i][c + 1]) || portions if label.casecmp?("No. Porciones")
+        yield_amount = number(@grid[i][c + 1]) if label.casecmp?("Rendimiento")
         if @grid[i][c + 1].to_s.casecmp?("Ingredientes")
           header = i
           break
@@ -85,7 +90,8 @@ module Matriz
         ingredients << { name: ing, quantity: row[c + 2], unit: row[c + 3] }
       end
       portions = 1.to_d unless portions&.positive?
-      Card.new(name: name, portions: portions, ingredients: ingredients, total_cost: total_cost(header, c))
+      Card.new(name: name, portions: portions, yield_amount: yield_amount, ingredients: ingredients,
+               total_cost: total_cost(header, c))
     end
 
     # "Costo Total (costo + gastos)" of the card: the first number to the
@@ -109,12 +115,15 @@ module Matriz
     def load_equivalencias
       @drinks = {}
       @insumos = {}
+      @prepared = {}
       @eq.drop(1).each do |row|
         tipo, nombre, pos, tamano, elige, cantidad, producto = row
         next if nombre.blank?
         case tipo.to_s.downcase
         when "bebida"
           (@drinks[nombre.downcase] ||= []) << { producto: pos, tamano: tamano.presence }
+        when "preparacion", "preparación"
+          @prepared[nombre.downcase] = pos
         when "insumo"
           @insumos[nombre.downcase] = { insumo: pos, elegido_en: elige.presence }
         when "producto"
@@ -131,6 +140,8 @@ module Matriz
     end
 
     def add_card(card)
+      return add_preparation(card) if @prepared[card.name.downcase]
+
       targets = @drinks[card.name.downcase] || [ { producto: card.name, tamano: nil } ]
       if card.total_cost
         targets.each do |t|
@@ -155,6 +166,28 @@ module Matriz
           @recipes << { "producto" => t[:producto], "tamano" => t[:tamano], "insumo" => map[:insumo],
                         "cantidad" => per_drink, "elegido_en" => map[:elegido_en], "tarjeta" => card.name }
         end
+      end
+    end
+
+    # A prepared aderezo (Pesto): what goes into 1 gram of it.
+    def add_preparation(card)
+      output = @prepared[card.name.downcase]
+      grams = card.yield_amount
+      unless grams&.positive?
+        errors << "Recetario · #{card.name}: falta el \"Rendimiento\" en gramos."
+        return
+      end
+      card.ingredients.each do |ing|
+        map = @insumos[ing[:name].downcase] || { insumo: ing[:name] }
+        next if SKIP.include?(map[:insumo].to_s.downcase)
+        qty = number(ing[:quantity])
+        if qty.nil?
+          errors << "Recetario · #{card.name}: la cantidad de \"#{ing[:name]}\" (\"#{ing[:quantity]}\") no es un número."
+          next
+        end
+        next unless qty.positive?
+        @preparations << { "salida" => output, "insumo" => map[:insumo], "por_gramo" => (qty / grams).round(6),
+                           "tarjeta" => card.name }
       end
     end
 

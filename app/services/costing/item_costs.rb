@@ -16,6 +16,7 @@ module Costing
     Item = Struct.new(:product, :quantity, :chosen_options, :removed_ingredients, :extras, keyword_init: true)
 
     SIZE_GROUP = Inventory::Deduction::SIZE_GROUP
+    PREPARED_STATUSES = %w[produccion preparado].freeze
     # Old POS names → the product that replaced them (before the size suffix).
     ALIASES = {
       "capuccino" => "cappuccino",
@@ -47,7 +48,10 @@ module Costing
     def cost_for(item, movements)
       # Movements count only when they came from a Matriz recipe; "sin_receta"
       # ones came from the old per-product list of the first POS.
-      if movements.present? && item.inventory_status != "sin_receta"
+      # Prepared sandwiches: the sale only moved the aderezo, the rest went out
+      # when they were prepared, so they are priced by the full recipe.
+      prepared = item.inventory_status.in?(PREPARED_STATUSES)
+      if movements.present? && item.inventory_status != "sin_receta" && !prepared
         cost = movements.sum(0.to_d) do |m|
           unit = m.unit_cost || m.ingredient.effective_unit_cost
           note_zero(m.ingredient, unit)

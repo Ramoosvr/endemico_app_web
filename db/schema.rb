@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_220100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -301,6 +301,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
     t.index ["user_id"], name: "index_orders_on_user_id"
   end
 
+  create_table "preparation_lines", force: :cascade do |t|
+    t.integer "output_ingredient_id", null: false
+    t.integer "ingredient_id", null: false
+    t.decimal "quantity_per_gram", precision: 14, scale: 6, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["output_ingredient_id"], name: "index_preparation_lines_on_output_ingredient_id"
+  end
+
+  create_table "prepared_wastes", force: :cascade do |t|
+    t.integer "product_id", null: false
+    t.integer "user_id", null: false
+    t.integer "quantity", null: false
+    t.decimal "value", precision: 12, scale: 2
+    t.text "reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_prepared_wastes_on_created_at"
+    t.index ["product_id"], name: "index_prepared_wastes_on_product_id"
+    t.index ["user_id"], name: "index_prepared_wastes_on_user_id"
+  end
+
   create_table "product_ingredients", force: :cascade do |t|
     t.integer "product_id", null: false
     t.integer "ingredient_id", null: false
@@ -316,13 +339,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
   end
 
   create_table "productions", force: :cascade do |t|
-    t.integer "product_id", null: false
+    t.integer "product_id"
     t.integer "user_id", null: false
-    t.integer "quantity", null: false
+    t.integer "quantity"
     t.datetime "annulled_at"
     t.integer "annulled_by_user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "kind", default: "sandwich", null: false
+    t.integer "output_ingredient_id"
+    t.decimal "grams", precision: 12, scale: 3
+    t.decimal "leftover_grams", precision: 12, scale: 3
+    t.integer "bread_choice_id"
     t.index ["created_at"], name: "index_productions_on_created_at"
     t.index ["product_id"], name: "index_productions_on_product_id"
     t.index ["user_id"], name: "index_productions_on_user_id"
@@ -418,6 +446,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
   add_foreign_key "order_items", "products"
   add_foreign_key "orders", "users"
   add_foreign_key "orders", "users", column: "refunded_by_user_id"
+  add_foreign_key "preparation_lines", "ingredients"
+  add_foreign_key "preparation_lines", "ingredients", column: "output_ingredient_id"
+  add_foreign_key "prepared_wastes", "products"
+  add_foreign_key "prepared_wastes", "users"
   add_foreign_key "product_ingredients", "ingredients"
   add_foreign_key "product_ingredients", "products"
   add_foreign_key "productions", "products"
