@@ -35,7 +35,7 @@
     </div>
     <% VentasController::METHODS.each do |m| %>
       <% amount = @summary[:by_method][m] %>
-      <% next if m == "transferencia" && amount.zero? %>
+      <% next if %w[transferencia app].include?(m) && amount.zero? %>
       <div class="rep-summary-card">
         <span class="rep-summary-label"><%= VentasController::METHOD_LABELS[m] %></span>
         <% if m == "dolares" %>
@@ -128,6 +128,7 @@
           <th class="rep-right">Efectivo</th>
           <th class="rep-right">Tarjeta</th>
           <th class="rep-right">Dólares (US$)</th>
+          <th class="rep-right">App</th>
           <% if @show_transfer_column %><th class="rep-right">Transferencia</th><% end %>
           <th class="rep-right">Total</th>
         </tr>

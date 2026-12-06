@@ -17,7 +17,8 @@ class Setting < ApplicationRecord
     "clip_base_url"            => "https://api.payclip.io",
     "clip_enabled"             => "false",
     "usd_rate"                 => "18.00",
-    "refund_pin"               => ""
+    "refund_pin"               => "",
+    "app_orders_open"          => "true"
   }.freeze
 
   TYPED_KEYS = {
@@ -25,6 +26,7 @@ class Setting < ApplicationRecord
     "alert_threshold_percent" => :integer,
     "ai_enabled"              => :boolean,
     "clip_enabled"            => :boolean,
+    "app_orders_open"         => :boolean,
     "usd_rate"                => :decimal
   }.freeze
 

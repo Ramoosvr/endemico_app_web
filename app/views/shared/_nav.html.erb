@@ -5,13 +5,14 @@
   front_links = [
     [ "pedido",      pedido_path,         :pedido ],
     [ "pendientes",  pendientes_path,     :pendientes ],
+    ([ "app", app_orders_path, :app_orders ] if AppLink::Client.configured?),
     [ "caja",        new_cash_count_path, :caja ],
     [ "pruebas",     pruebas_path,        :pruebas ],
     [ "merma",       merma_path,          :merma ],
     [ "entradas",    entradas_path,       :entradas ],
     [ "producción",  produccion_path,     :produccion ],
     [ "proveedores", proveedores_path,    :proveedores ]
-  ]
+  ].compact
   front_links << [ "corte", corte_path,    :corte ]   if admin?
   front_links << [ "stock", insumos_path,  :insumos ] if admin?
 
@@ -45,16 +46,23 @@
     end
 %>
 
-<nav class="pos-nav" aria-label="Navegación principal">
+<nav class="pos-nav" aria-label="Navegación principal"
+     <% if zone == :frontoffice && AppLink::Client.configured? %>
+       data-controller="app-orders-alert" data-app-orders-alert-url-value="<%= app_orders_poll_path %>"
+     <% end %>>
   <% if zone == :backoffice %>
     <%= link_to "← frontoffice", main_path, class: "pos-nav-link pos-nav-link--back" %>
   <% end %>
 
   <% links.each do |label, path, key| %>
-    <%= link_to path, class: "pos-nav-link #{"pos-nav-link--active" if active == key}" do %>
+    <%= link_to path, class: "pos-nav-link #{"pos-nav-link--active" if active == key}", data: (key == :app_orders ? { app_orders_alert_target: "link" } : {}) do %>
       <%= label %>
       <% if key == :pendientes && pending_orders_count > 0 %>
         <span class="pos-nav-badge"><%= pending_orders_count %></span>
+      <% end %>
+      <% if key == :app_orders %>
+        <span class="pos-nav-badge pos-nav-badge--app" data-app-orders-alert-target="badge"
+              <%= "hidden" unless app_orders_count > 0 %>><%= app_orders_count %></span>
       <% end %>
     <% end %>
   <% end %>

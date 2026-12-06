@@ -3,7 +3,7 @@ class ApplicationController < ActionController::Base
 
   before_action :require_login
 
-  helper_method :current_user, :logged_in?, :admin?, :current_order, :current_order_or_nil, :pending_orders_count
+  helper_method :current_user, :logged_in?, :admin?, :current_order, :current_order_or_nil, :pending_orders_count, :app_orders_count
 
   private
 
@@ -43,6 +43,12 @@ class ApplicationController < ActionController::Base
   def current_order_or_nil
     return nil unless current_user
     current_user.orders.open.first
+  end
+
+  def app_orders_count
+    Rails.cache.fetch("app_orders_count", expires_in: 3.seconds) do
+      Order.app_in_progress.count
+    end
   end
 
   def pending_orders_count

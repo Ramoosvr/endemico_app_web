@@ -5473,3 +5473,45 @@ html, body { overflow-x: hidden; }
 .mswitch--on { color: var(--coffee); font-weight: 600; }
 .mswitch--on .mswitch-track { background: #b5522e; }
 .mswitch--on .mswitch-knob { left: 19px; }
+
+/* ===== Pedidos de la app ===== */
+.appo-state {
+  font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 6px 12px; border-radius: 999px; font-weight: 600;
+}
+.appo-state--on  { background: #dfe8d2; color: #3f6630; }
+.appo-state--off { background: var(--danger-bg); color: var(--danger-text); }
+.appo-board {
+  display: grid; gap: 16px; align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) { .appo-board { grid-template-columns: 1fr; } }
+.appo-col { display: grid; gap: 12px; }
+.appo-col-title {
+  margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: 18px; color: var(--coffee);
+  display: flex; align-items: center; gap: 8px;
+}
+.appo-col-title span {
+  font-family: inherit; font-size: 13px; background: var(--cream-deep); color: var(--ink-soft);
+  border-radius: 999px; padding: 2px 9px;
+}
+.appo-col--received .appo-card { border-color: var(--terracotta); box-shadow: 0 0 0 2px rgba(180, 81, 44, .18); }
+.appo-mode {
+  margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+.appo-mode--togo { color: var(--terracotta-dark); }
+.appo-mode--here { color: #3f6630; }
+.appo-next--received { background: var(--terracotta); }
+.appo-next--received:hover { background: var(--terracotta-dark); }
+.appo-next--ready { background: var(--coffee); }
+.appo-next--ready:hover { background: var(--coffee-soft); }
+
+/* Aviso de pedidos de la app en el menú (con sonido) */
+.pos-nav-badge--app { background: var(--terracotta); color: var(--cream); }
+.pos-nav-link--ping { animation: appo-ping 1.2s ease-in-out 3; }
+@keyframes appo-ping {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(180, 81, 44, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(180, 81, 44, .35); }
+}
+@media (prefers-reduced-motion: reduce) { .pos-nav-link--ping { animation: none; } }
+.pos-nav-badge[hidden] { display: none; }

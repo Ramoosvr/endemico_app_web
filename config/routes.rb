@@ -28,6 +28,12 @@ Rails.application.routes.draw do
   post "pendientes/todos"      => "pendientes#mark_all_prepared", as: :pendientes_todos
   post "pendientes/:id/pago"   => "pendientes#update_payment",    as: :pendiente_pago
 
+  get  "pedidos-app"              => "app_orders#index",   as: :app_orders
+  get  "pedidos-app/estado"       => "app_orders#poll",    as: :app_orders_poll
+  post "pedidos-app/:id/avanzar"  => "app_orders#advance", as: :app_order_advance
+  post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
+  post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
+
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
 

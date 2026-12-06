@@ -97,6 +97,9 @@
               <div><dt>Tarjeta</dt><dd>$<%= format('%.2f', @sales[:tarjeta] || 0) %></dd></div>
               <div><dt>Dólares</dt><dd>$<%= format('%.2f', @sales[:dolares] || 0) %></dd></div>
               <div><dt>Transferencia</dt><dd>$<%= format('%.2f', @sales[:transferencia] || 0) %></dd></div>
+              <% if @sales[:app].to_d.positive? %>
+                <div><dt>App (no entra a caja)</dt><dd>$<%= format('%.2f', @sales[:app]) %></dd></div>
+              <% end %>
             </dl>
           <% end %>
         </section>

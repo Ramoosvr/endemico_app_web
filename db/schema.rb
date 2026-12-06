@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -293,10 +293,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_080000) do
     t.integer "payment_method_changed_by_user_id"
     t.json "payment_splits"
     t.boolean "staff", default: false, null: false
+    t.string "source", default: "pos", null: false
+    t.string "app_order_id"
+    t.integer "app_order_number"
+    t.string "app_service_mode"
+    t.string "app_status"
+    t.string "app_status_pending"
+    t.decimal "app_price_diff", precision: 10, scale: 2
+    t.datetime "app_ready_at"
+    t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
     t.index ["refunded_at"], name: "index_orders_on_refunded_at"
     t.index ["refunded_by_user_id"], name: "index_orders_on_refunded_by_user_id"
+    t.index ["source", "app_status"], name: "index_orders_on_source_and_app_status"
     t.index ["status"], name: "index_orders_on_status"
     t.index ["user_id"], name: "index_orders_on_user_id"
   end

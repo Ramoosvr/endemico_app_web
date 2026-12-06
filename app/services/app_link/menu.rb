@@ -1,0 +1,165 @@
+module AppLink
+  # Traductor entre el menú de la app y el del POS.
+  #
+  # La app guarda cada producto con su id del POS (pos_id) y los extras con
+  # nombres propios ("milk" → "oat"). Aquí se traducen a los grupos y opciones
+  # del POS por NOMBRE (sin acentos ni mayúsculas), así que si alguien cambia
+  # un precio en el Backoffice no se rompe nada. Si una opción no existe en el
+  # POS, el pedido se marca para revisión en vez de adivinar.
+  module Menu
+    # grupo de la app => [nombres del grupo en el POS], { opción de la app => [nombres en el POS] }
+    GROUPS = {
+      "sweetener" => [ [ "Endulzante" ], {
+        "noSweetener" => [ "Sin endulzante" ], "sugar" => [ "Azúcar" ], "splenda" => [ "Splenda" ],
+        "stevia" => [ "Stevia" ], "brownSugar" => [ "Mascabado" ]
+      } ],
+      "shot" => [ [ "Shot extra de espresso", "Shot extra" ], { "extraShot" => [ "Shot extra de espresso", "Shot extra" ] } ],
+      "syrup" => [ [ "Pump de jarabe extra", "Pump extra" ], {
+        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ],
+        "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
+        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
+      } ],
+      "milk" => [ [ "Leche" ], {
+        "wholeMilk" => [ "Entera" ], "lactoseFree" => [ "Deslactosada light", "Deslactosada" ],
+        "almond" => [ "Almendra" ], "coconut" => [ "Coco" ], "oat" => [ "Avena" ], "soy" => [ "Soya" ]
+      } ],
+      "flavor" => [ [ "Sabor" ], {
+        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ],
+        "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
+        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
+      } ],
+      "protein" => [ [ "Proteína extra", "Proteína" ], { "vanilla" => [ "Vainilla" ], "chocolate" => [ "Chocolate" ] } ],
+      "chaiFlavor" => [ [ "Sabor" ], { "vanilla" => [ "Vainilla" ], "spices" => [ "Especias" ] } ],
+      "bread" => [ [ "Pan" ], { "baguette" => [ "Baguette" ], "bagel" => [ "Bagel" ], "sourdough" => [ "Pan de masa madre", "Masa madre" ] } ],
+      "dressing" => [ [ "Aderezo" ], { "creamCheese" => [ "Filadelfia", "Queso crema" ], "pesto" => [ "Pesto" ], "chipotle" => [ "Chipotle" ] } ]
+    }.freeze
+
+    # "Sabor" es el jarabe opcional en lattes y el sabor obligatorio del chai.
+    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false }.freeze
+
+    SIZE_GROUP = "tamano".freeze
+    COFFEE_GROUP = "cafe".freeze
+
+    module_function
+
+    def norm(text)
+      I18n.transliterate(text.to_s).downcase.strip.squeeze(" ")
+    end
+
+    def find_group(product, names, app_group = nil)
+      wanted = names.map { |n| norm(n) }
+      required = REQUIRED_ONLY[app_group.to_s]
+      product.option_groups.find do |g|
+        wanted.include?(norm(g.name)) && (required.nil? || g.required == required)
+      end
+    end
+
+    def find_choice(group, names)
+      wanted = Array(names).map { |n| norm(n) }
+      group.option_choices.find { |c| wanted.include?(norm(c.name)) }
+    end
+
+    # Lo que pidió la app traducido al POS: [[OptionChoice, cantidad], ...] y la
+    # lista de lo que no existe en el POS (va como nota para el barista, así el
+    # pedido no se detiene). Solo un producto que no existe detiene el pedido.
+    class Unmapped < StandardError; end
+
+    def choices_for(product, size:, decaf:, selections:)
+      picked = []
+      used_groups = []
+      missing = []
+
+      size_group = product.option_groups.find { |g| norm(g.name) == SIZE_GROUP }
+      if size_group
+        choice = size.present? ? size_group.option_choices.find { |c| norm(c.name).start_with?("#{size} oz") } : size_group.preselected_choice
+        if choice
+          picked << [ choice, 1 ]
+          used_groups << size_group
+        else
+          missing << "Tamaño #{size} oz"
+        end
+      end
+
+      coffee_group = product.option_groups.find { |g| norm(g.name) == COFFEE_GROUP }
+      if coffee_group
+        choice = find_choice(coffee_group, decaf ? "Descafeinado" : "Normal") || (decaf ? nil : coffee_group.preselected_choice)
+        missing << "Descafeinado" if decaf && choice.nil?
+        if choice
+          picked << [ choice, 1 ]
+          used_groups << coffee_group
+        end
+      elsif decaf
+        missing << "Descafeinado"
+      end
+
+      (selections || {}).each do |app_group, app_choices|
+        group_names, choice_names = GROUPS[app_group.to_s]
+        group = group_names && find_group(product, group_names, app_group)
+
+        (app_choices || {}).each do |app_choice, count|
+          count = count.to_i
+          next if count <= 0
+          choice = group && find_choice(group, choice_names[app_choice.to_s] || [])
+          if choice
+            picked << [ choice, group.counter? ? count.clamp(1, 10) : 1 ]
+          else
+            label = choice_names&.dig(app_choice.to_s)&.first || app_choice
+            missing << "#{group&.name || group_names&.first || app_group}: #{label}#{count > 1 ? " ×#{count}" : ""}"
+          end
+        end
+        used_groups << group if group
+      end
+
+      # Lo que el cliente no eligió toma lo de siempre del POS (Entera, Sin endulzante...).
+      product.option_groups.each do |group|
+        next if used_groups.include?(group) || group.counter?
+        next unless group.required
+        default = group.preselected_choice
+        if default
+          picked << [ default, 1 ]
+        else
+          missing << "elegir #{group.name}"
+        end
+      end
+
+      [ picked, missing ]
+    end
+
+    # Precios del POS para el menú de la app: { pos_id => { "12" => 95, "16" => 115 } }
+    # y { grupo de la app => { opción => precio } }. Solo lee; nunca cambia el POS.
+    def export(pos_ids)
+      products = Product.where(id: pos_ids).includes(option_groups: :option_choices).index_by(&:id)
+      prices = {}
+      choice_prices = Hash.new { |h, k| h[k] = {} }
+
+      products.each_value do |product|
+        size_group = product.option_groups.find { |g| norm(g.name) == SIZE_GROUP }
+        base = product.price.to_d
+        prices[product.id] =
+          if size_group
+            size_group.option_choices.select(&:available).to_h do |c|
+              [ norm(c.name)[/\d+/], (base + c.extra_price.to_d).to_f ]
+            end.compact
+          else
+            { "single" => base.to_f }
+          end
+
+        GROUPS.each do |app_group, (group_names, choice_names)|
+          group = find_group(product, group_names, app_group)
+          next unless group
+          choice_names.each do |app_choice, names|
+            choice = find_choice(group, names)
+            next unless choice&.available
+            price = choice.extra_price.to_f
+            # Si dos productos cobran distinto el mismo extra, la app usa el más alto.
+            current = choice_prices[app_group][app_choice]
+            choice_prices[app_group][app_choice] = [ current || price, price ].max
+          end
+        end
+      end
+
+      { products: products.values.map { |p| { pos_id: p.id, active: p.active && p.stock.to_i.positive?, prices: prices[p.id] } },
+        choices: choice_prices }
+    end
+  end
+end

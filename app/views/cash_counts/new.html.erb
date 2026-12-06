@@ -143,7 +143,7 @@
         <section class="caja-sold-section">
           <h3 class="caja-section-title">Montos vendidos en el turno</h3>
           <% if @sales %>
-            <p class="caja-sold-sys">Sistema: efectivo $<%= format('%.2f', @sales[:efectivo] || 0) %> · tarjeta $<%= format('%.2f', @sales[:tarjeta] || 0) %> · dólares $<%= format('%.2f', @sales[:dolares] || 0) %> · transferencia $<%= format('%.2f', @sales[:transferencia] || 0) %></p>
+            <p class="caja-sold-sys">Sistema: efectivo $<%= format('%.2f', @sales[:efectivo] || 0) %> · tarjeta $<%= format('%.2f', @sales[:tarjeta] || 0) %> · dólares $<%= format('%.2f', @sales[:dolares] || 0) %> · transferencia $<%= format('%.2f', @sales[:transferencia] || 0) %><% if @sales[:app].to_d.positive? %> · app $<%= format('%.2f', @sales[:app]) %> (ya cobrado en la app, no entra a caja)<% end %></p>
           <% end %>
           <div class="caja-sold-grid">
             <label class="caja-sold-field">

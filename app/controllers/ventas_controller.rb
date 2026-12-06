@@ -4,9 +4,9 @@
 class VentasController < ApplicationController
   before_action :require_admin!
 
-  METHODS = %w[efectivo tarjeta dolares transferencia].freeze
+  METHODS = %w[efectivo tarjeta dolares app transferencia].freeze
   METHOD_LABELS = { "efectivo" => "Efectivo", "tarjeta" => "Tarjeta",
-                    "dolares" => "Dólares", "transferencia" => "Transferencia" }.freeze
+                    "dolares" => "Dólares", "app" => "App", "transferencia" => "Transferencia" }.freeze
   HISTORY_DAYS = 14
   RANK_SIZE = 5
 

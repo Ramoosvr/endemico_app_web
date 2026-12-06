@@ -2,12 +2,15 @@ class Order < ApplicationRecord
   STATUSES = %w[open completed cancelled refunded].freeze
   # Every refund needs a written reason at least this long.
   REFUND_REASON_MIN = 10
-  PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía dividido].freeze
+  PAYMENT_METHODS = %w[efectivo tarjeta transferencia dolares cortesía dividido app].freeze
   # Methods offered for new charges and edits. "transferencia" stays valid in
   # PAYMENT_METHODS so past sales keep showing in reports and cortes.
   # "dividido" is charged through its own form (with payment_splits), so it is
   # not offered as a plain method.
-  ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia dividido]).freeze
+  # "app" = pagado en la app de clientes (Stripe o su saldo): nunca se cobra en caja.
+  ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia dividido app]).freeze
+  SOURCES = %w[pos app].freeze
+  APP_STATUSES = %w[received preparing ready completed refunded].freeze
   SPLIT_METHODS = %w[efectivo tarjeta dolares].freeze
 
   belongs_to :user
@@ -21,7 +24,10 @@ class Order < ApplicationRecord
   scope :open,      -> { where(status: "open") }
   scope :completed, -> { where(status: "completed") }
   scope :refunded,  -> { where(status: "refunded") }
-  scope :pending_preparation, -> { where(status: "completed", prepared_at: nil) }
+  # Los pedidos de la app tienen su propia pantalla ("Pedidos de la app").
+  scope :pending_preparation, -> { where(status: "completed", prepared_at: nil, source: "pos") }
+  scope :from_app, -> { where(source: "app") }
+  scope :app_in_progress, -> { from_app.completed.where(app_status: %w[received preparing ready]) }
   scope :prepared,            -> { where.not(prepared_at: nil) }
 
   def price_for(product)
@@ -112,6 +118,10 @@ class Order < ApplicationRecord
     (usd_received.to_d * usd_rate.to_d) - total.to_d
   end
 
+  def from_app?
+    source == "app"
+  end
+
   def paid_with_clip?
     clip_request_id.present? && clip_status == "approved"
   end
@@ -126,6 +136,7 @@ class Order < ApplicationRecord
   def change_payment_method!(method:, user:, cash_received: nil, usd_received: nil, usd_rate: nil)
     raise ArgumentError, "Solo se puede editar un pedido cobrado" unless status == "completed"
     raise ArgumentError, "Este pedido se cobró con la terminal Clip y no se puede cambiar" if paid_with_clip?
+    raise ArgumentError, "Este pedido se pagó en la app y no se puede cambiar" if from_app?
     raise ArgumentError, "Método de pago inválido" unless ACCEPTED_PAYMENT_METHODS.include?(method)
 
     update!(
