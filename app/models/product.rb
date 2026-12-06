@@ -80,6 +80,12 @@ class Product < ApplicationRecord
     product_ingredients.includes(:ingredient).defaults.map { |pi| pi.ingredient.name }.join("\n")
   end
 
+  # Prepared products (Sandwich) never show "Agotado": with none prepared
+  # they are made on the spot and the sale deducts the whole recipe.
+  def sellable?
+    batch_production? || stock.to_i.positive?
+  end
+
   def suggested_extra_price
     base = (price.to_d * BigDecimal("0.10"))
     rounded = (base / 5).ceil * 5

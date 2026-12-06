@@ -87,13 +87,15 @@ class Order < ApplicationRecord
         product: [ { product_ingredients: :ingredient }, { recipe_lines: :ingredient } ]
       ).each do |item|
         product = item.product
+        prepared = [ [ product.stock.to_i, 0 ].max, item.quantity.to_i ].min
         new_stock = product.stock.to_i - item.quantity.to_i
         product.update!(stock: [ new_stock, 0 ].max)
 
         # Prepared products (Sandwich) used their ingredients when prepared:
-        # the sale deducts only what the customer picks (aderezo).
+        # the sale deducts only what the customer picks (aderezo). The ones
+        # beyond what was prepared are made on the spot: whole recipe.
         if product.batch_production?
-          consume_ingredients_for(item, only_slots: Production::SALE_SLOTS, status: "preparado")
+          consume_batch_ingredients_for(item, prepared)
         else
           consume_ingredients_for(item)
         end
@@ -183,17 +185,41 @@ class Order < ApplicationRecord
 
   private
 
-  # Never blocks the sale: if anything goes wrong the item is marked "error"
-  # and the order still completes.
-  def consume_ingredients_for(item, only_slots: nil, status: nil)
-    result = only_slots ? Inventory::Deduction.for(item, only_slots: only_slots, options: false) : Inventory::Deduction.for(item)
+  def apply_sale_amounts(item, amounts)
     transaction(requires_new: true) do
-      result.amounts.each do |ingredient, amount|
+      amounts.each do |ingredient, amount|
         next unless amount.positive?
         ingredient.apply_movement!(-amount, kind: "venta", order: self, order_item: item, user: user)
       end
     end
-    item.update_column(:inventory_status, status || result.status)
+  end
+
+  # Never blocks the sale: if anything goes wrong the item is marked "error"
+  # and the order still completes.
+  def consume_ingredients_for(item)
+    result = Inventory::Deduction.for(item)
+    apply_sale_amounts(item, result.amounts)
+    item.update_column(:inventory_status, result.status)
+  rescue StandardError => e
+    Rails.logger.error("[inventario] pedido #{id} item #{item.id}: #{e.class}: #{e.message}")
+    item.update_column(:inventory_status, "error")
+  end
+
+  # `prepared` of the item's pieces were already prepared (only the aderezo
+  # goes out); the rest deduct the whole recipe.
+  def consume_batch_ingredients_for(item, prepared)
+    qty = item.quantity.to_i
+    sale = Inventory::Deduction.for(item, only_slots: Production::SALE_SLOTS, options: false).amounts
+    amounts = sale.dup
+    fresh = qty - prepared
+    if fresh.positive? && qty.positive?
+      full = Inventory::Deduction.for(item).amounts
+      full.each do |ing, amount|
+        amounts[ing] = sale.fetch(ing, 0.to_d) + (amount.to_d - sale.fetch(ing, 0.to_d)) * fresh / qty
+      end
+    end
+    apply_sale_amounts(item, amounts)
+    item.update_column(:inventory_status, prepared.positive? ? "preparado" : "ok")
   rescue StandardError => e
     Rails.logger.error("[inventario] pedido #{id} item #{item.id}: #{e.class}: #{e.message}")
     item.update_column(:inventory_status, "error")

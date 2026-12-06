@@ -1,5 +1,5 @@
 <%
-  stock_available = product.stock.to_i > 0
+  stock_available = product.sellable?
   customizable    = product.customizable?
   has_photo       = product.photo.attached?
   action          = if !stock_available then :soldout
@@ -26,7 +26,7 @@
     </span>
     <span class="pcard-body">
       <span class="pcard-name"><%= product.name %></span>
-      <% if product.batch_production? && stock_available %><span class="pcard-left">listos <%= product.stock %></span><% end %>
+      <% if product.batch_production? %><span class="pcard-left">listos <%= product.stock %><br>para hacer <%= Production.can_make(product) %></span><% end %>
       <% if sizes.size > 1 %>
         <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
       <% else %>
@@ -36,7 +36,7 @@
   <% else %>
     <span class="pcard-textonly">
       <span class="pcard-name"><%= product.name %></span>
-      <% if product.batch_production? && stock_available %><span class="pcard-left">listos <%= product.stock %></span><% end %>
+      <% if product.batch_production? %><span class="pcard-left">listos <%= product.stock %><br>para hacer <%= Production.can_make(product) %></span><% end %>
       <% if sizes.size > 1 %>
         <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
       <% else %>

@@ -65,6 +65,37 @@ class Production < ApplicationRecord
     Inventory::Deduction.for(item, skip_slots: SALE_SLOTS).amounts
   end
 
+  # How many more can be made with what is in inventory: the base recipe,
+  # the breads (each one counts on its own) and the aderezos (each pick
+  # uses the recipe line quantity) — the one that runs out first wins.
+  # Breads or aderezos without an insumo don't limit it.
+  def self.can_make(product)
+    limits = []
+    piece_amounts(product).each do |ing, amount|
+      next unless amount.to_d.positive?
+      limits << (ing.stock.to_d / amount.to_d).floor
+    end
+
+    breads = bread_group(product)&.option_choices&.select(&:available).to_a
+    bread_counts = breads.filter_map do |c|
+      ocis = c.option_choice_ingredients.select { |o| o.ingredient && !o.ingredient.archived? && o.quantity_per_unit.to_d.positive? }
+      next if ocis.empty?
+      ocis.map { |o| (o.ingredient.stock.to_d / o.quantity_per_unit.to_d).floor }.min
+    end
+    limits << bread_counts.sum { |n| [ n, 0 ].max } if bread_counts.any?
+
+    SALE_SLOTS.each do |slot|
+      line = product.recipe_lines.find { |l| l.slot.to_s.strip.casecmp?(slot) }
+      group = product.option_groups.find { |g| g.name.to_s.strip.casecmp?(slot) }
+      next unless line && group
+      ings = group.option_choices.select(&:available).map { |c| c.ingredient || line.ingredient }.compact.uniq
+      next if ings.empty?
+      limits << ings.sum { |ing| [ (ing.stock.to_d / line.quantity.to_d).floor, 0 ].max }
+    end
+
+    [ limits.min || 0, 0 ].max.to_i
+  end
+
   # Cost of one prepared piece with the default bread (for merma value).
   def self.unit_cost(product)
     bread = bread_group(product)&.preselected_choice || bread_group(product)&.option_choices&.find(&:available)
