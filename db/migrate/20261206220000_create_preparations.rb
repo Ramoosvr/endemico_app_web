@@ -44,12 +44,11 @@ class CreatePreparations < ActiveRecord::Migration[8.1]
 
   # Recetas de Matriz al 2026-12-06 (tarjetas Pesto y Chipotle) para que la
   # pantalla sirva desde el deploy; "Actualizar recetas" las reemplaza.
-  # Cebolla se deja fuera: en Inventario se cuenta por pieza y la tarjeta
-  # dice gramos.
+  # Cebolla en gramos (Diego 2026-12-06: en Inventario se cambió a gr).
   RECIPES = {
     "ADE-01" => [ 435, { "ALI-20" => 200, "ALI-21" => 50, "ALI-27" => 25, "ALI-28" => 10,
                          "ALI-04" => 50, "ALI-32" => 2, "ALI-29" => 2, "ALI-31" => 5 } ],
-    "ADE-02" => [ 437, { "ALI-15" => 32, "ALI-22" => 150, "ALI-29" => 10, "ALI-30" => 10, "ALI-24" => 220 } ]
+    "ADE-02" => [ 437, { "ALI-15" => 32, "ALI-16" => 20, "ALI-22" => 150, "ALI-29" => 10, "ALI-30" => 10, "ALI-24" => 220 } ]
   }.freeze
 
   def seed_recipes
