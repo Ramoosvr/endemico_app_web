@@ -31,6 +31,7 @@ module AppLink
       imported = []
       errors = []
       push_pending_statuses
+      Loyalty.retry_pending
       MenuSync.run_if_changed
 
       orders = Array(Client.orders("inbox")["orders"])

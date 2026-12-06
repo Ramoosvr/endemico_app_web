@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_020000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -264,6 +264,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_010000) do
     t.datetime "updated_at", null: false
     t.text "notes"
     t.string "inventory_status"
+    t.string "reward"
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -301,8 +302,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_010000) do
     t.string "app_status_pending"
     t.decimal "app_price_diff", precision: 10, scale: 2
     t.datetime "app_ready_at"
+    t.string "loyalty_code"
+    t.string "loyalty_name"
+    t.boolean "loyalty_by_qr", default: false, null: false
+    t.json "loyalty_snapshot"
+    t.string "loyalty_status"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
+    t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
     t.index ["refunded_at"], name: "index_orders_on_refunded_at"
     t.index ["refunded_by_user_id"], name: "index_orders_on_refunded_by_user_id"

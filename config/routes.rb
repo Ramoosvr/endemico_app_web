@@ -104,6 +104,9 @@ Rails.application.routes.draw do
     delete "items/:id",     to: "carts#remove_item"
     post   "checkout",      to: "carts#checkout"
     patch  "name",          to: "carts#set_name",    as: :name
+    post   "cliente-app",   to: "app_customers#create",  as: :app_customer
+    delete "cliente-app",   to: "app_customers#destroy"
+    post   "items/:id/premio", to: "app_customers#reward", as: :item_reward
   end
 
   resource :clip_payment, only: [ :create, :show, :destroy ], controller: "clip_payments"

@@ -19,6 +19,8 @@
       </div>
     </section>
 
+    <%= render "app_customer", order: @order if @app_link && !@staff %>
+
     <section class="ped-grid">
       <% @items.each do |item| %>
         <article class="ped-card">
@@ -45,6 +47,14 @@
           <% end %>
 
           <footer class="ped-card-foot">
+            <% if item.reward %>
+              <span class="appc-reward">🎁 <%= item.reward == AppLink::Loyalty::FREE_STAMPS ? "Café gratis por sellos" : "Regalo de la app" %></span>
+              <%= button_to "Cobrar normal", item_reward_cart_path(item), method: :post, class: "ped-card-del" %>
+            <% elsif @app_link && !@staff %>
+              <% AppLink::Loyalty.options_for(@order, item).each do |label, reward| %>
+                <%= button_to label, item_reward_cart_path(item), method: :post, params: { reward: reward }, class: "ped-card-del ped-card-del--reward" %>
+              <% end %>
+            <% end %>
             <%= button_to "Quitar", item_cart_path(item), method: :delete, class: "ped-card-del", form: { data: { turbo_confirm: "¿Quitar #{item.product.name}?" } } %>
           </footer>
         </article>

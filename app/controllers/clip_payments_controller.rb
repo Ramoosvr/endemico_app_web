@@ -77,7 +77,10 @@ class ClipPaymentsController < ApplicationController
     @order.update!(clip_status: status, clip_last_checked_at: Time.current)
 
     if status == "approved"
-      @order.complete!(payment_method: "tarjeta") if @order.status == "open"
+      if @order.status == "open"
+        @order.complete!(payment_method: "tarjeta")
+        AppLink::Loyalty.after_sale(@order)
+      end
     end
   rescue ClipPinpad::APIError => e
     Rails.logger.warn("[Clip] refresh error: #{e.message}")

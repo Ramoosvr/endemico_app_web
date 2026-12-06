@@ -34,6 +34,7 @@ class RefundsController < ApplicationController
       AppLink::Orders.refund!(order, reason: params[:reason], prepared: prepared, user: current_user)
     else
       order.refund!(reason: params[:reason], user: current_user, prepared: prepared)
+      AppLink::Loyalty.after_refund(order)
     end
     detail = prepared ? "Los insumos se registraron como merma." : "Los insumos regresaron al stock."
     redirect_back_or_to(pendientes_path, allow_other_host: false, notice: "Pedido ##{order.id} devuelto. #{detail}")

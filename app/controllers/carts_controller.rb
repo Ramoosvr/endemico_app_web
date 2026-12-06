@@ -119,6 +119,8 @@ class CartsController < ApplicationController
     if qty <= 0
       item.destroy
     else
+      # Un premio es por 1 bebida: si cambian la cantidad, se quita.
+      AppLink::Loyalty.remove_reward!(@order, item) if item.reward && qty != 1
       item.update!(quantity: qty)
       item.recalc_line_total!
     end
@@ -198,6 +200,7 @@ class CartsController < ApplicationController
     end
 
     @order.complete!(payment_method: method, **extra)
+    AppLink::Loyalty.after_sale(@order)
 
     label = @order.split_summary || method
     notice = "Pedido cobrado: $#{format("%.2f", @order.total)}#{label ? " (#{label})" : ""}."
