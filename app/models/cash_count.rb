@@ -157,10 +157,10 @@ class CashCount < ApplicationRecord
     end
   end
 
-  # Venta total en efectivo − pagos a proveedores con efectivo de caja =
-  # fondo + sobre. Los pagos con dinero semanal salen de los sobres
-  # (EnvelopeWeek), no del turno. Si no cuadra, se guarda igual con la
-  # diferencia, pero hay que explicarla en Notas.
+  # Venta total en efectivo (lo que hay contado en caja, que ya trae
+  # descontado lo pagado hoy a proveedores) = fondo + sobre. Los pagos a
+  # proveedores con efectivo de caja se guardan solo como dato informativo.
+  # Si no cuadra, se guarda igual con la diferencia, explicada en Notas.
   def reparto_cuadra
     venta = sold_cash.to_d
     if venta.negative?
@@ -170,10 +170,8 @@ class CashCount < ApplicationRecord
     if new_record?
       self.cash_supplier_payments = self.class.supplier_cash_in_shift(Time.zone.today, shift.presence || self.class.current_shift)
     end
-    pagos = cash_supplier_payments.to_d
-    disponible = venta - pagos
-    self.cash_fondo = self.class.fondo_for(disponible)
-    esperado = disponible - cash_fondo
+    self.cash_fondo = self.class.fondo_for(venta)
+    esperado = venta - cash_fondo
 
     if cash_sobre.nil?
       errors.add(:base, "Falta lo que va en el sobre (debe ser $#{format('%.2f', esperado)})")
@@ -184,8 +182,7 @@ class CashCount < ApplicationRecord
     self.cash_difference = diff.zero? ? nil : diff
     if diff.nonzero? && notes.to_s.strip.length < 5
       que = diff.positive? ? "Sobran" : "Faltan"
-      pagos_txt = pagos.positive? ? " − proveedores $#{format('%.2f', pagos)}" : ""
-      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (venta $#{format('%.2f', venta)}#{pagos_txt} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)}). Vuelve a contar, o explica la diferencia en Notas y guarda así")
+      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)}). Vuelve a contar, o explica la diferencia en Notas y guarda así")
     end
   end
 end

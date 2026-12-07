@@ -121,8 +121,8 @@
                     data: { corte_sobre_target: "venta", action: "input->corte-sobre#recalc" } %>
             </label>
             <div class="caja-sold-field">
-              <span>🧾 Pagado a proveedores (efectivo de caja)</span>
-              <strong class="caja-reparto-fondo caja-reparto-pagos" data-corte-sobre-target="pagos">−$0.00</strong>
+              <span>🧾 Pagado hoy a proveedores (solo informativo, ya salió de la caja)</span>
+              <strong class="caja-reparto-fondo caja-reparto-pagos" data-corte-sobre-target="pagos">$0.00</strong>
             </div>
             <div class="caja-sold-field">
               <span>🏦 Se queda de fondo</span>
@@ -136,7 +136,7 @@
             </label>
           </div>
           <p class="caja-reparto-hint" data-corte-sobre-target="hint">
-            Escribe la venta total en efectivo. Se restan los pagos a proveedores con efectivo de caja, se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
+            Escribe el efectivo total que hay en caja (ya sin lo pagado a proveedores). Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
           </p>
         </section>
 
