@@ -313,7 +313,8 @@ module Matriz
 
       # Products whose card disappeared from the sheet lose their recipe
       # (only when the sheet clearly came through: at least 5 products read).
-      stale = RecipeLine.where.not(product_id: touched)
+      # Recipes made in the POS ("Venderlo en Main") stay.
+      stale = RecipeLine.where.not(product_id: touched).where(from_pos: false)
       removed = stale.distinct.count(:product_id)
       if removed.positive? && touched.size >= 5
         stale.delete_all

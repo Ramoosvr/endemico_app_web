@@ -5720,3 +5720,17 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 }
 .stock-filters-clear:hover { background: rgba(180, 81, 44, .08); }
 .insumos-list [hidden] { display: none !important; }
+
+/* ---------- Insumo: venderlo en Main ---------- */
+.sell-main {
+  margin: 14px 0; padding: 12px 14px;
+  border: 1px dashed rgba(180, 81, 44, .45); border-radius: 12px;
+  background: rgba(180, 81, 44, .04);
+  display: grid; gap: 10px;
+}
+.sell-main-toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-soft); cursor: pointer; }
+.sell-main-toggle input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--terracotta); flex: 0 0 auto; }
+.sell-main-toggle strong { color: var(--terracotta); }
+.sell-main--done { border-style: solid; font-size: 14px; color: var(--ink-soft); }
+.sell-main--done a { color: var(--terracotta); font-weight: 600; }
+.sell-main--done small { color: var(--ink-mute); }

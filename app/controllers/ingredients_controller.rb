@@ -41,7 +41,7 @@ class IngredientsController < ApplicationController
     @ingredient.initial_stock = initial if initial && @ingredient.initial_stock.to_d.zero?
     if @ingredient.save
       @ingredient.apply_movement!(initial, kind: "compra", user: current_user, note: "Alta en el POS") if initial&.nonzero?
-      redirect_to ingredients_path, notice: "Insumo creado. Aparecerá en Matriz en menos de un minuto."
+      redirect_after_save("Insumo creado.")
     else
       load_index
       @new_ingredient = @ingredient
@@ -51,6 +51,7 @@ class IngredientsController < ApplicationController
 
   def edit
     @movements = @ingredient.inventory_movements.recent.includes(:user).limit(30)
+    @sold_as = Catalog::SellIngredient.products_for(@ingredient)
   end
 
   # Stock typed in the form is a physical count: recorded as an adjustment.
@@ -62,9 +63,10 @@ class IngredientsController < ApplicationController
         @ingredient.apply_movement!(counted - @ingredient.stock.to_d, kind: "ajuste", user: current_user,
                                     note: "Conteo capturado en el POS: #{counted}")
       end
-      redirect_to ingredients_path, notice: "Insumo actualizado."
+      redirect_after_save("Insumo actualizado.")
     else
       @movements = @ingredient.inventory_movements.recent.limit(30)
+      @sold_as = Catalog::SellIngredient.products_for(@ingredient)
       render :edit, status: :unprocessable_entity
     end
   end
@@ -104,6 +106,19 @@ class IngredientsController < ApplicationController
   end
 
   private
+
+  # With "Venderlo en Main" checked, also creates (or updates) the product
+  # that sells this insumo. The insumo is saved either way.
+  def redirect_after_save(message)
+    sell = params[:sell]
+    return redirect_to(ingredients_path, notice: message) unless sell.is_a?(ActionController::Parameters) && sell[:enabled] == "1"
+
+    product = Catalog::SellIngredient.call(@ingredient, price: sell[:price], section: sell[:section], name: sell[:name])
+    redirect_to ingredients_path,
+                notice: "#{message} #{product.name} ya está en Main a $#{format('%.2f', product.price)} y cada venta descuenta 1 #{@ingredient.unit}."
+  rescue ArgumentError, ActiveRecord::RecordInvalid => e
+    redirect_to edit_ingredient_path(@ingredient), alert: "#{message} Pero no se pudo poner en Main: #{e.message}."
+  end
 
   def load_index
     @ingredients = Ingredient.by_section
