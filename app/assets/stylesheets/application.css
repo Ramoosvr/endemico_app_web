@@ -5684,3 +5684,39 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 @media (prefers-reduced-motion: reduce) {
   .fnav-drawer, .fnav-overlay { transition: none; }
 }
+
+/* ---------- Stock: buscador y filtros ---------- */
+.stock-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid rgba(43, 26, 16, .08);
+  border-radius: 12px;
+  position: sticky; top: 8px; z-index: 5;
+}
+.stock-search { position: relative; flex: 1 1 260px; display: flex; }
+.stock-search-icon {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--ink-mute); pointer-events: none;
+}
+.stock-search input {
+  width: 100%; min-height: 44px; padding: 8px 12px 8px 36px;
+  border: 1px solid rgba(43, 26, 16, .14); border-radius: 10px;
+  background: #fffaf0; color: var(--ink); font: inherit; font-size: 15px;
+}
+.stock-filters select {
+  flex: 0 1 auto; min-height: 44px; max-width: 100%; padding: 8px 10px;
+  border: 1px solid rgba(43, 26, 16, .14); border-radius: 10px;
+  background: #fffaf0; color: var(--ink); font: inherit; font-size: 14px;
+}
+.stock-search input:focus, .stock-filters select:focus {
+  outline: 2px solid var(--terracotta); outline-offset: 1px; border-color: transparent;
+}
+.stock-filters-clear {
+  min-height: 44px; padding: 8px 14px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--terracotta);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.stock-filters-clear:hover { background: rgba(180, 81, 44, .08); }
+.insumos-list [hidden] { display: none !important; }
