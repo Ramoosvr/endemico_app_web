@@ -1,0 +1,54 @@
+<%# Menú lateral del backoffice (agrupado). El frontoffice sigue con el menú de arriba. %>
+<%
+  active ||= nil
+  groups = [
+    [ "Catálogo", [
+      [ "Panel",        backoffice_path,    :backoffice ],
+      [ "Productos",    stock_path,         :stock ],
+      [ "Stock",        insumos_path,       :insumos ],
+      [ "Preparación",  produccion_path,    :produccion ]
+    ] ],
+    [ "Operación", [
+      [ "Ventas",       ventas_path,        :ventas ],
+      [ "Caja",         cash_counts_path,   :caja ],
+      [ "Proveedores",  proveedores_path,   :proveedores ],
+      [ "Entradas",     entradas_path,      :entradas ],
+      [ "Merma",        merma_path,         :merma ],
+      [ "Pruebas",      pruebas_path,       :pruebas ]
+    ] ],
+    [ "Números", [
+      [ "Métricas",     metricas_path,      :metricas ],
+      [ "Reportes",     reportes_path,      :reportes ],
+      [ "Ganancias",    ganancias_path,     :ganancias ],
+      [ "Análisis",     analisis_path,      :analisis ],
+      [ "Agente",       agente_path,        :agente ]
+    ] ],
+    [ "Sistema", [
+      [ "Ajustes",      ajustes_path,       :ajustes ],
+      [ "Usuarios",     usuarios_path,      :usuarios ],
+      [ "API",          api_tokens_path,    :api_tokens ]
+    ] ]
+  ]
+%>
+<aside class="side-nav" aria-label="Menú del backoffice">
+  <%= link_to main_path, class: "side-nav-brand", aria: { label: "Ir al main" } do %>
+    <span class="side-nav-logo"><%= render "shared/endemico_mark" %></span>
+    <span>Endémico</span>
+  <% end %>
+
+  <%= link_to "← Frontoffice", main_path, class: "side-nav-link side-nav-link--front" %>
+
+  <nav class="side-nav-groups">
+    <% groups.each do |title, links| %>
+      <div class="side-nav-group">
+        <span class="side-nav-title"><%= title %></span>
+        <% links.each do |label, path, key| %>
+          <%= link_to label, path, class: "side-nav-link #{'side-nav-link--active' if active == key}",
+                aria: (active == key ? { current: "page" } : {}) %>
+        <% end %>
+      </div>
+    <% end %>
+  </nav>
+
+  <%= button_to "Salir", logout_path, method: :delete, class: "side-nav-link side-nav-logout", form_class: "side-nav-logout-form" %>
+</aside>
