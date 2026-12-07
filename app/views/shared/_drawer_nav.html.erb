@@ -1,0 +1,60 @@
+<%# Frontoffice: menú escondido. El botón ☰ abre un panel lateral; tocar fuera lo cierra.
+    Funciona solo con CSS (checkbox), en cualquier navegador. %>
+<%
+  active  ||= nil
+  heading ||= "Endemico"
+  pending = pending_orders_count
+  links = [
+    [ "Main",         main_path,           :main ],
+    [ "Baristas",     baristas_path,       :baristas ],
+    [ "Pedido",       pedido_path,         :pedido ],
+    [ "Pendientes",   pendientes_path,     :pendientes ],
+    [ "Caja",         new_cash_count_path, :caja ],
+    [ "Pruebas",      pruebas_path,        :pruebas ],
+    [ "Merma",        merma_path,          :merma ],
+    [ "Entradas",     entradas_path,       :entradas ],
+    [ "Preparación",  produccion_path,     :produccion ],
+    [ "Proveedores",  proveedores_path,    :proveedores ]
+  ]
+  links << [ "Corte", corte_path,   :corte ]   if admin?
+  links << [ "Stock", insumos_path, :insumos ] if admin?
+%>
+<input type="checkbox" id="fnav-toggle" class="fnav-toggle" aria-hidden="true">
+
+<header class="pos-top pos-top--compact">
+  <label for="fnav-toggle" class="fnav-burger" aria-label="Abrir menú" role="button" tabindex="0">
+    <span class="fnav-burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+    <% if pending.positive? %><span class="fnav-burger-badge"><%= pending %></span><% end %>
+  </label>
+  <%= link_to main_path, class: "pos-brand-link-wrap fnav-brand", aria: { label: "Ir al main" } do %>
+    <span class="pos-brand-logo"><%= render "shared/endemico_mark" %></span>
+    <h1 class="pos-brand-title"><%= heading %></h1>
+  <% end %>
+</header>
+
+<label for="fnav-toggle" class="fnav-overlay" aria-hidden="true"></label>
+
+<aside class="fnav-drawer" aria-label="Menú">
+  <div class="fnav-drawer-head">
+    <span class="side-nav-logo"><%= render "shared/endemico_mark" %></span>
+    <span class="fnav-drawer-title">Endémico</span>
+    <label for="fnav-toggle" class="fnav-close" aria-label="Cerrar menú">×</label>
+  </div>
+
+  <nav class="fnav-links">
+    <% links.each do |label, path, key| %>
+      <%= link_to path, class: "side-nav-link #{'side-nav-link--active' if active == key}",
+            aria: (active == key ? { current: "page" } : {}) do %>
+        <span><%= label %></span>
+        <% if key == :pendientes && pending.positive? %><span class="fnav-badge"><%= pending %></span><% end %>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <div class="fnav-foot">
+    <% if admin? %>
+      <%= link_to "Backoffice →", backoffice_path, class: "side-nav-link side-nav-link--front" %>
+    <% end %>
+    <%= button_to "Salir", logout_path, method: :delete, class: "side-nav-link side-nav-logout", form_class: "fnav-logout-form" %>
+  </div>
+</aside>
