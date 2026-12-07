@@ -5583,3 +5583,32 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
   .side-nav-link { width: auto; min-height: 36px; font-size: 13px; }
   .side-nav-logout-form { margin-top: 0; }
 }
+
+/* ---------- Main: nombres de los botones más grandes y en terracota ---------- */
+.pos--main .pcard .pcard-name,
+.pos--main .pcard.pcard--noimg .pcard-name {
+  font-size: clamp(13px, 1.6vmin, 18px);
+  color: var(--terracotta);
+  font-weight: 600;
+}
+.pos--main .pcard .pcard-price,
+.pos--main .pcard.pcard--noimg .pcard-price {
+  font-size: clamp(12px, 1.4vmin, 16px);
+}
+.pos--main .pcard:hover .pcard-name,
+.pos--main .pcard:focus-visible .pcard-name { color: var(--terracotta-dark); }
+/* iPad horizontal */
+@media (min-width: 1024px) and (max-width: 1400px) and (max-height: 900px) {
+  .pos--main .pcard .pcard-name,
+  .pos--main .pcard.pcard--noimg .pcard-name { font-size: clamp(13px, 1.45vmin, 16px); }
+  .pos--main .pcard .pcard-price,
+  .pos--main .pcard.pcard--noimg .pcard-price { font-size: clamp(12px, 1.3vmin, 15px); }
+}
+@media (max-width: 760px) {
+  .pos--main .pcard .pcard-name { font-size: 14px !important; }
+  .pos--main .pcard .pcard-price { font-size: 13px !important; }
+}
+@media (max-width: 480px) {
+  .pos--main .pcard .pcard-name { font-size: 13px !important; }
+  .pos--main .pcard .pcard-price { font-size: 12px !important; }
+}
