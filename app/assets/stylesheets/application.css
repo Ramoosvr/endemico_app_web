@@ -5734,3 +5734,20 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .sell-main--done { border-style: solid; font-size: 14px; color: var(--ink-soft); }
 .sell-main--done a { color: var(--terracotta); font-weight: 600; }
 .sell-main--done small { color: var(--ink-mute); }
+
+/* ---------- Main: ☰ + logo + pedido + botones en un solo renglón ---------- */
+.pos-top--compact .pos-top-row {
+  flex: 1 1 auto; min-width: 0;
+  margin: 0;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.pos-top--compact .pos-top-actions { flex-wrap: nowrap; margin-left: auto; gap: 8px; }
+.pos-top--compact .pos-top-actions > * { white-space: nowrap; }
+.pos-top--compact .pos-order-name { padding: 6px 12px; min-width: 0; }
+@media (max-width: 1100px) {
+  .pos-top--compact { flex-wrap: wrap; }
+  .pos-top--compact .pos-top-row { flex-wrap: wrap; }
+  .pos-top--compact .pos-top-actions { flex-wrap: wrap; }
+}
+.pos-top--compact .pos-order-name strong { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

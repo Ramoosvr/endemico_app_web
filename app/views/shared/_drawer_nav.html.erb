@@ -30,6 +30,7 @@
     <span class="pos-brand-logo"><%= render "shared/endemico_mark" %></span>
     <h1 class="pos-brand-title"><%= heading %></h1>
   <% end %>
+  <%= yield :header_extra %>
 </header>
 
 <label for="fnav-toggle" class="fnav-overlay" aria-hidden="true"></label>
