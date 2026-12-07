@@ -18,7 +18,8 @@ class Setting < ApplicationRecord
     "clip_enabled"             => "false",
     "usd_rate"                 => "18.00",
     "refund_pin"               => "",
-    "slack_webhook_url"        => ""
+    "slack_webhook_url"        => "",
+    "matriz_inventario"        => "false"
   }.freeze
 
   TYPED_KEYS = {
@@ -26,6 +27,7 @@ class Setting < ApplicationRecord
     "alert_threshold_percent" => :integer,
     "ai_enabled"              => :boolean,
     "clip_enabled"            => :boolean,
+    "matriz_inventario"       => :boolean,
     "usd_rate"                => :decimal
   }.freeze
 

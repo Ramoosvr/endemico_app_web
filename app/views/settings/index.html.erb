@@ -72,11 +72,16 @@
 
     <section class="ajustes-group ajustes-group--proveedor" id="slack">
       <header class="ajustes-head">
-        <h2 class="ajustes-title">Avisos a Slack</h2>
-        <p class="ajustes-hint">Manda un mensaje cuando un insumo baja de su mínimo o se acaba, y cuando quedan <%= StockAlert::BATCH_LOW %> o menos sandwiches. Guarda primero y luego usa "Mandar prueba" (abajo).</p>
+        <h2 class="ajustes-title">Inventario y avisos a Slack</h2>
+        <p class="ajustes-hint">Manda un mensaje cuando un insumo llega a su mínimo o se acaba: de qué tienda es y cuánto pedir (lo que se usa en <%= @settings["coverage_days"] %> días, según las ventas de las últimas 4 semanas). También avisa cuando quedan <%= StockAlert::BATCH_LOW %> o menos sandwiches. Guarda primero y luego usa "Mandar prueba" (abajo).</p>
       </header>
 
       <div class="ajustes-grid">
+        <label class="ajustes-field ajustes-field--toggle">
+          <input type="hidden" name="settings[matriz_inventario]" value="false">
+          <input type="checkbox" name="settings[matriz_inventario]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["matriz_inventario"]) %>>
+          <span>Inventario desde Matriz (apagado: el stock, mínimos y tiendas se manejan solo en el POS; las recetas siguen viniendo de Matriz con "Actualizar recetas")</span>
+        </label>
         <label class="ajustes-field">
           <span>URL del webhook de Slack</span>
           <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="https://hooks.slack.com/services/...">

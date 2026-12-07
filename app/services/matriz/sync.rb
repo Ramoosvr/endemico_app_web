@@ -50,9 +50,18 @@ module Matriz
       @notes = []
     end
 
+    # While the POS owns the stock (Ajustes → "Inventario desde Matriz" off),
+    # the sheet's insumos, stock, mínimos and conteos are ignored: only the
+    # recipes (when "Actualizar recetas" is pressed) still come from Matriz.
+    def self.inventory_from_matriz?
+      Setting.get("matriz_inventario")
+    end
+
     def call
-      sync_inventory if @payload["inventario"].present?
-      apply_counts   if @payload["conteos"].present?
+      if self.class.inventory_from_matriz?
+        sync_inventory if @payload["inventario"].present?
+        apply_counts   if @payload["conteos"].present?
+      end
       sync_recetario if @payload["recetario"].present?
       sync_recipes   if @payload["recetas"].present?
       sync_options   if @payload["opciones"].present?

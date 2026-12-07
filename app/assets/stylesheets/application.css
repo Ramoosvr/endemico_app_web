@@ -5486,3 +5486,34 @@ html, body { overflow-x: hidden; }
 .merma-prep { background: var(--paper); border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .merma-prep h2 { font-family: Georgia, serif; font-size: 20px; color: var(--coffee); font-weight: 500; margin: 0 0 4px; width: 100%; }
 .merma-prep .insumo-field { min-width: 160px; }
+
+/* ---------- Métricas ---------- */
+.met-intro { margin: 4px 0 16px; }
+.met-intro h2 { margin: 0 0 4px; font-family: Georgia, serif; font-weight: 500; color: var(--coffee); font-size: 24px; }
+.met-intro p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 70ch; }
+.met-pos { color: #3f6b3a !important; }
+.met-neg { color: var(--terracotta) !important; }
+.met-block { background: var(--paper); border: 1px solid rgba(43,26,16,.06); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.met-note { margin: -4px 0 10px; color: var(--ink-mute); font-size: 13px; }
+.met-days { display: grid; gap: 10px; }
+.met-day { display: grid; grid-template-columns: 130px 1fr 230px; align-items: center; gap: 12px; }
+.met-day-name { font-weight: 600; color: var(--coffee); text-transform: capitalize; }
+.met-day-name small { font-weight: 400; color: var(--ink-mute); text-transform: none; }
+.met-day--today .met-day-name { color: var(--terracotta); }
+.met-day--future { opacity: .7; }
+.met-bars { position: relative; height: 22px; background: var(--cream-soft); border-radius: 6px; overflow: hidden; }
+.met-bar { position: absolute; left: 0; border-radius: 6px; }
+.met-bar--est { top: 0; height: 100%; background: var(--cream-deep); }
+.met-bar--real { top: 6px; height: 10px; background: var(--terracotta); }
+.met-day-nums { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.met-day-nums strong { color: var(--coffee); }
+.met-legend { margin: 10px 0 0; font-size: 12px; color: var(--ink-mute); display: flex; align-items: center; gap: 6px; }
+.met-key { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-left: 8px; }
+.met-key--est { background: var(--cream-deep); }
+.met-key--real { background: var(--terracotta); }
+.met-table { width: 100%; }
+.met-r { text-align: right; white-space: nowrap; }
+.met-short td { color: var(--danger-text); font-weight: 600; }
+@media (max-width: 700px) {
+  .met-day { grid-template-columns: 1fr; gap: 4px; }
+}

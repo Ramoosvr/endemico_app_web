@@ -86,6 +86,7 @@ Rails.application.routes.draw do
 
   get "reportes" => "reportes#index", as: :reportes
   get "ganancias" => "ganancias#index", as: :ganancias
+  get "metricas"  => "metricas#index",  as: :metricas
 
   get "analisis"                 => "analisis#index",          as: :analisis
   get "analisis/orden-compra"    => "analisis#shopping_list",  as: :analisis_shopping_list, defaults: { format: :csv }
