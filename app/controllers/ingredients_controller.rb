@@ -94,7 +94,7 @@ class IngredientsController < ApplicationController
   def recetas
     @result = Matriz::Sync.last_recipe_result
     @requested = Matriz::Sync.recipes_requested?
-    @products = Product.active.where(kind: %w[bebida comida postre]).includes(recipe_lines: :ingredient).order(:kind, :subkind, :name)
+    @report = RecipeReport.call
   end
 
   def movimientos
