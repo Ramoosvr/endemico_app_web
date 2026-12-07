@@ -34,12 +34,12 @@ module Inventory
 
       product = @item.product
       chosen  = @item.chosen_options.to_a
-      size    = chosen.find { |c| c.option_group_name.to_s.strip.downcase == SIZE_GROUP }&.choice_name
+      size    = self.class.recipe_size(product, chosen)
       has_recipe = product.recipe_lines.any?
       recipe_ids = Set.new
 
       product.recipe_lines.each do |line|
-        next unless line.applies_to_size?(size)
+        next unless line.size.blank? || line.size == size
         recipe_ids << line.ingredient_id
         slot = line.slot.to_s.strip.downcase
         next if @only_slots && !@only_slots.include?(slot)
@@ -56,7 +56,7 @@ module Inventory
         break unless @options
         choice = cop.option_choice
         next unless choice
-        cup_group = CUP_GROUPS.include?(cop.option_group_name.to_s.strip.downcase)
+        cup_group = self.class.size_group?(cop.option_group_name) || self.class.norm(cop.option_group_name) == "temperatura"
         choice.option_choice_ingredients.each do |oci|
           ing = oci.ingredient
           next if ing.nil? || ing.archived? || oci.quantity_per_unit.to_d.zero?
@@ -81,6 +81,37 @@ module Inventory
       end
 
       Result.new(amounts: amounts.to_h, status: "sin_receta")
+    end
+
+    # "Tamaño", "tamano", "TAMAÑO " -> "tamano"; "12 oz", "12oz", "12 OZ" -> "12oz".
+    def self.norm(text)
+      text.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase.gsub(/\s+/, "")
+    end
+
+    def self.size_group?(name)
+      norm(name) == "tamano"
+    end
+
+    # The recipe size this sale uses, spelled as in the recipe lines. Matches
+    # the size the barista picked ignoring accents, spaces and case; when
+    # nothing matches (no size picked, or a different spelling) it falls back
+    # to the size preselected in the POS, then to the smallest one, so a sale
+    # never skips the cup, lid and coffee.
+    def self.recipe_size(product, chosen)
+      sizes = product.recipe_lines.map(&:size).compact_blank.uniq
+      return nil if sizes.empty?
+
+      picked = norm(chosen.find { |c| size_group?(c.option_group_name) }&.choice_name)
+      if picked.present?
+        match = sizes.find { |s| norm(s) == picked } ||
+                sizes.find { |s| picked.include?(norm(s)) || norm(s).include?(picked) }
+        return match if match
+      end
+
+      group = product.option_groups.find { |g| size_group?(g.name) }
+      default = norm(group&.preselected_choice&.name)
+      sizes.find { |s| default.present? && norm(s) == default } ||
+        sizes.min_by { |s| [ s.to_s[/\d+/].to_i, s.to_s ] }
     end
 
     private
