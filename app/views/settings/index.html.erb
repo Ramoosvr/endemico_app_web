@@ -86,6 +86,15 @@
           <span>URL del webhook de Slack</span>
           <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="https://hooks.slack.com/services/...">
         </label>
+        <label class="ajustes-field">
+          <span>Bot Token de Slack (para que @Endemico conteste)</span>
+          <input type="password" name="settings[slack_bot_token]" value="<%= @settings["slack_bot_token"] %>" placeholder="xoxb-..." autocomplete="off">
+        </label>
+        <label class="ajustes-field">
+          <span>Signing Secret de Slack</span>
+          <input type="password" name="settings[slack_signing_secret]" value="<%= @settings["slack_signing_secret"] %>" placeholder="de Basic Information → App Credentials" autocomplete="off">
+          <small>Request URL para Event Subscriptions: <code><%= request.base_url %>/api/v1/slack/events</code> · Contesta con el Agente de IA (actívalo abajo).</small>
+        </label>
       </div>
     </section>
 

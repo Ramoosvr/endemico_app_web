@@ -59,6 +59,23 @@ module AgentTools
         }
       },
       {
+        name: "get_shopping_list",
+        description: "Lista de lo que hay que pedir: insumos en su mínimo o abajo, o que no alcanzan para los días de cobertura, con su tienda, cuánto hay, cuánto se usa al día (consumo real de las últimas 4 semanas) y cuánto pedir (redondeado a paquetes). Úsala para '¿qué hay que pedir?' o '¿qué compro en Costco?'.",
+        input_schema: {
+          type: "object",
+          properties: {
+            tienda: { type: "string", description: "Filtrar por tienda (ej. Costco). Opcional." },
+            solo_minimo: { type: "boolean", description: "true = solo los que ya están en su mínimo o abajo. Default false." }
+          },
+          required: []
+        }
+      },
+      {
+        name: "get_weekly_forecast",
+        description: "Estimado de venta de esta semana (lunes a domingo): estimado por día con el promedio de cada día de las últimas 8 semanas, lo vendido hasta hoy, proyección al domingo, y unidades por producto en una semana normal.",
+        input_schema: { type: "object", properties: {}, required: [] }
+      },
+      {
         name: "get_settings",
         description: "Devuelve la configuración operativa actual: días de cobertura, día de compra, umbral de alerta, datos del proveedor. Úsala si necesitas saber bajo qué reglas opera el negocio.",
         input_schema: { type: "object", properties: {}, required: [] }
@@ -73,10 +90,43 @@ module AgentTools
     when "get_sales_summary"   then get_sales_summary(args)
     when "get_recent_orders"   then get_recent_orders(args)
     when "get_settings"        then get_settings
+    when "get_shopping_list"   then get_shopping_list(args)
+    when "get_weekly_forecast" then get_weekly_forecast
     else { error: "Herramienta desconocida: #{name}" }
     end
   rescue => e
     { error: e.message, error_class: e.class.name }
+  end
+
+  def get_shopping_list(args)
+    tienda = args["tienda"].to_s.strip.downcase
+    only_min = args["solo_minimo"] == true
+    daily = Inventory::Usage.daily
+    rows = Ingredient.active.order(:supplier, :name).filter_map do |ing|
+      next if tienda.present? && !ing.supplier.to_s.downcase.include?(tienda)
+      at_min = ing.min_stock.to_d.positive? && ing.stock.to_d <= ing.min_stock.to_d
+      next if only_min && !at_min
+      sug = Inventory::Usage.order_suggestion(ing, per_day: daily[ing.id].to_d)
+      next unless at_min || sug
+      {
+        insumo: ing.name, tienda: ing.supplier.presence || "sin tienda", unidad: ing.unit,
+        hay: ing.stock.to_f, minimo: ing.min_stock.to_f, en_minimo: at_min,
+        uso_diario: daily[ing.id].to_f.round(2),
+        pedir: sug && sug[:quantity].to_f, paquetes: sug && sug[:packages]
+      }
+    end
+    { dias_cobertura: Setting.get(:coverage_days).to_i, total: rows.size, insumos: rows }
+  end
+
+  def get_weekly_forecast
+    f = Metrics::WeeklyForecast.new.call
+    {
+      semana: "#{f[:days].first[:date]} a #{f[:days].last[:date]}",
+      semanas_de_historial: f[:history_weeks],
+      estimado_semana: f[:estimate].to_f, vendido_hasta_hoy: f[:actual].to_f, proyeccion_domingo: f[:projected].to_f,
+      dias: f[:days].map { |d| { dia: d[:name], fecha: d[:date].to_s, estimado: d[:estimate].to_f, real: d[:actual].to_f } },
+      productos: f[:products].first(20).map { |r| { producto: r[:product].name, por_semana: r[:estimate].to_f, esta_semana: r[:actual] } }
+    }
   end
 
   def get_ingredients

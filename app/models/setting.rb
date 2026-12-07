@@ -19,7 +19,9 @@ class Setting < ApplicationRecord
     "usd_rate"                 => "18.00",
     "refund_pin"               => "",
     "slack_webhook_url"        => "",
-    "matriz_inventario"        => "false"
+    "matriz_inventario"        => "false",
+    "slack_bot_token"          => "",
+    "slack_signing_secret"     => ""
   }.freeze
 
   TYPED_KEYS = {

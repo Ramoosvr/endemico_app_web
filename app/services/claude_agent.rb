@@ -27,6 +27,32 @@ class ClaudeAgent
     run_turn!
   end
 
+  # One question, no saved history (Slack). Runs the same tools.
+  # extra_system: added to the system prompt (e.g. Slack formatting rules).
+  def ask(text, extra_system: nil)
+    raise NotConfigured, "El agente de IA está desactivado. Actívalo en Ajustes." unless @enabled
+    raise NotConfigured, "Falta la API key de Claude. Configúrala en Ajustes." if @api_key.blank?
+
+    @system = [ @system, extra_system ].compact_blank.join("
+
+")
+    messages = [ { role: "user", content: [ { type: "text", text: text } ] } ]
+    MAX_TOOL_ITERATIONS.times do
+      response = call_api(messages)
+      blocks = response["content"] || []
+      tool_uses = blocks.select { |b| b["type"] == "tool_use" }
+      return blocks.select { |b| b["type"] == "text" }.map { |b| b["text"] }.join("
+
+").strip if tool_uses.empty?
+
+      messages << { role: "assistant", content: blocks }
+      messages << { role: "user", content: tool_uses.map { |tu|
+        { type: "tool_result", tool_use_id: tu["id"], content: AgentTools.run(tu["name"], tu["input"] || {}).to_json }
+      } }
+    end
+    raise APIError, "Loop de tool-use excedió el máximo (#{MAX_TOOL_ITERATIONS})."
+  end
+
   def reset!
     @user.agent_messages.delete_all
   end

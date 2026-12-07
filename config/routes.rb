@@ -114,6 +114,7 @@ Rails.application.routes.draw do
       get "ventas" => "sales#index"
       post "matriz/sync"  => "matriz#sync"
       get  "matriz/stock" => "matriz#stock"
+      post "slack/events" => "slack#events"
     end
   end
 
