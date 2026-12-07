@@ -27,9 +27,9 @@ module StockAlert
     return unless after < before
     text =
       if before.positive? && after <= 0
-        ":rotating_light: Se acabaron los *#{product.name}* (0 en stock)."
+        ":rotating_light: Ya no hay *#{product.name}* preparados. Se harán al momento (descuenta toda la receta)."
       elsif before > BATCH_LOW && after <= BATCH_LOW
-        ":warning: Quedan #{after} *#{product.name}*. Hay que preparar más."
+        ":warning: Quedan #{after} *#{product.name}* preparados. Hay que preparar más."
       end
     deliver(text) if text
   end
