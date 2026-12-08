@@ -11,7 +11,7 @@ class CashCountsController < ApplicationController
     wscope = CashWithdrawal.includes(:user).recent
     wscope = wscope.where(user: current_user) unless admin?
     @withdrawals = wscope.limit(50)
-    @today_withdrawals = CashWithdrawal.today.includes(:user)
+    @today_withdrawals = CashWithdrawal.valid.today.includes(:user)
 
     semana = Date.parse(params[:semana].to_s) rescue nil
     @week = EnvelopeWeek.for([ semana || Date.current, Date.current ].min)

@@ -1,0 +1,52 @@
+module Inventory
+  # How much of each insumo is really used, from the inventory movements
+  # (ventas and preparación, minus devoluciones), and how much to order.
+  module Usage
+    DAYS = 28
+    KINDS = %w[venta produccion devolucion].freeze
+    UNIT_FACTOR = { %w[kg g] => 1000, %w[g kg] => 0.001, %w[l ml] => 1000, %w[ml l] => 0.001 }.freeze
+
+    module_function
+
+    # { ingredient_id => average used per day } over the last `days` days, or
+    # since the first sale when the POS has less history than that.
+    def daily(ids = nil, days: DAYS, now: Time.current)
+      since = now - days.days
+      first = InventoryMovement.where(kind: "venta").minimum(:created_at)
+      return {} if first.nil?
+      span = ((now - [ since, first ].max) / 1.day).clamp(1, days)
+
+      scope = InventoryMovement.where(kind: KINDS, created_at: since..now)
+      scope = scope.where(ingredient_id: ids) if ids
+      scope.group(:ingredient_id).sum(:quantity)
+           .transform_values { |q| [ -q.to_d / span.to_d, 0.to_d ].max }
+    end
+
+    # What to order of an insumo: enough for `coverage_days` days of use (and
+    # never less than twice its mínimo), rounded up to whole packages when the
+    # package size is known. nil when nothing is needed.
+    def order_suggestion(ing, stock: ing.stock, per_day: nil)
+      per_day ||= daily([ ing.id ])[ing.id].to_d
+      days = [ Setting.get(:coverage_days).to_i, 1 ].max
+      target = [ per_day * days, ing.min_stock.to_d * 2 ].max
+      need = target - stock.to_d
+      return nil unless need.positive?
+
+      pkg = package_in_unit(ing)
+      packages = pkg ? (need / pkg).ceil : nil
+      { quantity: packages ? packages * pkg : need.ceil(2), packages: packages, package: pkg,
+        per_day: per_day, days: days }
+    end
+
+    # Package size expressed in the insumo's own unit (a 1 kg bag of a "g"
+    # insumo -> 1000), or nil when unknown.
+    def package_in_unit(ing)
+      size = ing.package_size.to_d
+      return nil unless size.positive?
+      unit = Matriz::Sync::UNIT_MAP[ing.package_unit.to_s.strip.downcase] || ing.unit
+      return size if unit == ing.unit
+      factor = UNIT_FACTOR[[ unit, ing.unit ]]
+      factor ? size * factor : nil
+    end
+  end
+end

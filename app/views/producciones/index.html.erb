@@ -1,70 +1,142 @@
-<% content_for :title, "Producción · Endémico" %>
+<% content_for :title, "Preparación · Endémico" %>
+<%
+  fmt_g = ->(n) { n.to_d.round(1).to_s.sub(/\.0\z/, "") }
+  sandwich_label = ->(p) { p.name.to_s.strip.casecmp?("sandwich") ? "Clásico" : p.name }
+%>
 
 <div class="pos">
-  <%= render "shared/header", heading: "Producción", active: :produccion, zone: (admin? ? :backoffice : :frontoffice) %>
+  <%= render "shared/header", heading: "Preparación", active: :produccion, zone: (admin? ? :backoffice : :frontoffice) %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="pruebas-wrap">
-    <section class="pruebas-intro">
-      <h2>Registrar producción</h2>
-      <p>Cuando prepares sandwiches, anótalos aquí: se descuentan los insumos (pan, lechuga, pesto…) y sube el stock de sandwiches. Al venderlos solo baja el stock de sandwiches.</p>
-    </section>
+    <div class="prep-grid">
+      <section class="prep-card">
+        <h2>Aderezos</h2>
+        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en los gramos que salieron.</p>
 
-    <% if @products.empty? %>
-      <p class="pos-empty">No hay productos que se produzcan por lote. Márcalos en Productos (“Se produce por lote”).</p>
-    <% else %>
-      <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form prod-form" do %>
-        <fieldset class="insumo-field">
-          <span>Producto</span>
-          <div class="prov-method-options">
-            <% @products.each_with_index do |p, i| %>
-              <label class="prov-method-option">
-                <%= radio_button_tag :product_id, p.id, i.zero?, required: true %>
-                <%= p.name %> <small class="prod-stock">(hay <%= p.stock %>)</small>
+        <% if @aderezos.empty? %>
+          <p class="pos-empty">No hay aderezos con receta. En Matriz presiona “Actualizar recetas”.</p>
+        <% else %>
+          <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
+            <%= hidden_field_tag :kind, "aderezo" %>
+            <fieldset class="prov-method">
+              <span class="prep-label">¿Qué preparaste?</span>
+              <div class="prov-method-options">
+                <% @aderezos.each do |ing| %>
+                  <label class="prov-method-option">
+                    <%= radio_button_tag :ingredient_id, ing.id, false, required: true %>
+                    <%= ing.name.sub(/\AAderezo\s+/i, "").capitalize %>
+                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g</small>
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+
+            <div class="insumo-field-row">
+              <label class="insumo-field">
+                <span>¿Cuánto sobró del anterior? (g)</span>
+                <%= number_field_tag :leftover_grams, nil, min: 0, max: Production::MAX_GRAMS, step: "any", required: true,
+                      inputmode: "decimal", placeholder: "si no sobró, pon 0" %>
               </label>
+              <label class="insumo-field">
+                <span>¿Cuántos gramos salieron?</span>
+                <%= number_field_tag :grams, nil, min: 1, max: Production::MAX_GRAMS, step: "any", required: true,
+                      inputmode: "decimal", placeholder: "ej. 435" %>
+              </label>
+            </div>
+
+            <div class="insumo-form-actions">
+              <%= submit_tag "Registrar aderezo", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+            </div>
+          <% end %>
+        <% end %>
+      </section>
+
+      <section class="prep-card">
+        <h2>Sándwiches</h2>
+        <p class="prep-hint">Se descuentan los insumos al prepararlos. Al venderlos solo se descuenta el aderezo que elijan. Si no hay preparados, se pueden vender igual y se descuenta todo al cobrar.</p>
+
+        <% if @products.empty? %>
+          <p class="pos-empty">No hay sándwiches que se preparen por lote. Márcalos en Productos (“Se prepara por lote”).</p>
+        <% else %>
+          <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
+            <%= hidden_field_tag :kind, "sandwich" %>
+            <fieldset class="prov-method">
+              <span class="prep-label">¿Cuál?</span>
+              <div class="prov-method-options">
+                <% @products.each_with_index do |p, i| %>
+                  <label class="prov-method-option">
+                    <%= radio_button_tag :product_id, p.id, @products.one?, required: true %>
+                    <%= sandwich_label.(p) %> <small class="prod-stock">listos <%= p.stock %></small>
+                  </label>
+                <% end %>
+                <% ProduccionesController::COMING_SOON.each do |name| %>
+                  <label class="prov-method-option prep-option--off" aria-disabled="true">
+                    <%= radio_button_tag :product_id, "", false, disabled: true, id: "soon-#{name.parameterize}" %>
+                    <%= name %> <small class="prod-stock">pronto</small>
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+
+            <% breads = @products.filter_map { |p| Production.bread_group(p) }.flat_map { |g| g.option_choices.select(&:available) }.uniq(&:id) %>
+            <% if breads.any? %>
+              <fieldset class="prov-method">
+                <span class="prep-label">Pan</span>
+                <div class="prov-method-options">
+                  <% breads.each do |c| %>
+                    <label class="prov-method-option">
+                      <%= radio_button_tag :bread_choice_id, c.id, false, required: true %>
+                      <%= c.name %>
+                    </label>
+                  <% end %>
+                </div>
+              </fieldset>
             <% end %>
-          </div>
-        </fieldset>
 
-        <label class="insumo-field">
-          <span>¿Cuántos hiciste?</span>
-          <%= number_field_tag :quantity, nil, min: 1, max: Production::MAX_QUANTITY, step: 1, required: true,
-                inputmode: "numeric", placeholder: "ej. 8" %>
-        </label>
+            <label class="insumo-field">
+              <span>¿Cuántos preparaste?</span>
+              <%= number_field_tag :quantity, nil, min: 1, max: Production::MAX_QUANTITY, step: 1, required: true,
+                    inputmode: "numeric", placeholder: "ej. 8" %>
+            </label>
 
-        <div class="insumo-form-actions">
-          <%= submit_tag "Registrar producción", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
-        </div>
-      <% end %>
-    <% end %>
+            <div class="insumo-form-actions">
+              <%= submit_tag "Registrar sándwiches", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+            </div>
+          <% end %>
+        <% end %>
+      </section>
+    </div>
 
     <section>
       <div class="corte-section-head">
-        <h2>Producción reciente</h2>
-        <% if @today.any? %>
-          <p class="prov-today">Hoy: <%= safe_join(@products.select { |p| @today[p.id] }.map { |p| tag.strong("#{p.name} × #{@today[p.id]}") }, " · ") %></p>
-        <% end %>
+        <h2>Preparación reciente</h2>
       </div>
       <% if @productions.empty? %>
-        <p class="pos-empty">Todavía no hay producción registrada.</p>
+        <p class="pos-empty">Todavía no hay preparaciones registradas.</p>
       <% else %>
         <table class="pruebas-table">
-          <thead><tr><th>Fecha</th><th>Producto</th><th class="rep-right">Cantidad</th><th>Quién</th><th></th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Qué</th><th>Detalle</th><th>Quién</th><th></th></tr></thead>
           <tbody>
             <% @productions.each do |pr| %>
               <tr class="<%= 'prod-row--annulled' if pr.annulled? %>">
                 <td><%= pr.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
-                <td><strong><%= pr.product.name %></strong></td>
-                <td class="rep-right"><%= pr.quantity %></td>
+                <% if pr.aderezo? %>
+                  <td><strong><%= pr.output_ingredient&.name %></strong></td>
+                  <td><%= fmt_g.(pr.grams) %> g · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> g</td>
+                <% else %>
+                  <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
+                  <td><%= pr.quantity %><%= " · #{pr.bread_choice.name}" if pr.bread_choice %></td>
+                <% end %>
                 <td><%= pr.user.name %></td>
                 <td>
                   <% if pr.annulled? %>
                     anulada<%= " por #{pr.annulled_by_user.name}" if pr.annulled_by_user %>
                   <% elsif admin? %>
                     <%= button_to "Anular", anular_produccion_path(pr), method: :post, class: "insumo-btn",
-                          form: { data: { turbo_confirm: "¿Anular #{pr.product.name} × #{pr.quantity}? Los insumos regresan al stock." } } %>
+                          form: { data: { turbo_confirm: "¿Anular #{pr.label}? Se regresa todo lo que movió." } } %>
                   <% end %>
                 </td>
               </tr>

@@ -3,15 +3,12 @@
   active  ||= nil
   zone    ||= :frontoffice
 %>
-<header class="pos-top">
-  <div class="pos-brand">
-    <%= link_to main_path, class: "pos-brand-link-wrap", aria: { label: "Ir al main" } do %>
-      <span class="pos-brand-logo">
-        <%= render "shared/endemico_mark" %>
-      </span>
-      <h1 class="pos-brand-title"><%= heading %></h1>
-    <% end %>
-  </div>
-
-  <%= render "shared/nav", active: active, zone: zone %>
-</header>
+<% if zone == :backoffice %>
+  <% content_for :body_class, "has-side-nav" %>
+  <%= render "shared/sidenav", active: active %>
+  <header class="pos-top pos-top--side">
+    <h1 class="pos-brand-title"><%= heading %></h1>
+  </header>
+<% else %>
+  <%= render "shared/drawer_nav", active: active, heading: heading %>
+<% end %>

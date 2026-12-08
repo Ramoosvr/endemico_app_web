@@ -31,22 +31,36 @@
       <% end %>
     <% end %>
 
-    <div class="corte-section-head" style="margin-top:24px;"><h2>Lo que descuenta cada producto</h2></div>
-    <% @products.each do |p| %>
+    <div class="corte-section-head" style="margin-top:24px;">
+      <h2>Lo que descuenta cada producto</h2>
+      <span>Receta por tamaño, más lo que suma cada opción que se elige</span>
+    </div>
+    <% qty = ->(q) { q.nil? ? "" : number_with_delimiter(q == q.round ? q.to_i : q.round(2).to_f) } %>
+    <% @report.each do |e| %>
+      <% p = e.product %>
       <div class="insumo-section">
         <div class="insumo-section-head">
           <h3><%= p.name %></h3>
-          <span><%= p.recipe_lines.any? ? "" : "sin receta" %></span>
+          <span><%= e.source %><%= " · se prepara por lote" if p.batch_production? %></span>
         </div>
-        <% if p.recipe_lines.any? %>
+        <% if e.sizes.any? || e.options.any? %>
           <table class="pruebas-table">
             <tbody>
-              <% p.recipe_lines.group_by(&:size).each do |size, lines| %>
+              <% e.sizes.each do |size, lines| %>
                 <% lines.each_with_index do |l, i| %>
                   <tr>
-                    <td><%= i.zero? ? (size.presence || "todos") : "" %></td>
-                    <td><%= l.slot.present? ? "#{l.slot} elegida (base: #{l.ingredient.name})" : l.ingredient.name %></td>
-                    <td><%= number_with_delimiter(l.quantity.to_f) %> <%= l.ingredient.unit %></td>
+                    <td><%= i.zero? ? size : "" %></td>
+                    <td><%= l.ingredient %><% if l.note %> <small style="color:var(--ink-mute)">(<%= l.note %>)</small><% end %></td>
+                    <td><%= qty.(l.quantity) %> <%= l.unit %></td>
+                  </tr>
+                <% end %>
+              <% end %>
+              <% e.options.each do |o| %>
+                <% o.lines.each do |l| %>
+                  <tr>
+                    <td><%= o.group %>: <strong><%= o.choice %></strong></td>
+                    <td><%= l.quantity ? "+ " : "→ " %><%= l.ingredient %><% if l.note %> <small style="color:var(--ink-mute)">(<%= l.note %>)</small><% end %></td>
+                    <td><%= l.quantity ? "#{qty.(l.quantity)} #{l.unit}" : "" %></td>
                   </tr>
                 <% end %>
               <% end %>

@@ -1,60 +1,217 @@
-# Producción por lote: "Sandwich × 8". Descuenta del stock de insumos lo que
-# llevan 8 sandwiches (receta con las opciones de inicio) y suma 8 al stock
-# del producto. Al venderlo ya no se descuentan insumos (Order#complete!).
+# Preparación (pantalla "Preparación" de los baristas). Dos tipos:
+#
+# - "sandwich": "Sandwich × 8 con Baguette". Descuenta la receta de 8
+#   sándwiches sin el aderezo (más el pan elegido) y suma 8 al contador de
+#   preparados del producto. Al venderlo solo se descuenta el aderezo que se
+#   eligió (Order#complete!).
+# - "aderezo": "Pesto, salieron 435 g, sobraron 40 g". El sobrante del lote
+#   anterior va a merma, se descuentan los insumos de la tarjeta de Matriz
+#   (por gramo) y el stock del aderezo queda en los gramos que salieron.
 class Production < ApplicationRecord
   MAX_QUANTITY = 200
+  MAX_GRAMS = 20_000
+  KINDS = %w[sandwich aderezo].freeze
+  # Groups deducted when the prepared sandwich is SOLD (the customer picks).
+  SALE_SLOTS = %w[aderezo].freeze
+  NOTE_PREFIXES = [ "Preparación", "Producción" ].freeze
 
-  belongs_to :product
+  belongs_to :product, optional: true
   belongs_to :user
   belongs_to :annulled_by_user, class_name: "User", optional: true
+  belongs_to :output_ingredient, class_name: "Ingredient", optional: true
+  belongs_to :bread_choice, class_name: "OptionChoice", optional: true
 
-  validates :quantity, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_QUANTITY }
-  validate :product_is_batch, on: :create
+  validates :kind, inclusion: { in: KINDS }
+  with_options if: :sandwich? do
+    validates :quantity, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_QUANTITY,
+                                         message: "Escribe cuántos preparaste (de 1 a #{MAX_QUANTITY})" }
+    validate :product_is_batch, on: :create
+    validate :bread_is_valid, on: :create
+  end
+  with_options if: :aderezo? do
+    validates :grams, numericality: { greater_than: 0, less_than_or_equal_to: MAX_GRAMS,
+                                      message: "Escribe cuántos gramos salieron" }
+    validates :leftover_grams, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_GRAMS,
+                                               message: "Escribe cuánto sobró del anterior (0 si no sobró nada)" }
+    validate :aderezo_has_recipe, on: :create
+  end
 
   scope :recent, -> { order(created_at: :desc, id: :desc) }
 
+  def sandwich? = kind == "sandwich"
+  def aderezo?  = kind == "aderezo"
   def annulled? = annulled_at.present?
 
-  # Saves and applies it: ingredients out, product stock in.
+  # Aderezos the baristas prepare: those with a recipe from Matriz.
+  def self.aderezos
+    Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id)).order(:position, :name)
+  end
+
+  # The "Pan" group of a batch product (Sandwich), if it has one.
+  def self.bread_group(product)
+    product.option_groups.find { |g| g.name.to_s.strip.casecmp?("pan") }
+  end
+
+  # What one prepared piece uses: the recipe without the sale slots
+  # (aderezo), plus the bread picked.
+  def self.piece_amounts(product, bread_choice = nil)
+    picks = []
+    if bread_choice
+      picks << Costing::RecipeCost::Pick.new(option_group_name: bread_choice.option_group.name,
+                                             choice_name: bread_choice.name, option_choice: bread_choice, quantity: 1)
+    end
+    item = Costing::RecipeCost::Item.new(product: product, quantity: 1, chosen_options: picks,
+                                         removed_ingredients: [], extras: [])
+    Inventory::Deduction.for(item, skip_slots: SALE_SLOTS).amounts
+  end
+
+  # How many more can be made with what is in inventory: the base recipe,
+  # the breads (each one counts on its own) and the aderezos (each pick
+  # uses the recipe line quantity) — the one that runs out first wins.
+  # Breads or aderezos without an insumo don't limit it.
+  def self.can_make(product)
+    limits = []
+    piece_amounts(product).each do |ing, amount|
+      next unless amount.to_d.positive?
+      limits << (ing.stock.to_d / amount.to_d).floor
+    end
+
+    breads = bread_group(product)&.option_choices&.select(&:available).to_a
+    bread_counts = breads.filter_map do |c|
+      ocis = c.option_choice_ingredients.select { |o| o.ingredient && !o.ingredient.archived? && o.quantity_per_unit.to_d.positive? }
+      next if ocis.empty?
+      ocis.map { |o| (o.ingredient.stock.to_d / o.quantity_per_unit.to_d).floor }.min
+    end
+    limits << bread_counts.sum { |n| [ n, 0 ].max } if bread_counts.any?
+
+    SALE_SLOTS.each do |slot|
+      line = product.recipe_lines.find { |l| l.slot.to_s.strip.casecmp?(slot) }
+      group = product.option_groups.find { |g| g.name.to_s.strip.casecmp?(slot) }
+      next unless line && group
+      ings = group.option_choices.select(&:available).map { |c| c.ingredient || line.ingredient }.compact.uniq
+      next if ings.empty?
+      limits << ings.sum { |ing| [ (ing.stock.to_d / line.quantity.to_d).floor, 0 ].max }
+    end
+
+    [ limits.min || 0, 0 ].max.to_i
+  end
+
+  # Cost of one prepared piece with the default bread (for merma value).
+  def self.unit_cost(product)
+    bread = bread_group(product)&.preselected_choice || bread_group(product)&.option_choices&.find(&:available)
+    piece_amounts(product, bread).sum(0.to_d) { |ing, amount| amount.to_d * ing.effective_unit_cost }
+  end
+
+  # Saves and applies it.
   def apply!
     transaction do
       save!
-      Costing::RecipeCost.new(product).amounts.each do |ingredient, amount|
-        used = amount.to_d * quantity
-        next unless used.positive?
-        ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
-      end
-      product.with_lock { product.update!(stock: product.stock.to_i + quantity) }
+      sandwich? ? apply_sandwich! : apply_aderezo!
     end
     self
   end
 
-  # Undoes a production made by mistake, only while those pieces are still
-  # in stock (not sold).
+  # Undoes a preparation made by mistake. Sandwiches: only while those pieces
+  # are still in stock (not sold). Every movement it made is reversed.
   def annul!(by:)
-    raise ArgumentError, "Esta producción ya se anuló" if annulled?
+    raise ArgumentError, "Esta preparación ya se anuló" if annulled?
     transaction do
-      product.with_lock do
-        if product.stock.to_i < quantity
-          raise ArgumentError, "Ya se vendieron: solo quedan #{product.stock} de #{product.name} y la producción fue de #{quantity}"
+      if sandwich?
+        product.with_lock do
+          if product.stock.to_i < quantity
+            raise ArgumentError, "Ya se vendieron: solo quedan #{product.stock} de #{product.name} y la preparación fue de #{quantity}"
+          end
+          product.update!(stock: product.stock.to_i - quantity)
         end
-        product.update!(stock: product.stock.to_i - quantity)
       end
-      InventoryMovement.where(kind: "produccion").where("quantity < 0 AND note LIKE ?", "Producción ##{id}:%")
-                       .includes(:ingredient).each do |m|
-        m.ingredient.apply_movement!(-m.quantity.to_d, kind: "produccion", user: by, note: "Anulación de #{note_text}")
+      movements.includes(:ingredient).each do |m|
+        m.ingredient.apply_movement!(-m.quantity.to_d, kind: m.kind,
+                                     user: by, note: "Anulación de #{note_text}")
       end
+      Merma.where(reason: leftover_reason).destroy_all if aderezo?
       update!(annulled_at: Time.current, annulled_by_user: by)
     end
   end
 
+  # Movements this preparation made (old "Producción #" ones included).
+  def movements
+    InventoryMovement.where(NOTE_PREFIXES.map { "note LIKE ?" }.join(" OR "),
+                            *NOTE_PREFIXES.map { |p| "#{p} ##{id}:%" })
+  end
+
+  def label
+    if sandwich?
+      bread = bread_choice ? " (#{bread_choice.name})" : ""
+      "#{product&.name} × #{quantity}#{bread}"
+    else
+      "#{output_ingredient&.name} #{fmt(grams)} g"
+    end
+  end
+
   def note_text
-    "Producción ##{id}: #{product.name} × #{quantity}"
+    "Preparación ##{id}: #{label}"
   end
 
   private
 
+  def apply_sandwich!
+    self.class.piece_amounts(product, bread_choice).each do |ingredient, amount|
+      used = amount.to_d * quantity
+      next unless used.positive?
+      ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
+    end
+    product.with_lock { product.update!(stock: product.stock.to_i + quantity) }
+  end
+
+  def apply_aderezo!
+    out = output_ingredient
+    out.reload
+    # 1) What was left of the old batch goes to merma.
+    if leftover_grams.to_d.positive?
+      Merma.create!(ingredient: out, user: user, amount: leftover_grams, reason: leftover_reason, skip_stock: true)
+      out.apply_movement!(-leftover_grams.to_d, kind: "merma", user: user, note: "#{note_text} · sobrante a merma")
+    end
+    # 2) Whatever the system still had beyond that was a counting gap.
+    gap = out.reload.stock.to_d
+    out.apply_movement!(-gap, kind: "ajuste", user: user, note: "#{note_text} · diferencia con el sistema") unless gap.zero?
+    # 3) The ingredients of the new batch, by gram.
+    PreparationLine.where(output_ingredient_id: out.id).includes(:ingredient).ordered.each do |line|
+      next if line.ingredient.archived?
+      used = (line.quantity_per_gram.to_d * grams.to_d).round(3)
+      next unless used.positive?
+      line.ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
+    end
+    # 4) The new batch is the stock now.
+    out.apply_movement!(grams.to_d, kind: "produccion", user: user, note: note_text)
+  end
+
+  def leftover_reason
+    "Sobrante de #{output_ingredient&.name} al preparar (Preparación ##{id})"
+  end
+
+  def fmt(n)
+    n.to_d == n.to_d.round ? n.to_i.to_s : n.to_d.round(1).to_s
+  end
+
   def product_is_batch
-    errors.add(:base, "#{product&.name || 'Ese producto'} no se produce por lote") unless product&.batch_production?
+    errors.add(:base, "#{product&.name || 'Ese producto'} no se prepara por lote") unless product&.batch_production?
+  end
+
+  def bread_is_valid
+    group = product && self.class.bread_group(product)
+    return unless group
+    if bread_choice.nil?
+      errors.add(:base, "Elige el pan")
+    elsif bread_choice.option_group_id != group.id || !bread_choice.available
+      errors.add(:base, "Ese pan no es válido")
+    end
+  end
+
+  def aderezo_has_recipe
+    if output_ingredient.nil?
+      errors.add(:base, "Elige el aderezo")
+    elsif PreparationLine.where(output_ingredient_id: output_ingredient.id).none?
+      errors.add(:base, "#{output_ingredient.name} no tiene receta: en Matriz presiona \"Actualizar recetas\"")
+    end
   end
 end

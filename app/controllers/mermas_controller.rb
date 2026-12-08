@@ -1,5 +1,7 @@
 class MermasController < ApplicationController
   def index
+    @prepared_products = Product.where(active: true, batch_production: true).order(:name).to_a
+    @prepared_wastes = PreparedWaste.includes(:product, :user).where(created_at: 30.days.ago..).order(created_at: :desc).limit(50)
     @ingredients = Ingredient.by_section.group_by(&:section_label)
     range = 30.days.ago..Time.current
     recent = Merma.includes(:ingredient, :user)
@@ -17,6 +19,21 @@ class MermasController < ApplicationController
                              .where(refund_prepared: true, refunded_at: range)
                              .includes(:refunded_by_user, order_items: :product)
                              .order(refunded_at: :desc)
+  end
+
+  # Sándwiches preparados que no se vendieron.
+  def preparados
+    product = Product.find_by(id: params[:product_id], batch_production: true)
+    redirect_to merma_path, alert: "Elige el sándwich." and return unless product
+    waste = PreparedWaste.new(product: product, user: current_user,
+                              quantity: Integer(params[:quantity].to_s, exception: false),
+                              reason: params[:reason].to_s.strip.presence)
+    waste.apply!
+    redirect_to merma_path, notice: "Merma registrada: #{waste.quantity} #{product.name.downcase} preparado(s). Quedan #{product.reload.stock}."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to merma_path, alert: e.record.errors.map(&:message).to_sentence
+  rescue ArgumentError => e
+    redirect_to merma_path, alert: e.message
   end
 
   def create

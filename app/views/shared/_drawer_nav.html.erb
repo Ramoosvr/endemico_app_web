@@ -1,0 +1,73 @@
+<%# Frontoffice: menú escondido. El botón ☰ abre un panel lateral; tocar fuera lo cierra.
+    Funciona solo con CSS (checkbox), en cualquier navegador. %>
+<%
+  active  ||= nil
+  heading ||= "Endemico"
+  pending = pending_orders_count
+  app_on  = AppLink::Client.configured?
+  app_count = app_on ? app_orders_count : 0
+  links = [
+    [ "Main",         main_path,           :main ],
+    [ "Baristas",     baristas_path,       :baristas ],
+    [ "Pedido",       pedido_path,         :pedido ],
+    [ "Pendientes",   pendientes_path,     :pendientes ],
+    ([ "Pedidos app", app_orders_path, :app_orders ] if app_on),
+    [ "Caja",         new_cash_count_path, :caja ],
+    [ "Pruebas",      pruebas_path,        :pruebas ],
+    [ "Merma",        merma_path,          :merma ],
+    [ "Entradas",     entradas_path,       :entradas ],
+    [ "Preparación",  produccion_path,     :produccion ],
+    [ "Proveedores",  proveedores_path,    :proveedores ]
+  ].compact
+  links << [ "Corte", corte_path,   :corte ]   if admin?
+  links << [ "Stock", insumos_path, :insumos ] if admin?
+%>
+<input type="checkbox" id="fnav-toggle" class="fnav-toggle" aria-hidden="true">
+
+<%# Con la app conectada, revisa cada 5 s si hay pedidos nuevos: suena un timbre,
+    el ☰ parpadea y su globito terracota dice cuántos pedidos de la app van en curso. %>
+<header class="pos-top pos-top--compact"
+        <% if app_on %>data-controller="app-orders-alert" data-app-orders-alert-url-value="<%= app_orders_poll_path %>"<% end %>>
+  <label for="fnav-toggle" class="fnav-burger" aria-label="Abrir menú" role="button" tabindex="0"
+         <% if app_on %>data-app-orders-alert-target="link"<% end %>>
+    <span class="fnav-burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+    <% if pending.positive? %><span class="fnav-burger-badge"><%= pending %></span><% end %>
+    <% if app_on %>
+      <span class="fnav-burger-badge fnav-burger-badge--app" data-app-orders-alert-target="badge"
+            title="Pedidos de la app en curso" <%= "hidden" unless app_count.positive? %>><%= app_count %></span>
+    <% end %>
+  </label>
+  <%= link_to main_path, class: "pos-brand-link-wrap fnav-brand", aria: { label: "Ir al main" } do %>
+    <span class="pos-brand-logo"><%= render "shared/endemico_mark" %></span>
+    <h1 class="pos-brand-title"><%= heading %></h1>
+  <% end %>
+  <%= yield :header_extra %>
+</header>
+
+<label for="fnav-toggle" class="fnav-overlay" aria-hidden="true"></label>
+
+<aside class="fnav-drawer" aria-label="Menú">
+  <div class="fnav-drawer-head">
+    <span class="side-nav-logo"><%= render "shared/endemico_mark" %></span>
+    <span class="fnav-drawer-title">Endémico</span>
+    <label for="fnav-toggle" class="fnav-close" aria-label="Cerrar menú">×</label>
+  </div>
+
+  <nav class="fnav-links">
+    <% links.each do |label, path, key| %>
+      <%= link_to path, class: "side-nav-link #{'side-nav-link--active' if active == key}",
+            aria: (active == key ? { current: "page" } : {}) do %>
+        <span><%= label %></span>
+        <% if key == :pendientes && pending.positive? %><span class="fnav-badge"><%= pending %></span><% end %>
+        <% if key == :app_orders && app_count.positive? %><span class="fnav-badge fnav-badge--app"><%= app_count %></span><% end %>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <div class="fnav-foot">
+    <% if admin? %>
+      <%= link_to "Backoffice →", backoffice_path, class: "side-nav-link side-nav-link--front" %>
+    <% end %>
+    <%= button_to "Salir", logout_path, method: :delete, class: "side-nav-link side-nav-logout", form_class: "fnav-logout-form" %>
+  </div>
+</aside>

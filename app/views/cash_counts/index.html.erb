@@ -156,15 +156,19 @@
                 <% if admin? %><th>Admin</th><% end %>
                 <th>Monto</th>
                 <th>Motivo</th>
+                <% if admin? %><th></th><% end %>
               </tr>
             </thead>
             <tbody>
               <% @withdrawals.each do |w| %>
-                <tr>
+                <tr class="<%= 'retiro-anulado' if w.annulled? %>">
                   <td><%= w.created_at.strftime("%d/%m %H:%M") %></td>
                   <% if admin? %><td><%= w.user.name %></td><% end %>
-                  <td>$<%= format('%.2f', w.amount) %></td>
+                  <td>$<%= format('%.2f', w.amount) %><%= " · #{w.source_label}" if w.source == "sobres" %></td>
                   <td><%= w.reason.presence || "—" %></td>
+                  <% if admin? %>
+                    <td><%= render "cash_withdrawals/anular", w: w %></td>
+                  <% end %>
                 </tr>
               <% end %>
             </tbody>

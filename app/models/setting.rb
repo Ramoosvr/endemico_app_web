@@ -18,6 +18,10 @@ class Setting < ApplicationRecord
     "clip_enabled"             => "false",
     "usd_rate"                 => "18.00",
     "refund_pin"               => "",
+    "slack_webhook_url"        => "",
+    "matriz_inventario"        => "false",
+    "slack_bot_token"          => "",
+    "slack_signing_secret"     => "",
     "app_orders_open"          => "true"
   }.freeze
 
@@ -26,6 +30,7 @@ class Setting < ApplicationRecord
     "alert_threshold_percent" => :integer,
     "ai_enabled"              => :boolean,
     "clip_enabled"            => :boolean,
+    "matriz_inventario"       => :boolean,
     "app_orders_open"         => :boolean,
     "usd_rate"                => :decimal
   }.freeze

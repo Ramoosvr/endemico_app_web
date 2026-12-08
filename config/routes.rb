@@ -43,16 +43,21 @@ Rails.application.routes.draw do
 
   get  "merma" => "mermas#index",  as: :merma
   post "merma" => "mermas#create"
+  post "merma/preparados" => "mermas#preparados", as: :merma_preparados
 
   get  "entradas"             => "entradas#index",  as: :entradas
   post "entradas"             => "entradas#create"
   post "entradas/:id/anular"  => "entradas#anular", as: :anular_entrada
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
+  post "retiros/:id/anular" => "cash_withdrawals#anular", as: :anular_retiro
+  get  "efectivo"        => "efectivo#index",  as: :efectivo
+  post "efectivo/retiro" => "efectivo#retiro", as: :efectivo_retiro
 
-  get  "produccion"            => "producciones#index",  as: :produccion
-  post "produccion"            => "producciones#create"
-  post "produccion/:id/anular" => "producciones#anular", as: :anular_produccion
+  get  "preparacion"            => "producciones#index",  as: :produccion
+  post "preparacion"            => "producciones#create"
+  post "preparacion/:id/anular" => "producciones#anular", as: :anular_produccion
+  get  "produccion", to: redirect("/preparacion")
   get  "proveedores" => "supplier_payments#index", as: :proveedores
   post "proveedores" => "supplier_payments#create"
 
@@ -84,11 +89,13 @@ Rails.application.routes.draw do
 
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
+  post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
 
   resources :api_tokens, only: [ :index, :create, :destroy ], path: "api-tokens"
 
   get "reportes" => "reportes#index", as: :reportes
   get "ganancias" => "ganancias#index", as: :ganancias
+  get "metricas"  => "metricas#index",  as: :metricas
 
   get "analisis"                 => "analisis#index",          as: :analisis
   get "analisis/orden-compra"    => "analisis#shopping_list",  as: :analisis_shopping_list, defaults: { format: :csv }
@@ -120,6 +127,7 @@ Rails.application.routes.draw do
       get "ventas" => "sales#index"
       post "matriz/sync"  => "matriz#sync"
       get  "matriz/stock" => "matriz#stock"
+      post "slack/events" => "slack#events"
     end
   end
 

@@ -40,12 +40,41 @@
   <% end %>
 
   <div class="insumos-layout">
-    <section class="insumos-list">
+    <section class="insumos-list" data-controller="stock-filter">
       <%= render "por_comprar", ingredients: @ingredients %>
       <div class="corte-section-head">
         <h2>Inventario</h2>
-        <span><%= @ingredients.size %> insumos · se sincroniza con Matriz cada minuto</span>
+        <span><span data-stock-filter-target="count"><%= @ingredients.size %></span> de <%= @ingredients.size %> insumos<%= " · se sincroniza con Matriz cada minuto" if Matriz::Sync.inventory_from_matriz? %></span>
       </div>
+      <% norm = ->(t) { t.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase } %>
+      <% suppliers = @ingredients.map { |i| i.supplier.to_s.strip }.reject(&:blank?).uniq.sort_by { |x| norm.(x) } %>
+      <div class="stock-filters" role="search">
+        <label class="stock-search">
+          <svg class="stock-search-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" placeholder="Buscar insumo, código, marca o tienda…" autocomplete="off"
+                 aria-label="Buscar insumo"
+                 data-stock-filter-target="query" data-action="input->stock-filter#filter">
+        </label>
+        <select aria-label="Sección" data-stock-filter-target="section" data-action="change->stock-filter#filter">
+          <option value="">Todas las secciones</option>
+          <% @ingredients_by_section.each_key do |sec| %><option value="<%= sec %>"><%= sec %></option><% end %>
+        </select>
+        <select aria-label="Tienda" data-stock-filter-target="supplier" data-action="change->stock-filter#filter">
+          <option value="">Todas las tiendas</option>
+          <% suppliers.each do |sup| %><option value="<%= sup %>"><%= sup %></option><% end %>
+        </select>
+        <select aria-label="Estado" data-stock-filter-target="status" data-action="change->stock-filter#filter">
+          <option value="">Todos</option>
+          <option value="attention">⚠ Hay que pedir (mínimo, agotado o negativo)</option>
+          <option value="low">En su mínimo o abajo</option>
+          <option value="out">Agotados (0)</option>
+          <option value="negative">Stock negativo</option>
+          <option value="no-min">Sin mínimo</option>
+          <option value="no-supplier">Sin tienda</option>
+        </select>
+        <button type="button" class="stock-filters-clear" data-action="stock-filter#clear">Limpiar</button>
+      </div>
+      <p class="pos-empty" data-stock-filter-target="empty" hidden>Ningún insumo coincide con la búsqueda.</p>
       <p class="insumo-links">
         <%= link_to "Recetas", recetas_ingredients_path, class: "insumo-btn" %>
         <%= link_to "Movimientos y ventas sin receta", movimientos_ingredients_path, class: "insumo-btn" %>
@@ -55,14 +84,27 @@
         <p class="pos-empty">Sin insumos todavía. Se cargan solos desde Matriz.</p>
       <% else %>
         <% @ingredients_by_section.each do |section, items| %>
-          <div class="insumo-section">
+          <div class="insumo-section" data-stock-filter-target="group">
             <div class="insumo-section-head">
               <h3><%= section %></h3>
-              <span><%= items.size %></span>
+              <span data-group-count><%= items.size %></span>
             </div>
             <ul class="insumo-grid">
               <% items.each do |ing| %>
-                <li class="insumo-card <%= 'insumo-card--low' if ing.below_min? || ing.stock.negative? %>">
+                <%
+                  st = []
+                  st << "negative" if ing.stock.negative?
+                  st << "out" if ing.stock.zero?
+                  st << "low" if ing.min_stock.positive? && ing.stock <= ing.min_stock
+                  st << "no-min" unless ing.min_stock.positive?
+                  st << "no-supplier" if ing.supplier.blank?
+                %>
+                <li class="insumo-card <%= 'insumo-card--low' if ing.below_min? || ing.stock.negative? %>"
+                    data-stock-filter-target="card"
+                    data-search="<%= norm.([ing.name, ing.external_id, ing.brand, ing.supplier, section].compact.join(' ')) %>"
+                    data-section="<%= section %>"
+                    data-supplier="<%= ing.supplier.to_s.strip %>"
+                    data-status="<%= st.join(' ') %>">
                   <header class="insumo-head">
                     <strong><%= ing.name %></strong>
                     <span class="insumo-unit"><%= ing.external_id %></span>

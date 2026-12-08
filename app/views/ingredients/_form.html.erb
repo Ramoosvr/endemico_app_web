@@ -63,6 +63,43 @@
     <%= f.text_field :supplier, placeholder: "ej. Costco" %>
   </label>
 
+  <% sold = @sold_as || [] %>
+  <% if sold.any? %>
+    <div class="sell-main sell-main--done">
+      <strong>Se vende en Main como:</strong>
+      <% sold.each do |p| %>
+        <%= link_to "#{p.name} · $#{format('%.2f', p.price)}", edit_product_path(p) %>
+      <% end %>
+      <small>Cada venta descuenta 1 <%= ingredient.unit %> de este insumo.</small>
+    </div>
+  <% else %>
+    <fieldset class="sell-main">
+      <label class="sell-main-toggle">
+        <input type="hidden" name="sell[enabled]" value="0">
+        <input type="checkbox" name="sell[enabled]" value="1" <%= "checked" if params.dig(:sell, :enabled) == "1" %>>
+        <span><strong>Venderlo en Main</strong> tal cual (agua, refresco, pan…): cada venta descuenta 1 <%= ingredient.unit.presence || "pza" %>.</span>
+      </label>
+      <div class="insumo-field-row">
+        <label class="insumo-field">
+          <span>Precio al público</span>
+          <input type="number" name="sell[price]" step="0.01" min="0" placeholder="ej. 40" value="<%= params.dig(:sell, :price) %>">
+        </label>
+        <label class="insumo-field">
+          <span>Sección en Main</span>
+          <select name="sell[section]">
+            <% Catalog::SellIngredient::SECTIONS.each do |key, (_, _, label)| %>
+              <option value="<%= key %>" <%= "selected" if params.dig(:sell, :section) == key %>><%= label %></option>
+            <% end %>
+          </select>
+        </label>
+      </div>
+      <label class="insumo-field">
+        <span>Nombre en Main (opcional)</span>
+        <input type="text" name="sell[name]" placeholder="si lo dejas vacío, usa el nombre del insumo" value="<%= params.dig(:sell, :name) %>">
+      </label>
+    </fieldset>
+  <% end %>
+
   <div class="insumo-form-actions">
     <%= f.submit submit_label, class: "insumo-submit" %>
     <% if ingredient.persisted? %>

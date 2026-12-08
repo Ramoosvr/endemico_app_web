@@ -12,12 +12,19 @@ module Inventory
 
     Result = Struct.new(:amounts, :status, keyword_init: true)
 
-    def self.for(item)
-      new(item).call
+    # only_slots / skip_slots: limit the recipe lines by their slot (a
+    # prepared Sandwich deducts everything but "Aderezo" when it is prepared,
+    # and only "Aderezo" when it is sold). options: false leaves out the
+    # option extras (the bread was used when it was prepared).
+    def self.for(item, only_slots: nil, skip_slots: nil, options: true)
+      new(item, only_slots: only_slots, skip_slots: skip_slots, options: options).call
     end
 
-    def initialize(item)
+    def initialize(item, only_slots: nil, skip_slots: nil, options: true)
       @item = item
+      @only_slots = only_slots&.map { |s| s.to_s.strip.downcase }
+      @skip_slots = Array(skip_slots).map { |s| s.to_s.strip.downcase }
+      @options = options
     end
 
     def call
@@ -27,13 +34,16 @@ module Inventory
 
       product = @item.product
       chosen  = @item.chosen_options.to_a
-      size    = chosen.find { |c| c.option_group_name.to_s.strip.downcase == SIZE_GROUP }&.choice_name
+      size    = self.class.recipe_size(product, chosen)
       has_recipe = product.recipe_lines.any?
       recipe_ids = Set.new
 
       product.recipe_lines.each do |line|
-        next unless line.applies_to_size?(size)
+        next unless line.size.blank? || line.size == size
         recipe_ids << line.ingredient_id
+        slot = line.slot.to_s.strip.downcase
+        next if @only_slots && !@only_slots.include?(slot)
+        next if @skip_slots.include?(slot)
         # A slot in an "elegir varias" group (Sandwich "Aderezo") can have
         # several picks: each one deducts the line quantity of its own insumo.
         slot_ingredients(line, chosen).each do |ing|
@@ -43,9 +53,10 @@ module Inventory
       end
 
       chosen.each do |cop|
+        break unless @options
         choice = cop.option_choice
         next unless choice
-        cup_group = CUP_GROUPS.include?(cop.option_group_name.to_s.strip.downcase)
+        cup_group = self.class.size_group?(cop.option_group_name) || self.class.norm(cop.option_group_name) == "temperatura"
         choice.option_choice_ingredients.each do |oci|
           ing = oci.ingredient
           next if ing.nil? || ing.archived? || oci.quantity_per_unit.to_d.zero?
@@ -70,6 +81,37 @@ module Inventory
       end
 
       Result.new(amounts: amounts.to_h, status: "sin_receta")
+    end
+
+    # "Tamaño", "tamano", "TAMAÑO " -> "tamano"; "12 oz", "12oz", "12 OZ" -> "12oz".
+    def self.norm(text)
+      text.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase.gsub(/\s+/, "")
+    end
+
+    def self.size_group?(name)
+      norm(name) == "tamano"
+    end
+
+    # The recipe size this sale uses, spelled as in the recipe lines. Matches
+    # the size the barista picked ignoring accents, spaces and case; when
+    # nothing matches (no size picked, or a different spelling) it falls back
+    # to the size preselected in the POS, then to the smallest one, so a sale
+    # never skips the cup, lid and coffee.
+    def self.recipe_size(product, chosen)
+      sizes = product.recipe_lines.map(&:size).compact_blank.uniq
+      return nil if sizes.empty?
+
+      picked = norm(chosen.find { |c| size_group?(c.option_group_name) }&.choice_name)
+      if picked.present?
+        match = sizes.find { |s| norm(s) == picked } ||
+                sizes.find { |s| picked.include?(norm(s)) || norm(s).include?(picked) }
+        return match if match
+      end
+
+      group = product.option_groups.find { |g| size_group?(g.name) }
+      default = norm(group&.preselected_choice&.name)
+      sizes.find { |s| default.present? && norm(s) == default } ||
+        sizes.min_by { |s| [ s.to_s[/\d+/].to_i, s.to_s ] }
     end
 
     private

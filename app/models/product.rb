@@ -38,6 +38,7 @@ class Product < ApplicationRecord
   # Fixed cost (Matriz "Costo Total" or typed by hand) is the cost; cleared,
   # the cost goes back to the recipe's.
   before_save :apply_fixed_cost, if: :will_save_change_to_fixed_cost?
+  after_update :alert_low_stock, if: -> { batch_production? && saved_change_to_stock? }
   validates :stock, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   scope :active,   -> { where(active: true) }
@@ -80,6 +81,12 @@ class Product < ApplicationRecord
     product_ingredients.includes(:ingredient).defaults.map { |pi| pi.ingredient.name }.join("\n")
   end
 
+  # Prepared products (Sandwich) never show "Agotado": with none prepared
+  # they are made on the spot and the sale deducts the whole recipe.
+  def sellable?
+    batch_production? || stock.to_i.positive?
+  end
+
   def suggested_extra_price
     base = (price.to_d * BigDecimal("0.10"))
     rounded = (base / 5).ceil * 5
@@ -87,6 +94,11 @@ class Product < ApplicationRecord
   end
 
   private
+
+  def alert_low_stock
+    before, after = saved_change_to_stock
+    StockAlert.product(self, before.to_i, after.to_i)
+  end
 
   def sync_ingredients_list
     names = @ingredients_list.to_s.split(/[\n,]+/).map { |s| s.strip }.reject(&:blank?).uniq { |s| s.downcase }

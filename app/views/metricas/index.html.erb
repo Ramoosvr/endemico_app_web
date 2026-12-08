@@ -1,0 +1,133 @@
+<% content_for :title, "Métricas · Endémico" %>
+<% money = ->(v) { "$#{number_with_delimiter(format('%.0f', v))}" } %>
+<% num = ->(v) { v = v.to_d; number_with_delimiter(v == v.round ? v.to_i : v.round(1).to_f) } %>
+<% meses = %w[_ ene feb mar abr may jun jul ago sep oct nov dic] %>
+<% corta = ->(d) { "#{d.day} #{meses[d.month]}" } %>
+<% f = @f %>
+<% max_day = [ f[:days].map { |d| [ d[:estimate], d[:actual] ].max }.max.to_d, 1 ].max %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Métricas", active: :metricas, zone: :backoffice %>
+
+  <section class="met-intro">
+    <h2>Semana del <%= corta.(f[:days].first[:date]) %> al <%= corta.(f[:days].last[:date]) %></h2>
+    <p>
+      Estimado con el promedio de cada día de la semana
+      <% if f[:history_weeks].positive? %>
+        de las últimas <strong><%= num.(f[:history_weeks]) %> semanas</strong> de ventas.
+        <% if f[:history_weeks] < 4 %>Con poco historial el estimado todavía es aproximado; mejora cada semana.<% end %>
+      <% else %>
+        — todavía no hay semanas anteriores con ventas, así que aún no hay estimado.
+      <% end %>
+      No cuenta cortesías ni devoluciones.
+    </p>
+  </section>
+
+  <section class="rep-summary">
+    <div class="rep-summary-card rep-summary-card--money">
+      <span class="rep-summary-label">Estimado de la semana</span>
+      <strong class="rep-summary-value"><%= money.(f[:estimate]) %></strong>
+      <small>~<%= num.(f[:estimate_orders]) %> pedidos</small>
+    </div>
+    <div class="rep-summary-card">
+      <span class="rep-summary-label">Vendido hasta hoy</span>
+      <strong class="rep-summary-value"><%= money.(f[:actual]) %></strong>
+      <small><%= f[:days].sum { |d| d[:actual_orders] } %> pedidos</small>
+    </div>
+    <div class="rep-summary-card">
+      <span class="rep-summary-label">Proyección al domingo</span>
+      <strong class="rep-summary-value"><%= money.(f[:projected]) %></strong>
+      <small>lo vendido + lo estimado de los días que faltan</small>
+    </div>
+    <div class="rep-summary-card">
+      <span class="rep-summary-label">Vs. estimado (días ya pasados)</span>
+      <% gone = f[:days].select { |d| d[:past] } %>
+      <% diff = gone.sum { |d| d[:actual] } - gone.sum { |d| d[:estimate] } %>
+      <strong class="rep-summary-value <%= diff.negative? ? 'met-neg' : 'met-pos' %>"><%= diff.negative? ? "−" : "+" %><%= money.(diff.abs) %></strong>
+      <small><%= gone.empty? ? "hoy es el primer día de la semana" : "#{gone.size} #{gone.size == 1 ? 'día' : 'días'} cerrados" %></small>
+    </div>
+  </section>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Día por día</h3>
+    <div class="met-days">
+      <% f[:days].each do |d| %>
+        <div class="met-day <%= 'met-day--today' if d[:today] %> <%= 'met-day--future' unless d[:past] || d[:today] %>">
+          <div class="met-day-name"><%= d[:name] %> <small><%= corta.(d[:date]) %></small></div>
+          <div class="met-bars" title="estimado <%= money.(d[:estimate]) %> · real <%= money.(d[:actual]) %>">
+            <span class="met-bar met-bar--est" style="width: <%= (d[:estimate] / max_day * 100).round(1) %>%"></span>
+            <span class="met-bar met-bar--real" style="width: <%= (d[:actual] / max_day * 100).round(1) %>%"></span>
+          </div>
+          <div class="met-day-nums">
+            <span>estimado <strong><%= money.(d[:estimate]) %></strong></span>
+            <span><%= d[:past] || d[:today] ? "real" : "" %> <strong><%= money.(d[:actual]) if d[:past] || d[:today] %></strong></span>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <p class="met-legend"><span class="met-key met-key--est"></span> estimado <span class="met-key met-key--real"></span> real</p>
+  </section>
+
+  <% if f[:past_weeks].any? %>
+    <section class="met-block">
+      <h3 class="rep-table-title">Semanas anteriores</h3>
+      <table class="pruebas-table met-table">
+        <tbody>
+          <% f[:past_weeks].each do |w| %>
+            <tr><td><%= corta.(w[:from]) %> – <%= corta.(w[:to]) %></td><td class="met-r"><%= money.(w[:total]) %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Productos: lo que se vende en una semana</h3>
+    <% if f[:products].empty? %>
+      <p class="rep-summary-empty">Todavía no hay ventas.</p>
+    <% else %>
+      <table class="pruebas-table met-table">
+        <thead><tr><th>Producto</th><th class="met-r">Estimado semana</th><th class="met-r">Vendidos esta semana</th><th class="met-r">$ por semana</th></tr></thead>
+        <tbody>
+          <% f[:products].first(40).each do |r| %>
+            <tr>
+              <td><%= r[:product].name %></td>
+              <td class="met-r"><%= num.(r[:estimate]) %></td>
+              <td class="met-r"><%= r[:actual] %></td>
+              <td class="met-r"><%= money.(r[:amount]) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Insumos: lo que se usa en una semana</h3>
+    <p class="met-note">Según lo que de verdad se descontó en las últimas 4 semanas. Primero los que no alcanzan para la semana.</p>
+    <% if f[:insumos].empty? %>
+      <p class="rep-summary-empty">Todavía no hay consumo registrado.</p>
+    <% else %>
+      <table class="pruebas-table met-table">
+        <thead><tr><th>Insumo</th><th class="met-r">Se usa por semana</th><th class="met-r">Hay</th><th>Tienda</th><th class="met-r">Pedir</th></tr></thead>
+        <tbody>
+          <% f[:insumos].each do |r| %>
+            <% i = r[:ingredient] %>
+            <% s = r[:suggestion] %>
+            <tr class="<%= 'met-short' if r[:short] %>">
+              <td><%= i.name %></td>
+              <td class="met-r"><%= num.(r[:week]) %> <%= i.unit %></td>
+              <td class="met-r"><%= num.(r[:stock]) %> <%= i.unit %></td>
+              <td><%= i.supplier.presence || "—" %></td>
+              <td class="met-r">
+                <% if s %>
+                  <%= num.(s[:quantity]) %> <%= i.unit %><% if s[:packages] %> <small>(<%= s[:packages] %> paq.)</small><% end %>
+                <% else %>—<% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+</div>

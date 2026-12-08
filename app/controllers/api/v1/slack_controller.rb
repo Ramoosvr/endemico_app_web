@@ -1,0 +1,30 @@
+module Api
+  module V1
+    # Slack Events API (Request URL: /api/v1/slack/events). No API token:
+    # Slack signs each request with the app's Signing Secret instead.
+    class SlackController < ActionController::API
+      def events
+        body = request.raw_post.to_s
+        unless SlackBot.valid_signature?(body: body,
+                                         timestamp: request.headers["X-Slack-Request-Timestamp"],
+                                         signature: request.headers["X-Slack-Signature"])
+          return head :unauthorized
+        end
+
+        payload = JSON.parse(body) rescue {}
+        case payload["type"]
+        when "url_verification"
+          render plain: payload["challenge"].to_s
+        when "event_callback"
+          event = payload["event"] || {}
+          # Slack retries when we are slow; each event is answered once.
+          fresh = Rails.cache.write("slack-event:#{payload['event_id']}", true, unless_exist: true, expires_in: 1.hour)
+          SlackBot.handle_mention_later(event) if event["type"] == "app_mention" && fresh && request.headers["X-Slack-Retry-Num"].blank?
+          head :ok
+        else
+          head :ok
+        end
+      end
+    end
+  end
+end

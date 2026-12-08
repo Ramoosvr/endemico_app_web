@@ -50,9 +50,18 @@ module Matriz
       @notes = []
     end
 
+    # While the POS owns the stock (Ajustes → "Inventario desde Matriz" off),
+    # the sheet's insumos, stock, mínimos and conteos are ignored: only the
+    # recipes (when "Actualizar recetas" is pressed) still come from Matriz.
+    def self.inventory_from_matriz?
+      Setting.get("matriz_inventario")
+    end
+
     def call
-      sync_inventory if @payload["inventario"].present?
-      apply_counts   if @payload["conteos"].present?
+      if self.class.inventory_from_matriz?
+        sync_inventory if @payload["inventario"].present?
+        apply_counts   if @payload["conteos"].present?
+      end
       sync_recetario if @payload["recetario"].present?
       sync_recipes   if @payload["recetas"].present?
       sync_options   if @payload["opciones"].present?
@@ -186,6 +195,7 @@ module Matriz
       sync_recipes if parser.recipes.any?
       sync_options if parser.options.any?
       apply_total_costs(parser.costs) if parser.costs.any?
+      sync_preparations(parser.preparations) if parser.preparations.any?
       Setting.find_by(key: REQUEST_KEY)&.destroy
       Setting.set(RESULT_KEY, {
         at: Time.current.iso8601,
@@ -227,6 +237,38 @@ module Matriz
         product.update_columns(fixed_cost: cost, cost: cost)
       end
       notes << "Costo Total cargado (#{updated.size}): #{updated.join(', ')}." if updated.any?
+    end
+
+    # ---------- Preparaciones (aderezos) ----------
+
+    # Each prepared aderezo gets its per-gram recipe; one with a problem keeps
+    # the one it had.
+    def sync_preparations(rows)
+      done = []
+      rows.group_by { |r| r["salida"].to_s.strip.downcase }.each_value do |lines|
+        label = lines.first["salida"].to_s.strip
+        output = find_ingredient(label)
+        unless output
+          errors << "Preparación · #{lines.first["tarjeta"]}: el insumo \"#{label}\" no existe en el POS."
+          next
+        end
+        problems = []
+        built = lines.each_with_index.map do |r, i|
+          ing = find_ingredient(r["insumo"])
+          problems << "insumo \"#{r["insumo"]}\" no existe" unless ing
+          { ingredient: ing, quantity_per_gram: r["por_gramo"].to_d, position: i }
+        end
+        if problems.any?
+          errors << "Preparación · #{lines.first["tarjeta"]}: #{problems.uniq.to_sentence}. Se dejó la receta anterior."
+          next
+        end
+        PreparationLine.transaction do
+          PreparationLine.where(output_ingredient_id: output.id).delete_all
+          built.each { |attrs| PreparationLine.create!(attrs.merge(output_ingredient_id: output.id)) }
+        end
+        done << "#{output.name} (#{built.size} insumos)"
+      end
+      notes << "Recetas de preparación: #{done.join(', ')}." if done.any?
     end
 
     # ---------- Recetas ----------
@@ -271,7 +313,8 @@ module Matriz
 
       # Products whose card disappeared from the sheet lose their recipe
       # (only when the sheet clearly came through: at least 5 products read).
-      stale = RecipeLine.where.not(product_id: touched)
+      # Recipes made in the POS ("Venderlo en Main") stay.
+      stale = RecipeLine.where.not(product_id: touched).where(from_pos: false)
       removed = stale.distinct.count(:product_id)
       if removed.positive? && touched.size >= 5
         stale.delete_all

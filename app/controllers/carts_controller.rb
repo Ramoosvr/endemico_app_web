@@ -13,7 +13,7 @@ class CartsController < ApplicationController
 
     home = @order.staff? ? :baristas_path : :main_path
     product = Product.active.find_by(id: params[:product_id])
-    if product.nil? || product.stock.to_i <= 0
+    if product.nil? || !product.sellable?
       redirect_to send(home)
     elsif product.customizable?
       redirect_to send(home, abrir: product.id)
