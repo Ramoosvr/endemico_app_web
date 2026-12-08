@@ -1,0 +1,88 @@
+<% content_for :title, "Efectivo · Endémico" %>
+<% money = ->(v) { "#{v.to_d.negative? ? '−' : ''}$#{number_with_delimiter(format('%.2f', v.to_d.abs))}" } %>
+<% signed = ->(v) { v.to_d.zero? ? "" : "#{v.to_d.positive? ? '+' : '−'}$#{number_with_delimiter(format('%.2f', v.to_d.abs))}" } %>
+<% dias = %w[dom lun mar mié jue vie sáb] %>
+<% l = @ledger %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Efectivo", active: :efectivo, zone: :backoffice %>
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <% if l.started_at.nil? %>
+    <p class="pos-empty">Todavía no hay ningún corte de caja. El efectivo se empieza a llevar desde el primer corte.</p>
+  <% else %>
+    <section class="rep-summary">
+      <div class="rep-summary-card rep-summary-card--money">
+        <span class="rep-summary-label">Debes tener ahorita</span>
+        <strong class="rep-summary-value"><%= money.(l.total) %></strong>
+        <small>caja + sobres, en pesos</small>
+      </div>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">En caja</span>
+        <strong class="rep-summary-value"><%= money.(l.caja) %></strong>
+        <small>fondo + lo vendido desde el último corte</small>
+      </div>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">En sobres</span>
+        <strong class="rep-summary-value"><%= money.(l.sobres) %></strong>
+        <small>todos los sobres, menos pagos y lo sacado</small>
+      </div>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">Dólares recibidos</span>
+        <strong class="rep-summary-value">US$<%= number_with_delimiter(format('%.2f', l.usd)) %></strong>
+        <small>aparte, no se suman a los pesos</small>
+      </div>
+    </section>
+    <p class="met-note">Desde el primer corte (<%= l.started_at.in_time_zone.strftime("%d/%m/%Y %H:%M") %>). Cada corte toma lo que se contó en caja como el número real: si no coincide con lo esperado, sale como "Sobró" o "Faltó".</p>
+
+    <section class="met-block">
+      <h3 class="rep-table-title">Registrar salida de efectivo</h3>
+      <%= form_with url: efectivo_retiro_path, method: :post, local: true, class: "efe-form" do %>
+        <select name="source" aria-label="De dónde sale">
+          <% CashWithdrawal::SOURCES.each do |key, label| %><option value="<%= key %>"><%= label %></option><% end %>
+        </select>
+        <input type="number" name="amount" step="0.01" min="0" placeholder="Monto" required aria-label="Monto">
+        <input type="text" name="reason" placeholder="Motivo (ej. depósito al banco)" aria-label="Motivo">
+        <button type="submit" class="insumo-submit">Registrar</button>
+      <% end %>
+      <p class="met-note">Usa "Sacado de los sobres" cuando lleves el dinero de la semana al banco o lo saques. Los pagos a proveedores se registran en Proveedores.</p>
+    </section>
+
+    <section class="met-block">
+      <h3 class="rep-table-title">Movimientos <small class="efe-sub">últimos <%= @days %> días · lo más nuevo arriba</small></h3>
+      <% if @rows.empty? %>
+        <p class="rep-summary-empty">Sin movimientos en estos días.</p>
+      <% else %>
+        <div class="efe-scroll">
+          <table class="pruebas-table met-table efe-table">
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Movimiento</th>
+                <th class="met-r">Caja</th><th class="met-r">Sobres</th>
+                <th class="met-r">Saldo caja</th><th class="met-r">Saldo sobres</th><th class="met-r">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @rows.each do |r| %>
+                <% t = r.at.in_time_zone %>
+                <tr class="efe-row efe-row--<%= r.kind %>">
+                  <td class="efe-date"><%= dias[t.wday] %> <%= t.strftime("%d/%m %H:%M") %></td>
+                  <td><strong><%= r.label %></strong><% if r.detail.present? %><br><small><%= r.detail %></small><% end %></td>
+                  <td class="met-r <%= r.caja.negative? ? 'met-neg' : 'efe-in' %>"><%= signed.(r.caja) %></td>
+                  <td class="met-r <%= r.sobres.negative? ? 'met-neg' : 'efe-in' %>"><%= signed.(r.sobres) %></td>
+                  <td class="met-r"><%= money.(r.caja_after) %></td>
+                  <td class="met-r"><%= money.(r.sobres_after) %></td>
+                  <td class="met-r"><strong><%= money.(r.total_after) %></strong></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <% if @older %>
+          <p><%= link_to "Ver más días →", efectivo_path(dias: @days + 14), class: "insumo-btn" %></p>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

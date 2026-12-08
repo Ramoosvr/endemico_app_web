@@ -44,6 +44,8 @@ Rails.application.routes.draw do
   post "entradas/:id/anular"  => "entradas#anular", as: :anular_entrada
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
+  get  "efectivo"        => "efectivo#index",  as: :efectivo
+  post "efectivo/retiro" => "efectivo#retiro", as: :efectivo_retiro
 
   get  "preparacion"            => "producciones#index",  as: :produccion
   post "preparacion"            => "producciones#create"

@@ -5751,3 +5751,21 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
   .pos-top--compact .pos-top-actions { flex-wrap: wrap; }
 }
 .pos-top--compact .pos-order-name strong { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Efectivo ---------- */
+.efe-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.efe-form select, .efe-form input {
+  min-height: 44px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(43, 26, 16, .14); background: #fffaf0; font: inherit; font-size: 14px; color: var(--ink);
+}
+.efe-form input[name="amount"] { width: 130px; }
+.efe-form input[name="reason"] { flex: 1 1 220px; }
+.efe-sub { font-family: inherit; font-size: 13px; color: var(--ink-mute); font-weight: 400; }
+.efe-scroll { overflow-x: auto; }
+.efe-table td { vertical-align: top; }
+.efe-table small { color: var(--ink-mute); }
+.efe-date { white-space: nowrap; color: var(--ink-soft); }
+.efe-in { color: #3f6b3a; }
+.efe-row--sobre td { background: rgba(231, 212, 174, .25); }
+.efe-row--diferencia td { background: rgba(242, 214, 197, .5); }
+.efe-row--inicio td { background: rgba(231, 212, 174, .4); }
