@@ -93,15 +93,20 @@
         <label class="ajustes-field ajustes-field--toggle">
           <input type="hidden" name="settings[daily_report_enabled]" value="false">
           <input type="checkbox" name="settings[daily_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["daily_report_enabled"]) %>>
-          <span>Mandar cada mañana el estimado de stock del día</span>
+          <span>metribot: mandar cada mañana el estimado de stock del día</span>
         </label>
         <label class="ajustes-field">
-          <span>Hora del estimado diario (hora de la tienda)</span>
+          <span>Hora de metribot (hora de la tienda)</span>
           <select name="settings[daily_report_hour]">
             <% (5..12).each do |h| %>
               <option value="<%= h %>" <%= "selected" if @settings["daily_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
             <% end %>
           </select>
+        </label>
+        <label class="ajustes-field">
+          <span>Webhook de metribot (opcional)</span>
+          <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="https://hooks.slack.com/services/... (vacío = usa el de stockbot)">
+          <small>Con su propio webhook el estimado llega firmado como "metribot".</small>
         </label>
         <label class="ajustes-field">
           <span>Signing Secret de Slack</span>
@@ -206,7 +211,7 @@
     <div class="ajustes-actions">
       <small>Slack: manda un mensaje de prueba con los insumos que ya están bajo el mínimo.</small>
       <%= button_to "Mandar prueba a Slack", ajustes_slack_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
-      <%= button_to "Mandar estimado de hoy", ajustes_daily_report_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
+      <%= button_to "Mandar estimado de hoy (metribot)", ajustes_daily_report_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
     </div>
   </div>
 </div>

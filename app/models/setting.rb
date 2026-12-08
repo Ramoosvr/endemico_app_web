@@ -23,7 +23,8 @@ class Setting < ApplicationRecord
     "slack_bot_token"          => "",
     "slack_signing_secret"     => "",
     "daily_report_enabled"     => "true",
-    "daily_report_hour"        => "7"
+    "daily_report_hour"        => "6",
+    "metribot_webhook_url"     => ""
   }.freeze
 
   TYPED_KEYS = {

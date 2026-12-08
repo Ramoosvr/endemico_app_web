@@ -1,7 +1,9 @@
-# Every morning Slack gets the stock estimate for the day:
+# metribot: every morning (6:00 by default) Slack gets the stock estimate
+# for the day, laid out with Slack blocks:
 #   Debe haber hoy = lo que se usa ese día de la semana (promedio de las
 #   últimas 4 semanas de ese mismo día) + el mínimo.
-# First the insumos that don't reach it (reponer hoy), then the ones that do.
+# First "Reponer hoy" (one card each: what is missing, where to buy it),
+# then a short list of what is covered.
 #
 # Sent by a small in-process scheduler (no job server needed): each minute it
 # checks whether it is past the hour in Ajustes and today's report was not
@@ -10,65 +12,101 @@
 module DailyStockReport
   SENT_KEY = "daily_report_sent_on".freeze
   DIAS = %w[domingo lunes martes miércoles jueves viernes sábado].freeze
-  MESES = %w[_ enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre].freeze
-  MAX_OK_LINES = 12
+  MESES = %w[_ ene feb mar abr may jun jul ago sep oct nov dic].freeze
+  MAX_SHORT = 20
+  MAX_OK = 15
 
   module_function
 
-  def message(date: Time.zone.today)
+  # The day's numbers: [rows that need restocking, rows covered, basis text]
+  def rows_for(date)
     usage = Inventory::Usage.weekday(date.wday)
     basis = "lo que se usa los #{DIAS[date.wday]} (últimas 4 semanas)"
     if usage.empty?
       usage = Inventory::Usage.daily
       basis = "el promedio diario de las últimas 4 semanas"
     end
-
     rows = Ingredient.active.filter_map do |ing|
       today = usage[ing.id].to_d
       next if today.zero? && ing.min_stock.to_d.zero?
-      need = today + ing.min_stock.to_d
-      { ing: ing, today: today, need: need, stock: ing.stock.to_d }
+      { ing: ing, today: today, need: today + ing.min_stock.to_d, stock: ing.stock.to_d }
     end
-    return nil if rows.empty?
-
     short, ok = rows.partition { |r| r[:stock] < r[:need] }
-    short.sort_by! { |r| [ r[:ing].supplier.to_s.downcase.presence || "~", r[:ing].name.downcase ] }
-    ok.sort_by! { |r| -r[:today] }
+    short.sort_by! { |r| [ r[:ing].supplier.to_s.strip.downcase.presence || "~", r[:ing].name.downcase ] }
+    ok.sort_by! { |r| [ -r[:today], r[:ing].name.downcase ] }
+    [ short, ok, basis ]
+  end
 
-    lines = [ ":sunrise: *Estimado de stock para hoy, #{DIAS[date.wday]} #{date.day} de #{MESES[date.month]}*",
-              "_Debe haber = #{basis} + el mínimo._" ]
-    if short.any?
-      lines << "" << ":warning: *Reponer hoy* (#{short.size})"
-      short.each { |r| lines << short_line(r) }
-    else
-      lines << "" << ":white_check_mark: Todo alcanza para hoy."
+  # { text:, blocks: } for Slack.
+  def payload(date: Time.zone.today)
+    short, ok, basis = rows_for(date)
+    day = "#{DIAS[date.wday].capitalize} #{date.day} #{MESES[date.month]}"
+    blocks = [
+      { type: "header", text: { type: "plain_text", text: "📦 Estimado de stock · #{day}", emoji: true } },
+      { type: "context", elements: [ { type: "mrkdwn", text: "*metribot* · Debe haber = #{basis} + el mínimo" } ] }
+    ]
+
+    if short.empty? && ok.empty?
+      blocks << section("Todavía no hay insumos con consumo ni mínimo para estimar.")
+      return { text: "Estimado de stock · #{day}", blocks: blocks }
     end
+
+    blocks << { type: "divider" }
+    if short.any?
+      blocks << section(":warning: *Reponer hoy* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}")
+      short.first(MAX_SHORT).each do |r|
+        i = r[:ing]
+        tienda = i.supplier.present? ? "🛒 #{i.supplier.strip}" : "🛒 _sin tienda_"
+        blocks << section(
+          "*#{i.name}*   #{tienda}\n" \
+          "Faltan *#{qty(r[:need] - r[:stock], i)}*  ·  hay #{qty(r[:stock], i)} de #{qty(r[:need], i)}  ·  hoy se usan ~#{qty(r[:today], i)}"
+        )
+      end
+      blocks << context("…y #{short.size - MAX_SHORT} más. Velos en Métricas.") if short.size > MAX_SHORT
+    else
+      blocks << section(":white_check_mark: *Todo alcanza para hoy.*")
+    end
+
     used = ok.select { |r| r[:today].positive? }
     if used.any?
-      lines << "" << "*Alcanza* (#{ok.size})"
-      used.first(MAX_OK_LINES).each do |r|
+      blocks << { type: "divider" }
+      lines = used.first(MAX_OK).map do |r|
         i = r[:ing]
-        lines << "- #{i.name} / hoy se usan ~#{qty(r[:today], i)} / debe haber #{qty(r[:need], i)} / hay #{qty(r[:stock], i)}"
+        "✓  #{i.name}  —  hay #{qty(r[:stock], i)}  ·  hoy ~#{qty(r[:today], i)}"
       end
-      lines << "_…y #{used.size - MAX_OK_LINES} más._" if used.size > MAX_OK_LINES
+      blocks << section(":white_check_mark: *Alcanza* · #{ok.size}\n#{lines.join("\n")}")
+      blocks << context("…y #{used.size - MAX_OK} más.") if used.size > MAX_OK
     end
-    lines.join("\n")
+
+    preview = short.any? ? "Reponer hoy: #{short.first(3).map { |r| r[:ing].name }.join(', ')}#{short.size > 3 ? '…' : ''}" : "Todo alcanza para hoy"
+    { text: "📦 Estimado de stock · #{day} — #{preview}", blocks: blocks }
   end
 
-  def short_line(r)
-    i = r[:ing]
-    tienda = i.supplier.present? ? "se compra en #{i.supplier.strip}" : "sin tienda asignada"
-    faltan = r[:need] - r[:stock]
-    "- *#{i.name}* / hoy se usan ~#{qty(r[:today], i)} / debe haber #{qty(r[:need], i)} / hay #{qty(r[:stock], i)} " \
-      "/ faltan #{qty(faltan, i)} / #{tienda}"
+  def section(text) = { type: "section", text: { type: "mrkdwn", text: text } }
+  def context(text) = { type: "context", elements: [ { type: "mrkdwn", text: text } ] }
+
+  # 2400 ml -> "2.4 l", 600 g -> "600 g", 10000 g -> "10 kg", 40 pza -> "40 pza".
+  def qty(n, ing)
+    n = n.to_d
+    unit = ing.unit
+    if %w[g ml].include?(unit) && n.abs >= 1000
+      n /= 1000
+      unit = unit == "g" ? "kg" : "l"
+    end
+    n = n.round(n.abs >= 100 ? 0 : 1)
+    "#{StockAlert.fmt(n)} #{unit}"
   end
 
-  def qty(n, ing) = "#{StockAlert.fmt(n.to_d.round(1))} #{ing.unit}"
+  # Plain text version (for logs / tools).
+  def message(date: Time.zone.today)
+    p = payload(date: date)
+    p[:blocks].filter_map { |b| b.dig(:text, :text) || b.dig(:elements, 0, :text) }.join("\n")
+  end
 
   # Sends it now. Returns nil when it worked, or the error text.
   def deliver(date: Time.zone.today)
-    text = message(date: date) || "Todavía no hay insumos con consumo ni mínimo para estimar."
-    SlackNotifier.post(text)
+    p = payload(date: date)
+    SlackNotifier.post(p[:text], blocks: p[:blocks], url: SlackNotifier.metribot_url)
   end
 
   def enabled? = Setting.get("daily_report_enabled")
@@ -76,7 +114,7 @@ module DailyStockReport
 
   # One check of the scheduler: sends today's report if it is due.
   def tick(now: Time.zone.now)
-    return unless enabled? && SlackNotifier.configured?
+    return unless enabled? && SlackNotifier.metribot_url.present?
     return if now.hour < hour
     today = now.to_date.iso8601
     Setting.find_or_create_by!(key: SENT_KEY) { |s| s.value = "" }
@@ -85,23 +123,23 @@ module DailyStockReport
 
     error = deliver(date: now.to_date)
     if error
-      Rails.logger.error("[reporte-diario] #{error}")
+      Rails.logger.error("[metribot] #{error}")
       Setting.where(key: SENT_KEY).update_all(value: "") # reintenta en el siguiente minuto
     else
-      Rails.logger.info("[reporte-diario] enviado #{today}")
+      Rails.logger.info("[metribot] estimado enviado #{today}")
     end
   end
 
   def start_scheduler!
     return if @thread&.alive?
     @thread = Thread.new do
-      Thread.current.name = "reporte-diario"
+      Thread.current.name = "metribot"
       loop do
         sleep 60
         begin
           Rails.application.executor.wrap { tick }
         rescue StandardError => e
-          Rails.logger.error("[reporte-diario] #{e.class}: #{e.message}")
+          Rails.logger.error("[metribot] #{e.class}: #{e.message}")
         end
       end
     end
