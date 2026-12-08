@@ -5769,3 +5769,9 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .efe-row--sobre td { background: rgba(231, 212, 174, .25); }
 .efe-row--diferencia td { background: rgba(242, 214, 197, .5); }
 .efe-row--inicio td { background: rgba(231, 212, 174, .4); }
+
+/* ---------- Retiros anulados ---------- */
+.retiro-anulado td { color: var(--ink-mute); text-decoration: line-through; text-decoration-color: rgba(43, 26, 16, .35); }
+.retiro-anulado td:last-child { text-decoration: none; }
+.retiro-anulado-tag { font-size: 12px; color: var(--ink-mute); font-style: italic; white-space: nowrap; }
+.retiro-anular-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; }

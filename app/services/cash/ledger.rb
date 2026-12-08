@@ -60,7 +60,7 @@ module Cash
         list << { at: p.created_at, order: 1, type: (p.paid_with == "sobres" ? :pago_sobres : :pago_caja), amount: p.amount.to_d, record: p }
       end
 
-      CashWithdrawal.where(created_at: from..@now).includes(:user).find_each do |w|
+      CashWithdrawal.valid.where(created_at: from..@now).includes(:user).find_each do |w|
         list << { at: w.created_at, order: 1, type: (w.source == "sobres" ? :retiro_sobres : :retiro_caja), amount: w.amount.to_d, record: w }
       end
       list

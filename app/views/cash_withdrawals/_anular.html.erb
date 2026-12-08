@@ -1,0 +1,10 @@
+<%# Botón "Anular" de un retiro, o quién y cuándo lo anuló. %>
+<% if w.annulled? %>
+  <span class="retiro-anulado-tag" title="<%= w.annul_reason %>">
+    Anulado <%= w.annulled_at.in_time_zone.strftime("%d/%m %H:%M") %><%= " por #{w.annulled_by_user.name}" if w.annulled_by_user %>
+  </span>
+<% else %>
+  <%= button_to "Anular", anular_retiro_path(w), method: :post, class: "insumo-btn insumo-btn--danger retiro-anular-btn",
+        form: { onsubmit: "var r = prompt('¿Por qué se anula este retiro de $#{format('%.2f', w.amount)}? (ej. me equivoqué de monto)'); if (r === null) return false; this.querySelector('[name=reason]').value = r; return true;" },
+        params: { reason: "" } %>
+<% end %>

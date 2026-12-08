@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_220000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -108,6 +108,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_210000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "source", default: "caja", null: false
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.string "annul_reason"
+    t.index ["annulled_by_user_id"], name: "index_cash_withdrawals_on_annulled_by_user_id"
     t.index ["user_id"], name: "index_cash_withdrawals_on_user_id"
   end
 
@@ -430,6 +434,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_210000) do
   add_foreign_key "agent_messages", "users"
   add_foreign_key "cash_counts", "users"
   add_foreign_key "cash_withdrawals", "users"
+  add_foreign_key "cash_withdrawals", "users", column: "annulled_by_user_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify
   add_foreign_key "mermas", "ingredients"

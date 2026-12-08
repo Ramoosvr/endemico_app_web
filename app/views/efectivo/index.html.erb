@@ -49,6 +49,27 @@
       <p class="met-note">Usa "Sacado de los sobres" cuando lleves el dinero de la semana al banco o lo saques. Los pagos a proveedores se registran en Proveedores.</p>
     </section>
 
+    <% if @withdrawals.any? %>
+      <section class="met-block">
+        <h3 class="rep-table-title">Retiros y salidas recientes</h3>
+        <table class="pruebas-table met-table">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th class="met-r">Monto</th><th>Motivo</th><th>Quién</th><th></th></tr></thead>
+          <tbody>
+            <% @withdrawals.each do |w| %>
+              <tr class="<%= 'retiro-anulado' if w.annulled? %>">
+                <td class="efe-date"><%= w.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
+                <td><%= w.source_label %></td>
+                <td class="met-r">$<%= number_with_delimiter(format('%.2f', w.amount)) %></td>
+                <td><%= w.reason.presence || "—" %></td>
+                <td><%= w.user&.name %></td>
+                <td><%= render "cash_withdrawals/anular", w: w %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </section>
+    <% end %>
+
     <section class="met-block">
       <h3 class="rep-table-title">Movimientos <small class="efe-sub">últimos <%= @days %> días · lo más nuevo arriba</small></h3>
       <% if @rows.empty? %>
