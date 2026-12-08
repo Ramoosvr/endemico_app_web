@@ -5775,3 +5775,8 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .retiro-anulado td:last-child { text-decoration: none; }
 .retiro-anulado-tag { font-size: 12px; color: var(--ink-mute); font-style: italic; white-space: nowrap; }
 .retiro-anular-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+
+/* ---------- Métricas: estimación de stock ---------- */
+.met-block [hidden] { display: none !important; }
+.met-row--sin_datos td { color: var(--ink-mute); }
+.met-block .stock-filters { position: static; margin-bottom: 12px; }

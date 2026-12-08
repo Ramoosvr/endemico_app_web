@@ -1,6 +1,6 @@
 <% content_for :title, "Métricas · Endémico" %>
 <% money = ->(v) { "$#{number_with_delimiter(format('%.0f', v))}" } %>
-<% num = ->(v) { v = v.to_d; number_with_delimiter(v == v.round ? v.to_i : v.round(1).to_f) } %>
+<% num = ->(v) { v = v.to_d.round(1); number_with_delimiter(v == v.round ? v.to_i : v.to_f) } %>
 <% meses = %w[_ ene feb mar abr may jun jul ago sep oct nov dic] %>
 <% corta = ->(d) { "#{d.day} #{meses[d.month]}" } %>
 <% f = @f %>
@@ -102,32 +102,74 @@
     <% end %>
   </section>
 
-  <section class="met-block">
-    <h3 class="rep-table-title">Insumos: lo que se usa en una semana</h3>
-    <p class="met-note">Según lo que de verdad se descontó en las últimas 4 semanas. Primero los que no alcanzan para la semana.</p>
-    <% if f[:insumos].empty? %>
-      <p class="rep-summary-empty">Todavía no hay consumo registrado.</p>
+  <% ins = f[:insumos] %>
+  <% faltan = ins.count { |r| r[:status] == :falta } %>
+  <section class="met-block" data-controller="table-filter">
+    <h3 class="rep-table-title">Stock: cuánto debes tener de cada insumo</h3>
+    <p class="met-note">
+      <strong>Debes tener</strong> = lo que se usa en <%= Inventory::Usage.coverage_days %> días (según lo que de verdad se descontó en las últimas 4 semanas) + el mínimo, para no quedarte en cero.
+      Sin consumo todavía: el doble del mínimo. <strong><%= faltan %></strong> <%= faltan == 1 ? "insumo está" : "insumos están" %> por debajo de lo que debes tener.
+    </p>
+    <div class="stock-filters">
+      <label class="stock-search">
+        <svg class="stock-search-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="Buscar insumo o tienda…" autocomplete="off" aria-label="Buscar insumo"
+               data-table-filter-target="query" data-action="input->table-filter#filter">
+      </label>
+      <select aria-label="Tienda" data-table-filter-target="supplier" data-action="change->table-filter#filter">
+        <option value="">Todas las tiendas</option>
+        <% ins.map { |r| r[:ingredient].supplier.to_s.strip }.reject(&:blank?).uniq.sort_by(&:downcase).each do |sup| %>
+          <option value="<%= sup.downcase %>"><%= sup %></option>
+        <% end %>
+      </select>
+      <select aria-label="Estado" data-table-filter-target="status" data-action="change->table-filter#filter">
+        <option value="">Todos</option>
+        <option value="falta">Falta (pedir)</option>
+        <option value="ok">Alcanza</option>
+        <option value="sin_datos">Sin consumo ni mínimo</option>
+      </select>
+    </div>
+    <% if ins.empty? %>
+      <p class="rep-summary-empty">Todavía no hay insumos.</p>
     <% else %>
-      <table class="pruebas-table met-table">
-        <thead><tr><th>Insumo</th><th class="met-r">Se usa por semana</th><th class="met-r">Hay</th><th>Tienda</th><th class="met-r">Pedir</th></tr></thead>
-        <tbody>
-          <% f[:insumos].each do |r| %>
-            <% i = r[:ingredient] %>
-            <% s = r[:suggestion] %>
-            <tr class="<%= 'met-short' if r[:short] %>">
-              <td><%= i.name %></td>
-              <td class="met-r"><%= num.(r[:week]) %> <%= i.unit %></td>
-              <td class="met-r"><%= num.(r[:stock]) %> <%= i.unit %></td>
-              <td><%= i.supplier.presence || "—" %></td>
-              <td class="met-r">
-                <% if s %>
-                  <%= num.(s[:quantity]) %> <%= i.unit %><% if s[:packages] %> <small>(<%= s[:packages] %> paq.)</small><% end %>
-                <% else %>—<% end %>
-              </td>
+      <div class="efe-scroll">
+        <table class="pruebas-table met-table">
+          <thead>
+            <tr>
+              <th>Insumo</th><th>Tienda</th>
+              <th class="met-r">Se usa al día</th><th class="met-r">En <%= Inventory::Usage.coverage_days %> días</th>
+              <th class="met-r">Mínimo</th><th class="met-r">Debes tener</th><th class="met-r">Hay</th>
+              <th class="met-r">Alcanza para</th><th class="met-r">Pedir</th>
             </tr>
-          <% end %>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <% ins.each do |r| %>
+              <% i = r[:ingredient] %>
+              <% s = r[:suggestion] %>
+              <tr class="met-row--<%= r[:status] %> <%= 'met-short' if r[:status] == :falta %>"
+                  data-table-filter-target="row"
+                  data-search="<%= [i.name, i.supplier].compact.join(' ').downcase %>"
+                  data-supplier="<%= i.supplier.to_s.strip.downcase %>"
+                  data-status="<%= r[:status] %>">
+                <td><%= i.name %></td>
+                <td><%= i.supplier.presence || "—" %></td>
+                <td class="met-r"><%= r[:per_day].positive? ? "#{num.(r[:per_day])} #{i.unit}" : "—" %></td>
+                <td class="met-r"><%= r[:week].positive? ? "#{num.(r[:week])} #{i.unit}" : "—" %></td>
+                <td class="met-r"><%= i.min_stock.to_d.positive? ? "#{num.(i.min_stock)} #{i.unit}" : "—" %></td>
+                <td class="met-r"><strong><%= r[:target].positive? ? "#{num.(r[:target])} #{i.unit}" : "—" %></strong></td>
+                <td class="met-r"><%= num.(r[:stock]) %> <%= i.unit %></td>
+                <td class="met-r"><%= r[:days_left] ? "#{r[:days_left]} #{r[:days_left] == 1 ? 'día' : 'días'}" : "—" %></td>
+                <td class="met-r">
+                  <% if s %>
+                    <%= num.(s[:quantity]) %> <%= i.unit %><% if s[:packages] %><br><small><%= s[:packages] %> <%= s[:packages] == 1 ? "paquete" : "paquetes" %></small><% end %>
+                  <% else %>—<% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="pos-empty" data-table-filter-target="empty" hidden>Ningún insumo coincide.</p>
     <% end %>
   </section>
 </div>
