@@ -1,38 +1,74 @@
-# Slack alerts when stock crosses a line going down:
-# - an insumo reaches its mínimo, or runs out: says which tienda it comes
-#   from and how much to order (Inventory::Usage);
-# - a batch product (Sandwich) drops to BATCH_LOW pieces, or runs out.
-# Only the crossing alerts, so each insumo sends one message until it is
-# restocked above the line again.
+# Slack alerts when stock crosses a line going down.
+#
+# Insumos: when one reaches its mínimo (or runs out), Slack gets the whole
+# list of insumos at their mínimo right now, one line each:
+#   - Leche entera 🆕 / se compra en Costco / pedir aproximadamente 5 paquetes de 1 l para esta semana
+# The ones that just crossed are marked 🆕. Several crossings in one sale
+# send a single list. Only crossing alerts: an insumo already at its mínimo
+# does not trigger again until it is restocked above it and drops again.
+#
+# Batch products (Sandwich): when BATCH_LOW pieces are left, or none.
 module StockAlert
   BATCH_LOW = 2
+  PENDING = :stock_alert_pending
 
   module_function
 
   def ingredient(ing, before, after)
     return unless after < before
     min = ing.min_stock.to_d
-    headline =
-      if before.positive? && after <= 0
-        ":rotating_light: *#{ing.name}* se acabó (#{fmt(after)} #{ing.unit})."
-      elsif min.positive? && before > min && after <= min
-        ":warning: *#{ing.name}* llegó a su mínimo: quedan #{fmt(after)} #{ing.unit} (mínimo #{fmt(min)} #{ing.unit})."
-      end
-    return unless headline
-    deliver(([ headline ] + detail_lines(ing, after)).join("\n"))
+    crossed_min = min.positive? && before > min && after <= min
+    ran_out = before.positive? && after <= 0
+    return unless crossed_min || ran_out
+
+    (Thread.current[PENDING] ||= Set.new) << ing.id
+    ActiveRecord.after_all_transactions_commit { flush }
   end
 
-  # "Tienda: …" and "Hay que pedir: …" for an insumo at `stock`.
-  def detail_lines(ing, stock)
-    lines = [ "Tienda: #{ing.supplier.presence || 'sin tienda asignada (ponla en Stock → Editar)'}" ]
-    sug = Inventory::Usage.order_suggestion(ing, stock: stock)
-    if sug
-      qty = "#{fmt(sug[:quantity])} #{ing.unit}"
-      qty += " (#{sug[:packages]} #{sug[:packages] == 1 ? 'paquete' : 'paquetes'} de #{fmt(sug[:package])} #{ing.unit})" if sug[:packages]
-      use = sug[:per_day].positive? ? "se usan ~#{fmt(sug[:per_day])} #{ing.unit} al día" : "aún sin historial de consumo"
-      lines << "Hay que pedir un estimado de #{qty}: alcanza para #{sug[:days]} días (#{use})."
-    end
-    lines
+  # Sends one list for every insumo that crossed in this transaction.
+  def flush
+    ids = Thread.current[PENDING].to_a
+    Thread.current[PENDING] = nil
+    return if ids.empty?
+    text = list_message(new_ids: ids)
+    SlackNotifier.post_later(text) if text
+  end
+
+  # The list of insumos at their mínimo (plus any in new_ids that ran out
+  # without a mínimo). nil when there is nothing to list.
+  def list_message(new_ids: [])
+    new_ids = new_ids.to_set
+    items = Ingredient.active.where("min_stock > 0 AND stock <= min_stock").to_a
+    items |= Ingredient.active.where(id: new_ids.to_a).where("stock <= 0").to_a
+    return nil if items.empty?
+
+    daily = Inventory::Usage.daily(items.map(&:id))
+    items = items.sort_by { |i| [ i.supplier.to_s.strip.downcase.presence || "~", i.name.downcase ] }
+    lines = items.map { |i| line_for(i, new: new_ids.include?(i.id), per_day: daily[i.id].to_d) }
+    ([ ":warning: *Insumos en su mínimo* (#{items.size})" ] + lines).join("\n")
+  end
+
+  # "- *Leche* 🆕 / se compra en Costco / pedir aproximadamente 5 paquetes de 1 l para esta semana"
+  def line_for(ing, new: false, per_day: nil)
+    name = "*#{ing.name}*"
+    name += " 🆕" if new
+    name += " (se acabó)" if ing.stock.to_d <= 0
+    tienda = ing.supplier.present? ? "se compra en #{ing.supplier.strip}" : "sin tienda asignada"
+    sug = Inventory::Usage.order_suggestion(ing, per_day: per_day)
+    pedir =
+      if sug.nil?
+        "quedan #{fmt(ing.stock)} #{ing.unit}"
+      else
+        qty = if sug[:packages]
+          # The package as written on the insumo ("1 l"), not converted ("1000 ml").
+          size = ing.package_size.to_d.positive? ? "#{fmt(ing.package_size)} #{ing.package_unit.presence || ing.unit}" : "#{fmt(sug[:package])} #{ing.unit}"
+          "#{sug[:packages]} #{sug[:packages] == 1 ? 'paquete' : 'paquetes'} de #{size}"
+        else
+          "#{fmt(sug[:quantity])} #{ing.unit}"
+        end
+        "pedir aproximadamente #{qty} #{sug[:days] == 7 ? 'para esta semana' : "para #{sug[:days]} días"}"
+      end
+    "- #{name} / #{tienda} / #{pedir}"
   end
 
   def product(product, before, after)
