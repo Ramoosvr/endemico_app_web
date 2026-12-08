@@ -22,6 +22,24 @@ module Inventory
            .transform_values { |q| [ -q.to_d / span.to_d, 0.to_d ].max }
     end
 
+    # { ingredient_id => average used on that weekday } (0 = domingo) over
+    # the last `weeks` weeks, counting only that weekday's dates since the
+    # first sale. Empty when there is no history yet.
+    def weekday(wday, weeks: 4, now: Time.current)
+      first = InventoryMovement.where(kind: "venta").minimum(:created_at)
+      return {} if first.nil?
+      since = [ now - weeks.weeks, first ].max.in_time_zone.to_date
+      dates = (since...now.in_time_zone.to_date).select { |d| d.wday == wday }
+      return {} if dates.empty?
+
+      totals = Hash.new(0.to_d)
+      InventoryMovement.where(kind: KINDS, created_at: since.beginning_of_day...now.in_time_zone.to_date.beginning_of_day)
+                       .pluck(:ingredient_id, :quantity, :created_at).each do |id, qty, at|
+        totals[id] -= qty.to_d if at.in_time_zone.to_date.wday == wday
+      end
+      totals.transform_values { |q| [ q / dates.size, 0.to_d ].max }
+    end
+
     # How much there should be: what `coverage_days` days use, plus the
     # mínimo as a cushion so the last day doesn't hit zero. With no usage
     # yet, twice the mínimo.

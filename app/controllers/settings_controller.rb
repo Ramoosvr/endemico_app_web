@@ -26,4 +26,14 @@ class SettingsController < ApplicationController
       redirect_to ajustes_path(anchor: "slack"), notice: "Mensaje de prueba enviado a Slack."
     end
   end
+
+  # Sends today's stock estimate now (the same message that goes out each morning).
+  def daily_report_test
+    error = DailyStockReport.deliver
+    if error
+      redirect_to ajustes_path(anchor: "slack"), alert: "No se pudo mandar a Slack: #{error}"
+    else
+      redirect_to ajustes_path(anchor: "slack"), notice: "Estimado de stock de hoy enviado a Slack."
+    end
+  end
 end
