@@ -5399,6 +5399,32 @@ html, body { overflow-x: hidden; }
 }
 .caja-reparto-hint--ok    { color: #4e7c3a; }
 .caja-reparto-hint--error { color: #c0392b; }
+.caja-reparto-reason {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(180, 81, 44, .45);
+  border-left: 4px solid var(--terracotta);
+  border-radius: 12px;
+  background: rgba(180, 81, 44, .06);
+}
+.caja-reparto-reason[hidden] { display: none; }
+.caja-reparto-reason-label { font-size: 14px; font-weight: 600; color: var(--terracotta-dark); }
+.caja-reparto-reason-label em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ink-mute); margin-left: 6px; }
+.caja-reparto-reason-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--paper);
+  border: 1px solid rgba(43, 26, 16, .16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--coffee);
+  resize: vertical;
+}
+.caja-reparto-reason-input:focus { outline: none; border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .14); }
 .caja-detail-reparto { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 @media (max-width: 900px) {
   .caja-reparto-grid { grid-template-columns: repeat(2, 1fr); }

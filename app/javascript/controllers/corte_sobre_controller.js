@@ -4,9 +4,10 @@ import { Controller } from "@hotwired/stimulus"
 // pagado a proveedores) = fondo (fijo) + sobre. Los pagos a proveedores con
 // efectivo de caja solo se muestran como dato: llegan por turno
 // ({ manana: 300, tarde: 0 }) y siguen al turno elegido.
-// Si no cuadra se puede guardar igual, explicando la diferencia en Notas.
+// Si no cuadra se puede guardar igual, pero hay que escribir por qué
+// (campo obligatorio que aparece debajo).
 export default class extends Controller {
-  static targets = ["venta", "pagos", "fondo", "sobre", "hint"]
+  static targets = ["venta", "pagos", "fondo", "sobre", "hint", "reasonBox", "reason"]
   static values  = { fondo: Number, pagos: Object }
 
   connect() {
@@ -36,6 +37,7 @@ export default class extends Controller {
 
     const hint = this.hintTarget
     hint.classList.remove("caja-reparto-hint--ok", "caja-reparto-hint--error")
+    this.showReason(false)
 
     if (empty) {
       hint.textContent = `Escribe el efectivo total que hay en caja (ya sin lo pagado a proveedores). Se quedan ${this.fmt(this.fondoValue)} de fondo y el resto va en el sobre.`
@@ -53,12 +55,19 @@ export default class extends Controller {
       hint.classList.add("caja-reparto-hint--ok")
     } else {
       const que = diff > 0 ? `Sobran ${this.fmt(diff)}` : `Faltan ${this.fmt(-diff)}`
-      hint.textContent = `${que} en el sobre: deben ir ${this.fmt(esperado)}. Vuelve a contar, o explica la diferencia en Notas y guarda así.`
+      hint.textContent = `${que} en el sobre: deben ir ${this.fmt(esperado)}. Vuelve a contar, o escribe abajo por qué no cuadra y guarda así.`
       hint.classList.add("caja-reparto-hint--error")
+      this.showReason(true)
     }
     if (disponible < this.fondoValue) {
       hint.textContent += ` No alcanza para el fondo de ${this.fmt(this.fondoValue)}.`
     }
+  }
+
+  showReason(on) {
+    if (!this.hasReasonBoxTarget) return
+    this.reasonBoxTarget.hidden = !on
+    this.reasonTarget.required = on
   }
 
   num(v) { return parseFloat(v || "0") || 0 }

@@ -60,7 +60,7 @@ class CashCountsController < ApplicationController
 
   def cash_count_params
     permitted = [
-      :kind, :shift, :notes,
+      :kind, :shift, :notes, :sobre_reason,
       :sold_cash, :sold_card, :sold_usd, :sold_transfer, :cash_sobre
     ] + CashCount::DENOMINATIONS.map { |d| :"d#{d}" } +
       CashCount::USD_DENOMINATIONS.map { |d| :"usd#{d}" }
