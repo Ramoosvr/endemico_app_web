@@ -47,36 +47,47 @@
     <div class="pos-flash pos-flash--error"><%= flash[:alert] %></div>
   <% end %>
 
-  <dialog id="deposit-dialog" class="cmz cname-dialog">
-      <%= form_with url: cash_deposit_path, method: :post, local: true, class: "cmz-form cname-form" do %>
-        <header class="cmz-head">
-          <h2 class="cmz-title">Agregar efectivo a caja</h2>
-          <button type="button" class="cmz-close" onclick="document.getElementById('deposit-dialog').close()" aria-label="Cerrar">×</button>
-        </header>
-        <div class="cmz-body cname-body" style="display:grid; gap:14px;">
-          <fieldset class="cname-label" style="border:0; padding:0; margin:0; display:grid; gap:8px;">
-            <legend style="padding:0; margin-bottom:8px;">¿De dónde viene el dinero?</legend>
-            <label style="display:flex; gap:8px; align-items:center; font-size:15px;">
-              <input type="radio" name="source" value="externo" checked> Dinero externo <small style="opacity:.7;">(entra dinero nuevo)</small>
-            </label>
-            <label style="display:flex; gap:8px; align-items:center; font-size:15px;">
-              <input type="radio" name="source" value="sobres"> De los sobres <small style="opacity:.7;">(se descuenta de los sobres)</small>
-            </label>
-          </fieldset>
-          <label class="cname-label">
-            Monto que agregas
-            <input type="number" name="amount" min="0" step="0.01" placeholder="0.00" required autofocus class="cname-input" style="font-size:26px; text-align:right; font-family:Georgia,serif;">
+  <dialog id="deposit-dialog" class="cmz cname-dialog dep-dialog">
+    <%= form_with url: cash_deposit_path, method: :post, local: true, class: "cmz-form cname-form" do %>
+      <header class="cmz-head">
+        <h2 class="cmz-title">Agregar efectivo a caja</h2>
+        <button type="button" class="cmz-close" onclick="document.getElementById('deposit-dialog').close()" aria-label="Cerrar">×</button>
+      </header>
+      <div class="cmz-body cname-body dep-body">
+        <fieldset class="dep-sources">
+          <legend class="cname-label">¿De dónde viene?</legend>
+          <label class="dep-source">
+            <input type="radio" name="source" value="externo" checked>
+            <span class="dep-source-icon" aria-hidden="true">💵</span>
+            <span class="dep-source-title">Externo</span>
+            <span class="dep-source-hint">Entra dinero nuevo</span>
           </label>
-          <label class="cname-label">
-            Motivo (opcional)
-            <textarea name="reason" rows="2" placeholder="ej. cambio, fondo extra…" class="cname-input" style="font-size:15px; font-family:inherit;"></textarea>
+          <label class="dep-source">
+            <input type="radio" name="source" value="sobres">
+            <span class="dep-source-icon" aria-hidden="true">✉️</span>
+            <span class="dep-source-title">De los sobres</span>
+            <span class="dep-source-hint">Se descuenta de sobres</span>
           </label>
-        </div>
-        <footer class="cmz-foot cname-foot">
-          <button type="submit" class="auth-button cname-submit">Agregar a caja</button>
-        </footer>
-      <% end %>
-    </dialog>
+        </fieldset>
+
+        <label class="dep-field">
+          <span class="cname-label">Monto</span>
+          <span class="dep-amount">
+            <span class="dep-amount-sign" aria-hidden="true">$</span>
+            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required autofocus class="dep-amount-input">
+          </span>
+        </label>
+
+        <label class="dep-field">
+          <span class="cname-label">Motivo <em class="dep-optional">opcional</em></span>
+          <input type="text" name="reason" placeholder="ej. cambio, fondo extra…" class="cname-input dep-reason">
+        </label>
+      </div>
+      <footer class="cmz-foot cname-foot">
+        <button type="submit" class="auth-button cname-submit dep-submit">Agregar a caja</button>
+      </footer>
+    <% end %>
+  </dialog>
 
   <% if admin? %>
     <dialog id="withdraw-dialog" class="cmz cname-dialog">

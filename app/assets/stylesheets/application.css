@@ -4331,6 +4331,81 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .cname-foot { padding: 14px 24px 20px; justify-content: flex-end; display: flex; }
 .cname-submit { min-width: 200px; }
 
+/* Agregar efectivo a caja: source tiles + amount */
+.dep-dialog { width: min(420px, 92vw); }
+.dep-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px 22px 12px; overflow-x: hidden; }
+.dep-body, .dep-body * { box-sizing: border-box; }
+.dep-sources { min-inline-size: 0; min-width: 0; border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dep-sources legend { grid-column: 1 / -1; padding: 0; }
+.dep-source {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 14px 14px 12px;
+  border: 1.5px solid rgba(43, 26, 16, .14);
+  border-radius: 14px;
+  background: var(--paper);
+  cursor: pointer;
+  transition: border-color .12s, background .12s, box-shadow .12s;
+}
+.dep-source input { position: absolute; opacity: 0; pointer-events: none; }
+.dep-source-icon { font-size: 20px; line-height: 1; margin-bottom: 6px; }
+.dep-source-title { font-size: 15px; font-weight: 600; color: var(--coffee); }
+.dep-source-hint { font-size: 12px; color: var(--ink-mute); line-height: 1.3; }
+.dep-source:hover { border-color: rgba(180, 81, 44, .45); }
+.dep-source:has(input:checked) {
+  border-color: var(--terracotta);
+  background: rgba(180, 81, 44, .07);
+  box-shadow: 0 0 0 3px rgba(180, 81, 44, .12);
+}
+.dep-source:has(input:checked)::after {
+  content: "✓";
+  position: absolute; top: 10px; right: 12px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--terracotta); color: #fff;
+  font-size: 12px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.dep-source:has(input:focus-visible) { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+.dep-field { display: grid; }
+.dep-optional { font-style: normal; text-transform: none; letter-spacing: 0; opacity: .75; margin-left: 4px; }
+.dep-amount {
+  display: flex; align-items: baseline; gap: 6px;
+  background: var(--paper);
+  border: 1.5px solid rgba(43, 26, 16, .14);
+  border-radius: 14px;
+  padding: 10px 16px;
+  transition: border-color .12s, box-shadow .12s;
+}
+.dep-amount:focus-within { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .14); }
+.dep-amount-sign { font-family: Georgia, serif; font-size: 26px; color: var(--ink-mute); }
+.dep-amount-input {
+  flex: 1; min-width: 0; width: 100%;
+  border: 0; outline: none; background: transparent;
+  font-family: Georgia, serif; font-size: 34px; color: var(--coffee);
+  text-align: right;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.dep-amount-input::-webkit-outer-spin-button,
+.dep-amount-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.dep-reason { width: 100%; font-family: inherit; font-size: 15px; padding: 12px 14px; }
+.dep-submit { width: 100%; }
+.dep-body { align-content: start; }
+/* Phones: keep it a floating sheet, not the full-screen modal other dialogs use */
+@media (max-width: 760px) {
+  .cmz.dep-dialog {
+    width: min(420px, 94vw); max-width: 94vw;
+    height: auto; max-height: 92dvh;
+    inset: auto; top: auto; left: 50%; right: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    border-radius: 20px;
+  }
+  .dep-dialog .cmz-form { height: auto; max-height: 92dvh; }
+  .dep-dialog .cmz-foot { display: flex; }
+}
+@media (max-width: 360px) { .dep-sources { grid-template-columns: 1fr; } }
+
 /* =========================================================
    CASH PAYMENT · modal with quick-pick amounts + change
    ========================================================= */
