@@ -84,8 +84,10 @@ class IngredientsController < ApplicationController
 
   # Archive, never delete: sales and mermas keep pointing to it.
   def destroy
+    sold = Catalog::SellIngredient.products_for(@ingredient).map(&:name)
     @ingredient.update!(archived_at: Time.current)
-    redirect_to ingredients_path, notice: "#{@ingredient.name} archivado."
+    extra = sold.any? ? " También se quitó de Main: #{sold.to_sentence}." : ""
+    redirect_to ingredients_path, notice: "#{@ingredient.name} archivado.#{extra}"
   end
 
   def actualizar_recetas

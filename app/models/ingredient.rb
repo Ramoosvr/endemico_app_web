@@ -51,6 +51,10 @@ class Ingredient < ApplicationRecord
   validates :min_stock, :cost_per_unit,
             numericality: { greater_than_or_equal_to: 0 }
 
+  # An insumo resold as is (Concha, Pie, refrescos) has its own product in
+  # Main: renaming or archiving the insumo carries over to that product.
+  after_update :sync_resale_products, if: -> { saved_change_to_name? || saved_change_to_archived_at? }
+
   scope :active,       -> { where(archived_at: nil) }
   scope :archived,     -> { where.not(archived_at: nil) }
   scope :ordered,      -> { active.order(Arel.sql("LOWER(name)")) }
@@ -73,6 +77,10 @@ class Ingredient < ApplicationRecord
 
   def assign_pos_code
     update_columns(external_id: "POS-#{id}")
+  end
+
+  def sync_resale_products
+    Catalog::SellIngredient.sync_from(self, renamed: saved_change_to_name?, archive_changed: saved_change_to_archived_at?)
   end
 
   def archived?
