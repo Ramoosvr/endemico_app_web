@@ -45,6 +45,8 @@ Rails.application.routes.draw do
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
   post "retiros/:id/anular" => "cash_withdrawals#anular", as: :anular_retiro
+  post "agregar-caja" => "cash_deposits#create", as: :cash_deposit
+  post "depositos-caja/:id/anular" => "cash_deposits#anular", as: :anular_deposito
   get  "efectivo"        => "efectivo#index",  as: :efectivo
   post "efectivo/retiro" => "efectivo#retiro", as: :efectivo_retiro
 

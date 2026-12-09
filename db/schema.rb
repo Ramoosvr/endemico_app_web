@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -99,6 +99,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_220000) do
     t.index ["kind", "created_at"], name: "index_cash_counts_on_kind_and_created_at"
     t.index ["shift"], name: "index_cash_counts_on_shift"
     t.index ["user_id"], name: "index_cash_counts_on_user_id"
+  end
+
+  create_table "cash_deposits", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.string "reason"
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.string "annul_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["annulled_by_user_id"], name: "index_cash_deposits_on_annulled_by_user_id"
+    t.index ["user_id"], name: "index_cash_deposits_on_user_id"
   end
 
   create_table "cash_withdrawals", force: :cascade do |t|
@@ -433,6 +446,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_220000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "agent_messages", "users"
   add_foreign_key "cash_counts", "users"
+  add_foreign_key "cash_deposits", "users"
+  add_foreign_key "cash_deposits", "users", column: "annulled_by_user_id"
   add_foreign_key "cash_withdrawals", "users"
   add_foreign_key "cash_withdrawals", "users", column: "annulled_by_user_id"
   add_foreign_key "inventory_movements", "ingredients"
