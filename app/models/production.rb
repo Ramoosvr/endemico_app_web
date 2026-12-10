@@ -43,8 +43,23 @@ class Production < ApplicationRecord
   def annulled? = annulled_at.present?
 
   # Aderezos the baristas prepare: those with a recipe from Matriz.
+  # Aderezos to prepare: the ones with a Matriz recipe plus any insumo chosen
+  # as an option of an "Aderezo" group of a batch product (Sandwich), so an
+  # insumo added there from Productos shows up here too.
   def self.aderezos
-    Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id)).order(:position, :name)
+    Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id))
+              .or(Ingredient.active.where(id: aderezo_choice_ingredient_ids))
+              .order(:position, :name)
+  end
+
+  def self.aderezo_choice_ingredient_ids
+    groups = OptionGroup.where(active: true, product_id: Product.where(active: true, batch_production: true).select(:id))
+                        .where("LOWER(TRIM(name)) LIKE 'aderezo%'")
+    OptionChoice.where(active: true, option_group_id: groups.select(:id)).where.not(ingredient_id: nil).select(:ingredient_id)
+  end
+
+  def self.has_recipe?(ingredient)
+    PreparationLine.where(output_ingredient_id: ingredient.id).exists?
   end
 
   # The "Pan" group of a batch product (Sandwich), if it has one.
@@ -210,8 +225,8 @@ class Production < ApplicationRecord
   def aderezo_has_recipe
     if output_ingredient.nil?
       errors.add(:base, "Elige el aderezo")
-    elsif PreparationLine.where(output_ingredient_id: output_ingredient.id).none?
-      errors.add(:base, "#{output_ingredient.name} no tiene receta: en Matriz presiona \"Actualizar recetas\"")
+    elsif !self.class.aderezos.exists?(output_ingredient.id)
+      errors.add(:base, "#{output_ingredient.name} no es un aderezo para preparar: agrégalo al grupo Aderezo del sándwich en Productos")
     end
   end
 end

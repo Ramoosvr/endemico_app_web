@@ -17,7 +17,7 @@
         <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en los gramos que salieron.</p>
 
         <% if @aderezos.empty? %>
-          <p class="pos-empty">No hay aderezos con receta. En Matriz presiona “Actualizar recetas”.</p>
+          <p class="pos-empty">No hay aderezos. Agrégalos desde Productos → Sándwich → grupo Aderezo, o con receta en Matriz (“Actualizar recetas”).</p>
         <% else %>
           <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
             <%= hidden_field_tag :kind, "aderezo" %>
@@ -27,8 +27,8 @@
                 <% @aderezos.each do |ing| %>
                   <label class="prov-method-option">
                     <%= radio_button_tag :ingredient_id, ing.id, false, required: true %>
-                    <%= ing.name.sub(/\AAderezo\s+/i, "").capitalize %>
-                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g</small>
+                    <%= OptionChoice.name_from_insumo(ing.name, "Aderezo") %>
+                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g<%= " · sin receta" unless Production.has_recipe?(ing) %></small>
                   </label>
                 <% end %>
               </div>

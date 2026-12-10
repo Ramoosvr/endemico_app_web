@@ -33,9 +33,10 @@ module Catalog
       end
     end
 
-    # Products that are this insumo resold as is (a 1-line recipe of it).
+    # Products that are this insumo resold as is (a 1-line recipe of it). A
+    # line with a slot (Pan dulce: "Pan" → the chosen bread) doesn't count.
     def products_for(ingredient, scope: Product.active)
-      ids = RecipeLine.where(ingredient_id: ingredient.id).pluck(:product_id)
+      ids = RecipeLine.where(ingredient_id: ingredient.id, slot: [ nil, "" ]).pluck(:product_id)
       scope.where(id: ids).select { |p| p.recipe_lines.size == 1 }
     end
 

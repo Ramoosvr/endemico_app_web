@@ -360,7 +360,10 @@ module Matriz
       return if errors.any? { |e| e.start_with?("Opciones") }
 
       OptionChoice.transaction do
-        OptionChoice.where(active: true).find_each do |choice|
+        OptionChoice.where(active: true).includes(:ingredient).find_each do |choice|
+          # A choice the sheet has no rule for keeps what was set in the POS
+          # (Pan dulce → "Chocolatín", Sandwich · Aderezo → "Aderezo de ajo").
+          next if !slot_map.key?(choice.id) && !extra_map.key?(choice.id)
           choice.update_columns(ingredient_id: slot_map[choice.id]&.id)
           wanted = extra_map.fetch(choice.id, {})
           # Only rows pointing to current (Matriz) ingredients are managed here;

@@ -1917,6 +1917,11 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 }
 .ochoice:last-child { border-bottom: 0; }
 .ochoice--new { opacity: .7; }
+.ochoice-ing { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-mute); }
+.ochoice-ing select { max-width: 260px; font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(43, 26, 16, .16); background: var(--paper); color: var(--coffee); }
+.ochoice-ing small { color: var(--ink-soft); }
+.ogroup-add-insumo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(43, 26, 16, .14); font-size: 13px; color: var(--ink-soft); }
+.ogroup-add-insumo select { flex: 1 1 200px; max-width: 300px; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .16); background: var(--paper); color: var(--coffee); }
 .ochoice-name {
   border: 0;
   background: transparent;
@@ -5835,6 +5840,10 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .sell-main--done { border-style: solid; font-size: 14px; color: var(--ink-soft); }
 .sell-main--done a { color: var(--terracotta); font-weight: 600; }
 .sell-main--done small { color: var(--ink-mute); }
+.sell-main-product { display: grid; gap: 6px; justify-items: start; }
+.sell-main-options { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+.sell-main-options span { color: var(--ink-mute); }
+.sell-main--done a.sell-main-edit { font-weight: 500; font-size: 13px; }
 
 /* ---------- Main: ☰ + logo + pedido + botones en un solo renglón ---------- */
 .pos-top--compact .pos-top-row {

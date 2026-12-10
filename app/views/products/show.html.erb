@@ -42,9 +42,7 @@
         <%= render "ingredients_section", product: @product, catalog: @ingredients_catalog %>
       <% end %>
 
-      <% if @product.drink? %>
-        <%= render "options_section", product: @product, new_option_group: @new_option_group %>
-      <% end %>
+      <%= render "options_section", product: @product, new_option_group: @new_option_group %>
     </section>
   </div>
 </div>
