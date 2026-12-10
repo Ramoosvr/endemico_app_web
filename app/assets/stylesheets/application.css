@@ -5051,6 +5051,8 @@ html, body { overflow-x: hidden; }
 .pruebas-table th, .pruebas-table td { padding: 10px 8px; text-align: left; border-bottom: 1px solid rgba(43, 26, 16, .08); }
 .pruebas-table th { color: var(--ink-mute); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .pruebas-empty { color: var(--ink-mute); font-size: 13px; margin: 0; }
+.pruebas-mods { color: var(--ink-mute); font-size: 12px; }
+.cmz-courtesy-label { color: var(--ink-mute); font-weight: 400; }
 
 .pend-head-right { display: flex; align-items: center; gap: 16px; }
 .pend-done-all-btn {
