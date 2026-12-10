@@ -11,13 +11,10 @@
   </label>
 
   <label class="insumo-field">
-    <span>Sección (como en Matriz)</span>
-    <%= f.text_field :section, list: "insumo-sections", placeholder: "ej. LECHES Y LÁCTEOS" %>
-    <datalist id="insumo-sections">
-      <% Ingredient.active.where.not(section: nil).distinct.pluck(:section).each do |sec| %>
-        <option value="<%= sec %>"></option>
-      <% end %>
-    </datalist>
+    <span>Sección en Matriz</span>
+    <% sections = Ingredient.matriz_sections %>
+    <% sections |= [ ingredient.section ] if ingredient.section.present? %>
+    <%= f.select :section, sections, { include_blank: "Elige la sección" }, required: ingredient.new_record? %>
   </label>
 
   <label class="insumo-field">

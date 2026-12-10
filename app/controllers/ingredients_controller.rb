@@ -36,7 +36,8 @@ class IngredientsController < ApplicationController
     @ingredient = Ingredient.new(ingredient_params.except(:stock))
     initial = number(ingredient_params[:stock])
     @ingredient.initial_stock = initial if initial && @ingredient.initial_stock.to_d.zero?
-    if @ingredient.save
+    apply_matriz_section(@ingredient)
+    if @ingredient.errors.none? && @ingredient.save
       @ingredient.apply_movement!(initial, kind: "compra", user: current_user, note: "Alta en el POS") if initial&.nonzero?
       redirect_after_save("Insumo creado.")
     else
@@ -55,6 +56,9 @@ class IngredientsController < ApplicationController
   def update
     attrs = ingredient_params
     counted = number(attrs.delete(:stock))
+    if attrs[:section].present? && attrs[:section] != @ingredient.section
+      attrs[:section_position] = Ingredient.active.where(section: attrs[:section]).minimum(:section_position)
+    end
     if @ingredient.update(attrs)
       if counted && counted != @ingredient.stock.to_d
         @ingredient.apply_movement!(counted - @ingredient.stock.to_d, kind: "ajuste", user: current_user,
@@ -148,6 +152,21 @@ class IngredientsController < ApplicationController
   def ingredient_params
     params.require(:ingredient).permit(:name, :unit, :stock, :min_stock, :cost_per_unit, :supplier, :category,
                                        :section, :brand, :package_size, :package_unit, :package_count, :package_price)
+  end
+
+  # Diego (10/12): todo insumo nuevo debe elegir una sección de Matriz, para
+  # que la hoja lo ponga en su lugar (si no, la sincronización lo repetía).
+  def apply_matriz_section(ingredient)
+    sections = Ingredient.matriz_sections
+    return if sections.empty?
+
+    chosen = sections.find { |s| s.casecmp?(ingredient.section.to_s.strip) }
+    if chosen
+      ingredient.section = chosen
+      ingredient.section_position = Ingredient.active.where(section: chosen).minimum(:section_position)
+    else
+      ingredient.errors.add(:base, "Elige la sección de Matriz donde va el insumo.")
+    end
   end
 
   def number(raw)
