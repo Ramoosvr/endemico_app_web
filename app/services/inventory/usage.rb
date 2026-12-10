@@ -10,7 +10,8 @@ module Inventory
 
     # { ingredient_id => average used per day } over the last `days` days, or
     # since the first sale when the POS has less history than that.
-    def daily(ids = nil, days: DAYS, now: Time.current)
+    # `hours` (e.g. 14..23) counts only what was used at those store hours.
+    def daily(ids = nil, days: DAYS, now: Time.current, hours: nil)
       since = now - days.days
       first = InventoryMovement.where(kind: "venta").minimum(:created_at)
       return {} if first.nil?
@@ -18,14 +19,21 @@ module Inventory
 
       scope = InventoryMovement.where(kind: KINDS, created_at: since..now)
       scope = scope.where(ingredient_id: ids) if ids
-      scope.group(:ingredient_id).sum(:quantity)
-           .transform_values { |q| [ -q.to_d / span.to_d, 0.to_d ].max }
+      totals =
+        if hours
+          scope.pluck(:ingredient_id, :quantity, :created_at).each_with_object(Hash.new(0.to_d)) do |(id, qty, at), h|
+            h[id] += qty.to_d if hours.cover?(at.in_time_zone.hour)
+          end
+        else
+          scope.group(:ingredient_id).sum(:quantity)
+        end
+      totals.transform_values { |q| [ -q.to_d / span.to_d, 0.to_d ].max }
     end
 
     # { ingredient_id => average used on that weekday } (0 = domingo) over
     # the last `weeks` weeks, counting only that weekday's dates since the
-    # first sale. Empty when there is no history yet.
-    def weekday(wday, weeks: 4, now: Time.current)
+    # first sale. Empty when there is no history yet. `hours` as in daily.
+    def weekday(wday, weeks: 4, now: Time.current, hours: nil)
       first = InventoryMovement.where(kind: "venta").minimum(:created_at)
       return {} if first.nil?
       since = [ now - weeks.weeks, first ].max.in_time_zone.to_date
@@ -35,7 +43,10 @@ module Inventory
       totals = Hash.new(0.to_d)
       InventoryMovement.where(kind: KINDS, created_at: since.beginning_of_day...now.in_time_zone.to_date.beginning_of_day)
                        .pluck(:ingredient_id, :quantity, :created_at).each do |id, qty, at|
-        totals[id] -= qty.to_d if at.in_time_zone.to_date.wday == wday
+        local = at.in_time_zone
+        next unless local.to_date.wday == wday
+        next if hours && !hours.cover?(local.hour)
+        totals[id] -= qty.to_d
       end
       totals.transform_values { |q| [ q / dates.size, 0.to_d ].max }
     end

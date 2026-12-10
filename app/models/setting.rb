@@ -24,6 +24,8 @@ class Setting < ApplicationRecord
     "slack_signing_secret"     => "",
     "daily_report_enabled"     => "true",
     "daily_report_hour"        => "6",
+    "afternoon_report_enabled" => "true",
+    "afternoon_report_hour"    => "13",
     "metribot_webhook_url"     => ""
   }.freeze
 
@@ -35,6 +37,8 @@ class Setting < ApplicationRecord
     "matriz_inventario"       => :boolean,
     "daily_report_enabled"    => :boolean,
     "daily_report_hour"       => :integer,
+    "afternoon_report_enabled" => :boolean,
+    "afternoon_report_hour"   => :integer,
     "usd_rate"                => :decimal
   }.freeze
 
