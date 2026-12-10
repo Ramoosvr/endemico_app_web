@@ -7,9 +7,6 @@ class IngredientsController < ApplicationController
       format.html do
         load_index
         @new_ingredient = Ingredient.new(unit: "pza", category: "otros")
-
-        @valuation = Inventory::Valuation.call(@ingredients.to_a)
-        @below_min_count = @ingredients.count(&:below_min?)
       end
       format.json do
         render json: Ingredient.ordered.select(:id, :name)
@@ -122,10 +119,14 @@ class IngredientsController < ApplicationController
     redirect_to edit_ingredient_path(@ingredient), alert: "#{message} Pero no se pudo poner en Main: #{e.message}."
   end
 
+  # Everything index.html.erb needs, also when "Crear insumo" fails and the
+  # page is shown again with the error.
   def load_index
     @ingredients = Ingredient.by_section
     @ingredients_by_section = @ingredients.group_by(&:section_label)
     @sections = Ingredient.active.where.not(section: nil).order(:section_position).distinct.pluck(:section)
+    @valuation = Inventory::Valuation.call(@ingredients.to_a)
+    @below_min_count = @ingredients.count(&:below_min?)
   end
 
   def set_ingredient

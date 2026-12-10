@@ -42,7 +42,11 @@ class Ingredient < ApplicationRecord
   has_many :recipe_lines, dependent: :restrict_with_error
   has_many :inventory_movements, dependent: :restrict_with_error
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }
+  # An archived insumo (old catalog) doesn't hold its name: it is renamed
+  # "Lechuga (archivado 43)" so a new "Lechuga" can be created, as Matriz does.
+  before_validation :free_name_from_archived, if: -> { name.present? && (new_record? || will_save_change_to_name?) && !archived? }
+
+  validates :name, presence: true, uniqueness: { case_sensitive: false, message: "Ya existe otro insumo activo llamado \"%{value}\": búscalo en Stock y edítalo" }
   validates :unit, presence: true, inclusion: { in: UNITS }
   validates :category, inclusion: { in: CATEGORIES }
   # Stock may go below zero: a sale is never blocked, and a negative number
@@ -77,6 +81,12 @@ class Ingredient < ApplicationRecord
 
   def assign_pos_code
     update_columns(external_id: "POS-#{id}")
+  end
+
+  def free_name_from_archived
+    Ingredient.archived.where.not(id: id).where("LOWER(name) = ?", name.downcase).find_each do |old|
+      old.update_columns(name: "#{old.name} (archivado #{old.id})")
+    end
   end
 
   def sync_resale_products
