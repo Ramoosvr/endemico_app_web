@@ -67,16 +67,25 @@ module DailyStockReport
 
     blocks << { type: "divider" }
     if short.any?
-      blocks << section(":warning: *#{shift == :tarde ? 'Hace falta para la tarde' : 'Reponer hoy'}* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}")
-      short.first(MAX_SHORT).each do |r|
-        i = r[:ing]
-        tienda = i.supplier.present? ? "🛒 #{i.supplier.strip}" : "🛒 _sin tienda_"
-        blocks << section(
-          "*#{i.name}*   #{tienda}\n" \
-          "Faltan *#{qty(r[:need] - r[:stock], i)}*  ·  hay #{qty(r[:stock], i)} de #{qty(r[:need], i)}  ·  #{cuando} se usan ~#{qty(r[:today], i)}"
-        )
+      blocks << section(":clipboard: *#{shift == :tarde ? 'Hace falta para la tarde' : 'Reponer hoy'}* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}")
+      prep_ids = preparation_ids
+      preparar, comprar = short.partition { |r| prep_ids.include?(r[:ing].id) }
+      room = MAX_SHORT
+      [ [ comprar, ":shopping_trolley: *Comprar*", true ], [ preparar, ":stew: *Preparar* (en Preparación)", false ] ].each do |list, title, store|
+        next if list.empty?
+        blocks << { type: "divider" }
+        blocks << section("#{title} · #{list.size}")
+        list.first(room).each do |r|
+          i = r[:ing]
+          tienda = store ? "   🏪 #{i.supplier.present? ? i.supplier.strip : '_sin tienda_'}" : ""
+          blocks << section(
+            "*#{i.name}*#{tienda}\n" \
+            "Faltan *#{qty(r[:need] - r[:stock], i)}*  ·  hay #{qty(r[:stock], i)} de #{qty(r[:need], i)}  ·  #{cuando} se usan ~#{qty(r[:today], i)}"
+          )
+        end
+        blocks << context("…y #{list.size - room} más. Velos en Métricas.") if list.size > room
+        room = [ room - list.size, 5 ].max
       end
-      blocks << context("…y #{short.size - MAX_SHORT} más. Velos en Métricas.") if short.size > MAX_SHORT
     else
       blocks << section(":white_check_mark: *Todo alcanza para #{shift == :tarde ? 'la tarde' : 'hoy'}.*")
     end
@@ -96,6 +105,14 @@ module DailyStockReport
     alcanza = shift == :tarde ? "Todo alcanza para la tarde" : "Todo alcanza para hoy"
     preview = short.any? ? "#{falta}: #{short.first(3).map { |r| r[:ing].name }.join(', ')}#{short.size > 3 ? '…' : ''}" : alcanza
     { text: "#{icon} #{cfg[:title]} · #{day} — #{preview}", blocks: blocks }
+  end
+
+  # What is made in-house (only the aderezos): ADEREZOS section, a recipe in
+  # Preparación, or "Preparacion" as the store. Everything else is bought.
+  def preparation_ids
+    Ingredient.active.where("LOWER(section) LIKE ? OR LOWER(supplier) LIKE ?", "%aderez%", "%prepar%")
+              .or(Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id)))
+              .pluck(:id).to_set
   end
 
   def section(text) = { type: "section", text: { type: "mrkdwn", text: text } }
