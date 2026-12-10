@@ -1,10 +1,17 @@
-<dialog id="customize-<%= product.id %>" class="cmz" data-controller="customize" data-customize-base-price-value="<%= pos_base_price(product).to_f %>">
-  <%= form_with url: items_cart_path, method: :post, local: true, class: "cmz-form", data: { customize_target: "form", action: "submit->customize#validate" } do %>
+<%# courtesy: true → "Pruebas y cortesías": same choices as a sale, no charge,
+    asks why, and the button that opened it sets prueba or cortesía. %>
+<% courtesy = local_assigns[:courtesy] %>
+<dialog id="<%= courtesy ? "cortesia" : "customize" %>-<%= product.id %>" class="cmz" data-controller="customize" data-customize-base-price-value="<%= pos_base_price(product).to_f %>">
+  <%= form_with url: (courtesy ? pruebas_consume_path : items_cart_path), method: :post, local: true, class: "cmz-form", data: { customize_target: "form", action: "submit->customize#validate" } do %>
     <%= hidden_field_tag :product_id, product.id %>
+    <% if courtesy %>
+      <input type="hidden" name="reason" value="cortesia" data-courtesy-reason>
+    <% else %>
     <%= hidden_field_tag :quantity, 1 %>
+    <% end %>
 
     <header class="cmz-head">
-      <h2 class="cmz-title"><%= product.name %></h2>
+      <h2 class="cmz-title"><%= product.name %><% if courtesy %> <span class="cmz-courtesy-label" data-courtesy-label>· cortesía</span><% end %></h2>
       <button type="button" class="cmz-close" data-action="click->customize#close" aria-label="Cerrar">×</button>
     </header>
 
@@ -155,6 +162,13 @@
         </section>
       <% end %>
 
+      <% if courtesy %>
+      <section class="cmz-section">
+        <h3 class="cmz-section-title">¿Por qué? <span class="cmz-hint-inline">· opcional pero recomendado</span></h3>
+        <%= text_area_tag :note, nil, rows: 2, class: "cmz-notes",
+              placeholder: "ej. muestra de chef, cliente insatisfecho, test de nueva receta…" %>
+      </section>
+      <% else %>
       <section class="cmz-section cmz-notes-section">
         <details class="cmz-notes-details">
           <summary class="cmz-notes-summary">+ Agregar comentario</summary>
@@ -164,6 +178,7 @@
                 class: "cmz-notes" %>
         </details>
       </section>
+      <% end %>
     </div>
 
     <footer class="cmz-foot">
@@ -171,11 +186,19 @@
         <label>Cantidad</label>
         <input type="number" name="quantity" value="1" min="1" step="1" class="prod-form-input" data-action="input->customize#recalc" data-customize-target="qty">
       </div>
+      <% if courtesy %>
+      <div class="cmz-total">
+        <span>Sin cobro</span>
+        <strong>$0.00</strong>
+      </div>
+      <button type="submit" class="auth-button cmz-submit" data-courtesy-submit>Registrar cortesía</button>
+      <% else %>
       <div class="cmz-total">
         <span>Total</span>
         <strong data-customize-target="total">$<%= format("%.2f", pos_base_price(product)) %></strong>
       </div>
       <button type="submit" class="auth-button cmz-submit">Agregar al pedido</button>
+      <% end %>
     </footer>
   <% end %>
 </dialog>
