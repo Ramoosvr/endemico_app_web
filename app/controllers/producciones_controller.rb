@@ -23,7 +23,8 @@ class ProduccionesController < ApplicationController
         product = Product.find_by(id: params[:product_id])
         Production.new(kind: "sandwich", user: current_user, product: product,
                        quantity: Integer(params[:quantity].to_s, exception: false),
-                       bread_choice: OptionChoice.find_by(id: params[:bread_choice_id]))
+                       bread_choice: OptionChoice.find_by(id: params[:bread_choice_id]),
+                       extra_choice_ids: (Array(params[:extra_choice_ids]).compact_blank.map(&:to_i) if params.key?(:extra_choice_ids)))
       end
     production.apply!
     redirect_to produccion_path, notice: success_text(production)

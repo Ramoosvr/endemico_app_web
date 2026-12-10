@@ -37,6 +37,10 @@ module Inventory
       size    = self.class.recipe_size(product, chosen)
       has_recipe = product.recipe_lines.any?
       recipe_ids = Set.new
+      # Sandwich "Verduras" (elegir varias): Lechuga → Lechuga italiana. A plain
+      # recipe line of an insumo offered there only counts when it was picked.
+      optional_ids = self.class.optional_ingredient_ids(product)
+      picked_ids = chosen.filter_map { |c| c.option_choice&.ingredient_id }.to_set
 
       product.recipe_lines.each do |line|
         next unless line.size.blank? || line.size == size
@@ -44,6 +48,7 @@ module Inventory
         slot = line.slot.to_s.strip.downcase
         next if @only_slots && !@only_slots.include?(slot)
         next if @skip_slots.include?(slot)
+        next if slot.empty? && optional_ids.include?(line.ingredient_id) && !picked_ids.include?(line.ingredient_id)
         # A slot in an "elegir varias" group (Sandwich "Aderezo") can have
         # several picks: each one deducts the line quantity of its own insumo.
         slot_ingredients(line, chosen).each do |ing|
@@ -81,6 +86,14 @@ module Inventory
       end
 
       Result.new(amounts: amounts.to_h, status: "sin_receta")
+    end
+
+    # Insumos that are a choice of an "elegir varias" group that is not a recipe
+    # slot (Sandwich · Verduras), so the recipe line only counts when picked.
+    def self.optional_ingredient_ids(product)
+      slots = product.recipe_lines.map { |l| l.slot.to_s.strip.downcase }.reject(&:empty?)
+      product.option_groups.select { |g| g.multiple? && !slots.include?(g.name.to_s.strip.downcase) }
+             .flat_map(&:option_choices).filter_map(&:ingredient_id).to_set
     end
 
     # "Tamaño", "tamano", "TAMAÑO " -> "tamano"; "12 oz", "12oz", "12 OZ" -> "12oz".

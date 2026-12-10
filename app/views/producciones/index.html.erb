@@ -96,6 +96,27 @@
               </fieldset>
             <% end %>
 
+            <%# Verduras (and any other "elegir varias" group except Aderezo): checked by default, uncheck what goes without. %>
+            <% @products.each do |p| %>
+              <% Production.prep_groups(p).each do |g| %>
+                <% choices = g.option_choices.select(&:available) %>
+                <% next if choices.empty? %>
+                <fieldset class="prov-method">
+                  <span class="prep-label"><%= g.name %> <small class="prep-sub">desmarca lo que no lleva</small></span>
+                  <%= hidden_field_tag "extra_choice_ids[]", "", id: nil %>
+                  <div class="prov-method-options">
+                    <% choices.each do |c| %>
+                      <label class="prov-method-option prep-check">
+                        <%= check_box_tag "extra_choice_ids[]", c.id, c.default_selected, id: "extra-#{c.id}" %>
+                        <%= c.name %>
+                        <% if c.ingredient %><small class="prod-stock">hay <%= number_with_precision(c.ingredient.stock, precision: 1, strip_insignificant_zeros: true) %> <%= c.ingredient.unit %></small><% end %>
+                      </label>
+                    <% end %>
+                  </div>
+                </fieldset>
+              <% end %>
+            <% end %>
+
             <label class="insumo-field">
               <span>¿Cuántos preparaste?</span>
               <%= number_field_tag :quantity, nil, min: 1, max: Production::MAX_QUANTITY, step: 1, required: true,
@@ -128,7 +149,7 @@
                   <td><%= fmt_g.(pr.grams) %> g · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> g</td>
                 <% else %>
                   <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
-                  <td><%= pr.quantity %><%= " · #{pr.bread_choice.name}" if pr.bread_choice %></td>
+                  <td><%= pr.quantity %><%= " · #{pr.detail_text}" if pr.detail_text.present? %></td>
                 <% end %>
                 <td><%= pr.user.name %></td>
                 <td>
