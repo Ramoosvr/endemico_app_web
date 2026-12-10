@@ -78,6 +78,7 @@ Rails.application.routes.draw do
   get "insumos" => "ingredients#index", as: :insumos
   resources :ingredients, only: [ :index, :create, :edit, :update, :destroy ] do
     post :compra, on: :member
+    post :reactivar, on: :member
     collection do
       get  :recetas
       post :actualizar_recetas

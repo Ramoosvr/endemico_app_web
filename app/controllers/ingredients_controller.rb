@@ -1,6 +1,6 @@
 class IngredientsController < ApplicationController
   before_action :require_admin!
-  before_action :set_ingredient, only: [ :edit, :update, :destroy, :compra ]
+  before_action :set_ingredient, only: [ :edit, :update, :destroy, :compra, :reactivar ]
 
   def index
     respond_to do |format|
@@ -87,6 +87,17 @@ class IngredientsController < ApplicationController
     redirect_to ingredients_path, notice: "#{@ingredient.name} archivado.#{extra}"
   end
 
+  # Brings an archived insumo back: it counts again in recipes and sales.
+  # "Lechuga (archivado 43)" gets its name back when no active one has it.
+  def reactivar
+    base = @ingredient.name.sub(/\s*\(archivado \d+\)\z/, "")
+    name = Ingredient.active.where.not(id: @ingredient.id).where("LOWER(name) = ?", base.downcase).exists? ? @ingredient.name : base
+    @ingredient.update!(archived_at: nil, name: name)
+    redirect_to ingredients_path, notice: "#{@ingredient.name} reactivado. Revisa su stock con “entrada / editar”."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to ingredients_path, alert: "No se pudo reactivar: #{e.record.errors.map(&:message).to_sentence}"
+  end
+
   def actualizar_recetas
     Matriz::Sync.request_recipes!
     redirect_to recetas_ingredients_path, notice: "Pedido enviado a Matriz. Las recetas se actualizan en menos de un minuto; recarga esta página."
@@ -125,6 +136,7 @@ class IngredientsController < ApplicationController
     @ingredients = Ingredient.by_section
     @ingredients_by_section = @ingredients.group_by(&:section_label)
     @sections = Ingredient.active.where.not(section: nil).order(:section_position).distinct.pluck(:section)
+    @archived = Ingredient.archived.order(archived_at: :desc).limit(100)
     @valuation = Inventory::Valuation.call(@ingredients.to_a)
     @below_min_count = @ingredients.count(&:below_min?)
   end

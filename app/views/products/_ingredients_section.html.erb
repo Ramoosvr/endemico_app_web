@@ -3,14 +3,17 @@
 
 <section class="pshow-panel">
   <header class="pshow-panel-head">
-    <h2 class="pshow-panel-title">Ingredientes</h2>
-    <p class="pshow-panel-hint">Los <strong>incluidos</strong> pueden quitarse al cobrar. Los <strong>extras</strong> suman al precio si el cliente los pide.</p>
+    <h2 class="pshow-panel-title">Quitar o agregar al cobrar</h2>
+    <p class="pshow-panel-hint">
+      Salen en la ventana del producto: los <strong>incluidos</strong> se pueden pedir “sin”, y los <strong>extras</strong> suman su precio si el cliente los pide.
+      <% if product.recipe_lines.any? %>No cambian la receta de arriba.<% end %>
+    </p>
   </header>
 
   <div class="pshow-split">
     <div class="pshow-col">
       <div class="pshow-col-head">
-        <h3>Incluidos por defecto</h3>
+        <h3>Incluidos (se pueden quitar)</h3>
         <span class="pshow-count"><%= defaults.size %></span>
       </div>
       <% if defaults.any? %>
@@ -26,7 +29,7 @@
 
     <div class="pshow-col">
       <div class="pshow-col-head">
-        <h3>Extras opcionales</h3>
+        <h3>Extras (cobran aparte)</h3>
         <span class="pshow-count"><%= extras.size %></span>
       </div>
       <% if extras.any? %>
@@ -42,7 +45,7 @@
   </div>
 
   <div class="iadd">
-    <h3 class="iadd-title">Agregar ingrediente</h3>
+    <h3 class="iadd-title">Agregar a esta lista</h3>
     <%= form_with url: product_product_ingredients_path(product), method: :post, local: true, class: "iadd-form" do %>
       <div class="iadd-pick">
         <label class="iadd-label">

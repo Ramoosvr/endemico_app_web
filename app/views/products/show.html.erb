@@ -38,11 +38,13 @@
     </aside>
 
     <section class="pshow-main">
+      <%= render "recipe_section", product: @product %>
+
+      <%= render "options_section", product: @product, new_option_group: @new_option_group %>
+
       <% if @product.food? %>
         <%= render "ingredients_section", product: @product, catalog: @ingredients_catalog %>
       <% end %>
-
-      <%= render "options_section", product: @product, new_option_group: @new_option_group %>
     </section>
   </div>
 </div>
