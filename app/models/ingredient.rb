@@ -70,6 +70,14 @@ class Ingredient < ApplicationRecord
     (unit_cost.presence || cost_per_unit).to_d
   end
 
+  # Secciones que existen en la hoja Inventario de Matriz, en su orden.
+  # Solo cuentan los insumos que vinieron de la hoja (los "POS-.." no).
+  def self.matriz_sections
+    active.where.not(section: [ nil, "" ])
+          .where("external_id IS NOT NULL AND external_id NOT LIKE 'POS-%'")
+          .group(:section).order(Arel.sql("MIN(section_position)")).pluck(:section)
+  end
+
   def category_label
     CATEGORY_LABELS[category] || "Otros"
   end
