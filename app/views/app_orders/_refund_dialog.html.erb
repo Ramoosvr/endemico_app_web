@@ -1,0 +1,30 @@
+<%# "No se puede preparar": devuelve el dinero de un pedido de la app. %>
+<dialog id="appo-refund-<%= o.id %>" class="cmz cname-dialog">
+  <%= form_with url: app_order_refund_path(o), method: :post, local: true, class: "cmz-form cname-form" do %>
+    <header class="cmz-head">
+      <h2 class="cmz-title">No se puede preparar · APP #<%= o.app_order_number %></h2>
+      <button type="button" class="cmz-close" onclick="document.getElementById('appo-refund-<%= o.id %>').close()" aria-label="Cerrar">×</button>
+    </header>
+    <div class="cmz-body cname-body" style="display:grid; gap:14px;">
+      <div style="font-size:14px; color: var(--ink-mute);">
+        Se le devuelven <strong>$<%= format("%.2f", o.total) %></strong> a <strong><%= o.customer_name %></strong>
+        (a su tarjeta o a su saldo) y la app le avisa.
+      </div>
+      <%= render "shared/refund_prepared_choice" %>
+      <label class="cname-label">
+        Motivo (obligatorio, lo ve el cliente)
+        <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
+      </label>
+      <% unless admin? %>
+        <label class="cname-label">
+          PIN de autorización (4 dígitos)
+          <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" required
+                 class="cname-input" style="font-size:24px; letter-spacing:12px; text-align:center; font-family:Georgia,serif;" placeholder="••••">
+        </label>
+      <% end %>
+    </div>
+    <footer class="cmz-foot cname-foot">
+      <button type="submit" class="auth-button cname-submit">Devolver el dinero</button>
+    </footer>
+  <% end %>
+</dialog>

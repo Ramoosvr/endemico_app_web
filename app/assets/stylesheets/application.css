@@ -6011,3 +6011,26 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .met-block [hidden] { display: none !important; }
 .met-row--sin_datos td { color: var(--ink-mute); }
 .met-block .stock-filters { position: static; margin-bottom: 12px; }
+
+/* ===== Pedidos de la app: botón arriba en Main y tarjetas en Pendientes ===== */
+.pos-app-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; border-color: var(--terracotta); color: var(--terracotta-dark); }
+.pos-app-btn-badge {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: var(--terracotta); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+}
+.pos-app-btn-badge[hidden] { display: none; }
+.pos-app-btn.appo-waiting { background: var(--terracotta); color: var(--cream); }
+.pos-app-btn.appo-waiting .pos-app-btn-badge { background: var(--cream); color: var(--terracotta-dark); }
+.pos-app-btn.pos-nav-link--ping { animation: appo-ping 1.2s ease-in-out 3; }
+
+.appo-card--pend { border: 2px solid var(--terracotta); background: #FFF6EC; box-shadow: 0 0 0 4px rgba(180, 81, 44, .08); }
+.appo-card--pend .pend-card-id { color: var(--terracotta-dark); }
+.appo-tag {
+  margin: 0; align-self: flex-start; padding: 4px 10px; border-radius: 999px;
+  background: var(--terracotta); color: var(--cream);
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.appo-card--pend.appo-card--received .appo-tag { animation: appo-ping 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .appo-card--pend.appo-card--received .appo-tag, .pos-app-btn.pos-nav-link--ping { animation: none; } }
+.pend-app-count { margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--terracotta); color: var(--cream); font-size: 13px; font-weight: 600; }
+.appo-card--pend .pend-card-id { font-size: 15px; font-weight: 700; letter-spacing: .04em; }

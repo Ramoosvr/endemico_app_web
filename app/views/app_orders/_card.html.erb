@@ -1,0 +1,55 @@
+<%# Tarjeta de un pedido de la app. Se usa en "Pedidos de la app" y en Pendientes. %>
+<% status = o.app_status %>
+<% next_label = { "received" => "Preparando", "preparing" => "Listo ✓", "ready" => "Entregado" }[status] %>
+<article class="pend-card appo-card appo-card--<%= status %><%= " appo-card--pend" if local_assigns[:in_pendientes] %>">
+  <header class="pend-card-head">
+    <div class="pend-card-id">APP #<%= o.app_order_number %></div>
+    <div class="pend-card-customer"><strong><%= o.customer_name %></strong></div>
+    <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
+  </header>
+  <% if local_assigns[:in_pendientes] %>
+    <p class="appo-tag">📱 Pedido app · <%= { "received" => "Nuevo", "preparing" => "Preparando", "ready" => "Listo para recoger" }[status] %></p>
+  <% end %>
+  <p class="appo-mode appo-mode--<%= o.app_service_mode == "forHere" ? "here" : "togo" %>">
+    <%= o.app_service_mode == "forHere" ? "Para tomar aquí" : "Para llevar" %>
+  </p>
+
+  <ul class="pend-items">
+    <% o.order_items.each do |item| %>
+      <li class="pend-item">
+        <div class="pend-item-head">
+          <strong class="pend-item-qty"><%= item.quantity %>×</strong>
+          <span class="pend-item-name"><%= item.product.name %></span>
+        </div>
+        <% mods = item.modifier_lines %>
+        <% if mods.any? %>
+          <ul class="pend-item-mods">
+            <% mods.each do |m| %><li><%= m %></li><% end %>
+          </ul>
+        <% end %>
+        <% if item.notes.present? %>
+          <p class="pend-item-note">📝 <%= item.notes %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+
+  <footer class="pend-card-foot">
+    <span class="pend-card-total">
+      $<%= format("%.2f", o.total) %> · pagado en la app
+      <% if admin? && o.app_price_diff.to_d.nonzero? %>
+        <small class="pend-pay-changed">(precio distinto al POS por $<%= format("%.2f", o.app_price_diff) %>)</small>
+      <% end %>
+    </span>
+    <div class="pend-card-foot-actions">
+      <% if status != "ready" %>
+        <button type="button" class="pend-refund-btn"
+                onclick="document.getElementById('appo-refund-<%= o.id %>').showModal()">
+          No se puede
+        </button>
+      <% end %>
+      <%= button_to next_label, app_order_advance_path(o), method: :post,
+            class: "pend-done-btn appo-next appo-next--#{status}", form: { style: "display:inline" } %>
+    </div>
+  </footer>
+</article>
