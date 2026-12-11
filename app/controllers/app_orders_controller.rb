@@ -15,10 +15,12 @@ class AppOrdersController < ApplicationController
   def poll
     result = AppLink::Importer.run
     waiting = Order.app_in_progress.where(app_status: "received")
+    newest = waiting.maximum(:updated_at)
     render json: {
       waiting: waiting.count,
       in_progress: Order.app_in_progress.count,
-      newest: waiting.maximum(:id),
+      # Cambia cuando entra un pedido o regresa a "Nuevos" (el cliente eligió un cambio): suena el timbre.
+      newest: newest ? (newest.to_f * 1000).to_i : nil,
       errors: result.errors.first(3)
     }
   end
@@ -52,6 +54,18 @@ class AppOrdersController < ApplicationController
     redirect_back_or_app alert: "El pedido no existe o ya fue devuelto."
   rescue AppLink::Orders::Error, ArgumentError, ActiveRecord::RecordInvalid => e
     redirect_back_or_app alert: "No se pudo devolver: #{e.message}"
+  end
+
+  # "No se puede preparar → ofrecer un cambio": el cliente elige otra cosa en la app.
+  def offer_swap
+    order = Order.from_app.completed.find(params[:id])
+    item = order.order_items.find(params[:item_id])
+    AppLink::Swap.offer!(order, item: item, reason: params[:reason], user: current_user)
+    redirect_back_or_app notice: "#{label_for(order)}: se le ofreció un cambio a #{order.customer_name}. Tiene 5 minutos para elegir; si no, se le devuelve el dinero solo."
+  rescue ActiveRecord::RecordNotFound
+    redirect_back_or_app alert: "El pedido o la bebida ya no existen."
+  rescue AppLink::Swap::Error => e
+    redirect_back_or_app alert: "No se pudo ofrecer el cambio: #{e.message}"
   end
 
   # Abrir o cerrar los pedidos de la app (mucha fila, se acabó algo, cierre).

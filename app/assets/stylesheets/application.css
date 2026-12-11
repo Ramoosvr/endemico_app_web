@@ -6034,3 +6034,15 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 @media (prefers-reduced-motion: reduce) { .appo-card--pend.appo-card--received .appo-tag, .pos-app-btn.pos-nav-link--ping { animation: none; } }
 .pend-app-count { margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--terracotta); color: var(--cream); font-size: 13px; font-weight: 600; }
 .appo-card--pend .pend-card-id { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+
+/* "No se puede preparar": ofrecer un cambio o devolver el dinero */
+.appo-cant-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 20px 0; }
+.appo-cant-mode { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid rgba(43, 26, 16, .15); border-radius: 12px; cursor: pointer; background: var(--paper); }
+.appo-cant-mode span { display: grid; gap: 2px; }
+.appo-cant-mode small { color: var(--ink-mute); font-size: 12px; }
+.appo-cant-mode:has(input:checked) { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .12); }
+.appo-cant:has(.appo-cant-swap):not([data-mode="refund"]) .appo-cant-refund { display: none; }
+.appo-cant[data-mode="refund"] .appo-cant-swap { display: none; }
+.appo-swap-wait { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 14px; }
+.appo-swap-wait small { color: var(--ink-mute); }
+.appo-card--swap_offered { border-style: dashed; }

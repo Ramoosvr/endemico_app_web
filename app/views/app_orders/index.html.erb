@@ -39,7 +39,7 @@
   <% if @orders.any? %>
     <section class="appo-board">
       <% columns.each do |status, title| %>
-        <% list = @orders.select { |o| o.app_status == status } %>
+        <% list = @orders.select { |o| o.app_status == status || (status == "received" && o.app_status == Order::APP_SWAP_STATUS) } %>
         <div class="appo-col appo-col--<%= status %>">
           <h2 class="appo-col-title"><%= title %> <span><%= list.size %></span></h2>
           <% list.each do |o| %>

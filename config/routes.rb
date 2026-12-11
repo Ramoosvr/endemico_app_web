@@ -32,6 +32,7 @@ Rails.application.routes.draw do
   get  "pedidos-app/estado"       => "app_orders#poll",    as: :app_orders_poll
   post "pedidos-app/:id/avanzar"  => "app_orders#advance", as: :app_order_advance
   post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
+  post "pedidos-app/:id/cambio"   => "app_orders#offer_swap", as: :app_order_offer_swap
   post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
 
   get  "pruebas"         => "pruebas#index",   as: :pruebas

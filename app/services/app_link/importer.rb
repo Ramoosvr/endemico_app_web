@@ -40,6 +40,7 @@ module AppLink
         if local
           # Ya está en el POS pero la app no se enteró (se cortó internet): avisarle otra vez.
           acknowledge(local, remote) if remote["pos_order_id"].blank?
+          Swap.reconcile(local, remote) if local.app_status == Order::APP_SWAP_STATUS
           next
         end
         next if remote["pos_order_id"].present? # registrado en otro POS (no debería pasar)
@@ -51,10 +52,41 @@ module AppLink
         Rails.logger.error("[app] pedido #{remote['number']}: #{e.class}: #{e.message}")
         errors << "Pedido de la app ##{remote['number']} de #{remote['customer'].presence || 'un cliente'} no entró al POS: #{e.message}. Avísale al admin."
       end
+      # Cambios ofrecidos cuyo pedido ya no sale en la bandeja: se revisa el plazo.
+      remote_ids = orders.map { |o| o["id"] }
+      Order.from_app.completed.where(app_status: Order::APP_SWAP_STATUS).where.not(app_order_id: remote_ids)
+           .find_each { |local| Swap.reconcile(local, nil) }
       Rails.cache.write("app_link:errors", errors, expires_in: 1.minute)
       Result.new(imported: imported, errors: errors)
     rescue Client::Error => e
       Result.new(imported: imported || [], errors: [ e.message ])
+    end
+
+    # Agrega una línea de la app al pedido del POS y la devuelve. También la usa Swap.
+    def add_item(order, line)
+      product = Product.find_by(id: line["pos_id"])
+      raise Menu::Unmapped, "producto #{line['name']} (id #{line['pos_id']}) no existe en el POS" unless product
+
+      picked, missing = Menu.choices_for(product, size: line["size"], decaf: line["decaf"], selections: line["selections"])
+      quantity = line["quantity"].to_i.clamp(1, 20)
+      notes = [ line["note"].to_s.strip.presence ]
+      notes << "⚠ Pidió en la app (no está en el POS): #{missing.join(', ')}" if missing.any?
+      item = order.order_items.create!(
+        product: product, quantity: quantity, unit_price: product.price.to_d,
+        modifiers_price: 0, line_total: product.price.to_d * quantity,
+        notes: notes.compact.join(" · ").presence, app_item_id: line["id"].presence
+      )
+      picks = Hash.new(0)
+      picked.each do |choice, count|
+        group = choice.option_group
+        item.chosen_options.create!(
+          option_choice: choice, option_group_name: group.name, choice_name: choice.name,
+          extra_price: group.pick_price(choice, picks[group.id]), quantity: count
+        )
+        picks[group.id] += 1
+      end
+      item.recalc_line_total!
+      item
     end
 
     private
@@ -81,31 +113,6 @@ module AppLink
         order.complete!(payment_method: "app")
         order
       end
-    end
-
-    def add_item(order, line)
-      product = Product.find_by(id: line["pos_id"])
-      raise Menu::Unmapped, "producto #{line['name']} (id #{line['pos_id']}) no existe en el POS" unless product
-
-      picked, missing = Menu.choices_for(product, size: line["size"], decaf: line["decaf"], selections: line["selections"])
-      quantity = line["quantity"].to_i.clamp(1, 20)
-      notes = [ line["note"].to_s.strip.presence ]
-      notes << "⚠ Pidió en la app (no está en el POS): #{missing.join(', ')}" if missing.any?
-      item = order.order_items.create!(
-        product: product, quantity: quantity, unit_price: product.price.to_d,
-        modifiers_price: 0, line_total: product.price.to_d * quantity,
-        notes: notes.compact.join(" · ").presence
-      )
-      picks = Hash.new(0)
-      picked.each do |choice, count|
-        group = choice.option_group
-        item.chosen_options.create!(
-          option_choice: choice, option_group_name: group.name, choice_name: choice.name,
-          extra_price: group.pick_price(choice, picks[group.id]), quantity: count
-        )
-        picks[group.id] += 1
-      end
-      item.recalc_line_total!
     end
 
     def absorb_difference(order, diff)

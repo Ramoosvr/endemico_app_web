@@ -8,11 +8,24 @@
     <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
   </header>
   <% if local_assigns[:in_pendientes] %>
-    <p class="appo-tag">📱 Pedido app · <%= { "received" => "Nuevo", "preparing" => "Preparando", "ready" => "Listo para recoger" }[status] %></p>
+    <p class="appo-tag">📱 Pedido app · <%= { "received" => "Nuevo", "swap_offered" => "Esperando cambio", "preparing" => "Preparando", "ready" => "Listo para recoger" }[status] %></p>
   <% end %>
   <p class="appo-mode appo-mode--<%= o.app_service_mode == "forHere" ? "here" : "togo" %>">
     <%= o.app_service_mode == "forHere" ? "Para tomar aquí" : "Para llevar" %>
   </p>
+
+  <% if status == Order::APP_SWAP_STATUS %>
+    <% swap = o.app_swap || {} %>
+    <div class="appo-swap-wait">
+      <strong>⏳ Esperando que el cliente elija
+        <% if o.app_swap_deadline %>
+          (<span data-controller="countdown" data-countdown-until-value="<%= o.app_swap_deadline.iso8601 %>">5:00</span>)
+        <% end %>
+      </strong>
+      <span>No había: <%= swap["quantity"] %>× <%= swap["name"] %> · <%= swap["reason"] %></span>
+      <small>Si no elige o pide su dinero, se le devuelve solo.</small>
+    </div>
+  <% end %>
 
   <ul class="pend-items">
     <% o.order_items.each do |item| %>
@@ -36,7 +49,7 @@
 
   <footer class="pend-card-foot">
     <span class="pend-card-total">
-      $<%= format("%.2f", o.total) %> · pagado en la app
+      $<%= format("%.2f", o.app_charged_total) %> · pagado en la app
       <% if admin? && o.app_price_diff.to_d.nonzero? %>
         <small class="pend-pay-changed">(precio distinto al POS por $<%= format("%.2f", o.app_price_diff) %>)</small>
       <% end %>
@@ -48,8 +61,10 @@
           No se puede
         </button>
       <% end %>
-      <%= button_to next_label, app_order_advance_path(o), method: :post,
-            class: "pend-done-btn appo-next appo-next--#{status}", form: { style: "display:inline" } %>
+      <% if next_label %>
+        <%= button_to next_label, app_order_advance_path(o), method: :post,
+              class: "pend-done-btn appo-next appo-next--#{status}", form: { style: "display:inline" } %>
+      <% end %>
     </div>
   </footer>
 </article>
