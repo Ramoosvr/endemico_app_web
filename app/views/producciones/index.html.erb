@@ -17,7 +17,7 @@
         <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en los gramos que salieron.</p>
 
         <% if @aderezos.empty? %>
-          <p class="pos-empty">No hay aderezos con receta. En Matriz presiona “Actualizar recetas”.</p>
+          <p class="pos-empty">No hay aderezos. Agrégalos desde Productos → Sándwich → grupo Aderezo, o con receta en Matriz (“Actualizar recetas”).</p>
         <% else %>
           <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
             <%= hidden_field_tag :kind, "aderezo" %>
@@ -27,8 +27,8 @@
                 <% @aderezos.each do |ing| %>
                   <label class="prov-method-option">
                     <%= radio_button_tag :ingredient_id, ing.id, false, required: true %>
-                    <%= ing.name.sub(/\AAderezo\s+/i, "").capitalize %>
-                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g</small>
+                    <%= OptionChoice.name_from_insumo(ing.name, "Aderezo") %>
+                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g<%= " · sin receta" unless Production.has_recipe?(ing) %></small>
                   </label>
                 <% end %>
               </div>
@@ -96,6 +96,27 @@
               </fieldset>
             <% end %>
 
+            <%# Verduras (and any other "elegir varias" group except Aderezo): checked by default, uncheck what goes without. %>
+            <% @products.each do |p| %>
+              <% Production.prep_groups(p).each do |g| %>
+                <% choices = g.option_choices.select(&:available) %>
+                <% next if choices.empty? %>
+                <fieldset class="prov-method">
+                  <span class="prep-label"><%= g.name %> <small class="prep-sub">desmarca lo que no lleva</small></span>
+                  <%= hidden_field_tag "extra_choice_ids[]", "", id: nil %>
+                  <div class="prov-method-options">
+                    <% choices.each do |c| %>
+                      <label class="prov-method-option prep-check">
+                        <%= check_box_tag "extra_choice_ids[]", c.id, c.default_selected, id: "extra-#{c.id}" %>
+                        <%= c.name %>
+                        <% if c.ingredient %><small class="prod-stock">hay <%= number_with_precision(c.ingredient.stock, precision: 1, strip_insignificant_zeros: true) %> <%= c.ingredient.unit %></small><% end %>
+                      </label>
+                    <% end %>
+                  </div>
+                </fieldset>
+              <% end %>
+            <% end %>
+
             <label class="insumo-field">
               <span>¿Cuántos preparaste?</span>
               <%= number_field_tag :quantity, nil, min: 1, max: Production::MAX_QUANTITY, step: 1, required: true,
@@ -128,7 +149,7 @@
                   <td><%= fmt_g.(pr.grams) %> g · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> g</td>
                 <% else %>
                   <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
-                  <td><%= pr.quantity %><%= " · #{pr.bread_choice.name}" if pr.bread_choice %></td>
+                  <td><%= pr.quantity %><%= " · #{pr.detail_text}" if pr.detail_text.present? %></td>
                 <% end %>
                 <td><%= pr.user.name %></td>
                 <td>

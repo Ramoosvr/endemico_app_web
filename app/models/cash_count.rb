@@ -20,7 +20,12 @@ class CashCount < ApplicationRecord
     validates :"usd#{d}", numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   end
 
+  # Why the sobre doesn't match (e.g. "se dejó más en caja para un pago a
+  # proveedor"). Required when it doesn't; saved at the top of the notes.
+  attr_accessor :sobre_reason
+
   validate :reparto_cuadra, if: -> { kind == "cierre" }
+  before_save :prepend_sobre_reason
   validate :stock_cuadra
 
   # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
@@ -180,9 +185,17 @@ class CashCount < ApplicationRecord
 
     diff = cash_sobre.to_d - esperado
     self.cash_difference = diff.zero? ? nil : diff
-    if diff.nonzero? && notes.to_s.strip.length < 5
+    if diff.nonzero? && sobre_reason.to_s.strip.length < 5
       que = diff.positive? ? "Sobran" : "Faltan"
-      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)}). Vuelve a contar, o explica la diferencia en Notas y guarda así")
+      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)}). Vuelve a contar, o escribe por qué no cuadra y guarda así")
     end
+  end
+
+  def prepend_sobre_reason
+    reason = sobre_reason.to_s.strip
+    return if reason.empty? || cash_difference.to_d.zero?
+    que = cash_difference.positive? ? "sobran" : "faltan"
+    line = "Sobre no cuadra (#{que} $#{format('%.2f', cash_difference.abs)}): #{reason}"
+    self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
   end
 end

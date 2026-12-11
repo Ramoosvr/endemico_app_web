@@ -1,9 +1,16 @@
-<section class="pshow-panel">
+<section class="pshow-panel" id="opciones">
   <header class="pshow-panel-head">
-    <h2 class="pshow-panel-title">Grupos de opciones</h2>
-    <p class="pshow-panel-hint">Preguntas que haces al cobrar: <em>"tipo de leche"</em>, <em>"azúcar"</em>. Cada respuesta puede sumar al precio.</p>
+    <h2 class="pshow-panel-title">Opciones al cobrar</h2>
+    <p class="pshow-panel-hint">Lo que el barista elige al vender (pan, aderezo, leche…). Cada opción puede cobrar extra y descontar su propio insumo del Stock.</p>
   </header>
 
+  <%# Choices can take their own insumo: Pan dulce → Chocolatín descuenta "Chocolatín". %>
+  <% insumos = Ingredient.ordered.pluck(:name, :id) %>
+  <%# "＋ Agregar" picker: insumos by Stock section, the section matching the group first (Aderezo → ADEREZOS). %>
+  <% by_section = Ingredient.ordered.group_by(&:section_label).transform_values { |list| list.map { |i| [ i.name, i.id ] } } %>
+  <% norm = ->(t) { t.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase.strip.sub(/e?s\z/, "") } %>
+  <% picker_for = ->(group_name) { by_section.sort_by { |sec, _| [ norm.(sec) == norm.(group_name) ? 0 : 1, sec.to_s ] } } %>
+  <% insumo_options = ->(current) { current && current.archived? ? insumos + [ [ "#{current.name} (archivado)", current.id ] ] : insumos } %>
   <% if product.option_groups.any? %>
     <div class="ogrid">
       <% product.option_groups.ordered.each do |og| %>
@@ -23,6 +30,10 @@
                 </label>
               </div>
             </header>
+            <p class="ogroup-explain">
+              Al cobrar: <%= { "single" => "elige una", "multiple" => "puede elegir varias", "counter" => "suma con − n +" }[og.selection_mode] %>
+              · <%= og.required ? "obligatorio" : "opcional" %>
+            </p>
 
             <% if og.multiple? %>
               <%# Sandwich "Aderezo": hasta 3, 1 incluido, +$10 cada extra. %>
@@ -34,6 +45,9 @@
             <% end %>
 
             <ul class="ochoices">
+              <li class="ochoice ochoice--head" aria-hidden="true">
+                <span>Opción</span><span>Precio extra</span><span>Por defecto</span><span>Hay</span><span>Borrar</span>
+              </li>
               <% og.option_choices.ordered.each do |oc| %>
                 <%= f.fields_for :option_choices, oc do |cf| %>
                   <li class="ochoice">
@@ -57,10 +71,15 @@
                       <%= cf.check_box :_destroy %>
                       <span>×</span>
                     </label>
+                    <label class="ochoice-ing" title="Al venderse con esta opción, descuenta este insumo (en vez del de la receta)">
+                      <span>Descuenta del Stock:</span>
+                      <%= cf.select :ingredient_id, insumo_options.call(oc.ingredient), { include_blank: "lo que diga la receta" } %>
+                      <% if oc.ingredient %><small>hay <%= number_with_precision(oc.ingredient.stock, precision: 1, strip_insignificant_zeros: true) %> <%= oc.ingredient.unit %></small><% end %>
+                    </label>
                   </li>
                 <% end %>
               <% end %>
-              <% 2.times do %>
+              <% 1.times do %>
                 <%= f.fields_for :option_choices, og.option_choices.build do |cf| %>
                   <li class="ochoice ochoice--new">
                     <%= cf.text_field :name, placeholder: "Nueva opción", class: "ochoice-name" %>
@@ -84,6 +103,11 @@
               <button type="submit" class="ogroup-save">Guardar</button>
               <%= button_to "Eliminar grupo", product_option_group_path(product, og), method: :delete, class: "ogroup-del", form: { data: { turbo_confirm: "¿Eliminar grupo #{og.name}?" } } %>
             </footer>
+          <% end %>
+          <%= form_with url: agregar_insumo_product_option_group_path(product, og), method: :post, local: true, class: "ogroup-add-insumo" do %>
+            <span>＋ Agregar una opción desde Stock</span>
+            <%= select_tag :ingredient_id, grouped_options_for_select(picker_for.(og.name)), include_blank: "Elige un insumo…", required: true, "aria-label": "Insumo para agregar a #{og.name}" %>
+            <button type="submit" class="insumo-btn">Agregar</button>
           <% end %>
         </article>
       <% end %>

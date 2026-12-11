@@ -42,7 +42,11 @@ class Ingredient < ApplicationRecord
   has_many :recipe_lines, dependent: :restrict_with_error
   has_many :inventory_movements, dependent: :restrict_with_error
 
-  validates :name, presence: true, uniqueness: { case_sensitive: false }
+  # An archived insumo (old catalog) doesn't hold its name: it is renamed
+  # "Lechuga (archivado 43)" so a new "Lechuga" can be created, as Matriz does.
+  before_validation :free_name_from_archived, if: -> { name.present? && (new_record? || will_save_change_to_name?) && !archived? }
+
+  validates :name, presence: true, uniqueness: { case_sensitive: false, message: "Ya existe otro insumo activo llamado \"%{value}\": búscalo en Stock y edítalo" }
   validates :unit, presence: true, inclusion: { in: UNITS }
   validates :category, inclusion: { in: CATEGORIES }
   # Stock may go below zero: a sale is never blocked, and a negative number
@@ -50,6 +54,10 @@ class Ingredient < ApplicationRecord
   validates :stock, numericality: true
   validates :min_stock, :cost_per_unit,
             numericality: { greater_than_or_equal_to: 0 }
+
+  # An insumo resold as is (Concha, Pie, refrescos) has its own product in
+  # Main: renaming or archiving the insumo carries over to that product.
+  after_update :sync_resale_products, if: -> { saved_change_to_name? || saved_change_to_archived_at? }
 
   scope :active,       -> { where(archived_at: nil) }
   scope :archived,     -> { where.not(archived_at: nil) }
@@ -60,6 +68,14 @@ class Ingredient < ApplicationRecord
   # Cost of one unit (1 ml, 1 g, 1 pza). Prefers the precise Matriz value.
   def effective_unit_cost
     (unit_cost.presence || cost_per_unit).to_d
+  end
+
+  # Secciones que existen en la hoja Inventario de Matriz, en su orden.
+  # Solo cuentan los insumos que vinieron de la hoja (los "POS-.." no).
+  def self.matriz_sections
+    active.where.not(section: [ nil, "" ])
+          .where("external_id IS NOT NULL AND external_id NOT LIKE 'POS-%'")
+          .group(:section).order(Arel.sql("MIN(section_position)")).pluck(:section)
   end
 
   def category_label
@@ -73,6 +89,16 @@ class Ingredient < ApplicationRecord
 
   def assign_pos_code
     update_columns(external_id: "POS-#{id}")
+  end
+
+  def free_name_from_archived
+    Ingredient.archived.where.not(id: id).where("LOWER(name) = ?", name.downcase).find_each do |old|
+      old.update_columns(name: "#{old.name} (archivado #{old.id})")
+    end
+  end
+
+  def sync_resale_products
+    Catalog::SellIngredient.sync_from(self, renamed: saved_change_to_name?, archive_changed: saved_change_to_archived_at?)
   end
 
   def archived?

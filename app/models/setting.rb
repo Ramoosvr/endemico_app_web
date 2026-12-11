@@ -22,6 +22,11 @@ class Setting < ApplicationRecord
     "matriz_inventario"        => "false",
     "slack_bot_token"          => "",
     "slack_signing_secret"     => "",
+    "daily_report_enabled"     => "true",
+    "daily_report_hour"        => "6",
+    "afternoon_report_enabled" => "true",
+    "afternoon_report_hour"    => "13",
+    "metribot_webhook_url"     => "",
     "app_orders_open"          => "true"
   }.freeze
 
@@ -31,6 +36,10 @@ class Setting < ApplicationRecord
     "ai_enabled"              => :boolean,
     "clip_enabled"            => :boolean,
     "matriz_inventario"       => :boolean,
+    "daily_report_enabled"    => :boolean,
+    "daily_report_hour"       => :integer,
+    "afternoon_report_enabled" => :boolean,
+    "afternoon_report_hour"   => :integer,
     "app_orders_open"         => :boolean,
     "usd_rate"                => :decimal
   }.freeze

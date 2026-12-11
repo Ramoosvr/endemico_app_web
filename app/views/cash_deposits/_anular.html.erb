@@ -1,0 +1,10 @@
+<%# Botón "Anular" de una entrada de efectivo, o quién y cuándo la anuló. %>
+<% if d.annulled? %>
+  <span class="retiro-anulado-tag" title="<%= d.annul_reason %>">
+    Anulado <%= d.annulled_at.in_time_zone.strftime("%d/%m %H:%M") %><%= " por #{d.annulled_by_user.name}" if d.annulled_by_user %>
+  </span>
+<% else %>
+  <%= button_to "Anular", anular_deposito_path(d), method: :post, class: "insumo-btn insumo-btn--danger retiro-anular-btn",
+        form: { onsubmit: "var r = prompt('¿Por qué se anula esta entrada de $#{format('%.2f', d.amount)}? (ej. me equivoqué de monto)'); if (r === null) return false; this.querySelector('[name=reason]').value = r; return true;" },
+        params: { reason: "" } %>
+<% end %>

@@ -9,7 +9,7 @@
   <div class="pruebas-wrap" data-controller="pruebas">
     <section class="pruebas-intro">
       <h2>Consumo interno</h2>
-      <p>Toca un producto para registrarlo como <strong>prueba</strong> o <strong>cortesía</strong>. Se descuenta del stock y queda guardado como corte con método "cortesía", pero no suma a ventas.</p>
+      <p>Toca un producto para registrarlo como <strong>prueba</strong> o <strong>cortesía</strong>. Se elige igual que en un pedido (tamaño, sabor, leche, extras), se descuenta del stock lo que de verdad se sirvió y queda guardado como corte con método "cortesía", pero no suma a ventas.</p>
     </section>
 
     <% %w[bebida comida postre].each do |kind| %>
@@ -26,18 +26,18 @@
               <div class="pruebas-card-name"><%= p.name %></div>
               <div class="pruebas-card-price">$<%= format("%.2f", p.price) %></div>
               <div class="pruebas-card-actions">
-                <button type="button" class="pruebas-btn pruebas-btn--test"
-                        data-action="click->pruebas#open"
+                <% custom = p.customizable? %>
+                <% [ [ "prueba", "test", "Prueba" ], [ "cortesia", "courtesy", "Cortesía" ] ].each do |reason, css, label| %>
+                <button type="button" class="pruebas-btn pruebas-btn--<%= css %>"
+                        data-action="click->pruebas#<%= custom ? "openCustomize" : "open" %>"
+                        data-dialog-id="cortesia-<%= p.id %>"
                         data-product-id="<%= p.id %>"
                         data-product-name="<%= p.name %>"
-                        data-reason="prueba">Prueba</button>
-                <button type="button" class="pruebas-btn pruebas-btn--courtesy"
-                        data-action="click->pruebas#open"
-                        data-product-id="<%= p.id %>"
-                        data-product-name="<%= p.name %>"
-                        data-reason="cortesia">Cortesía</button>
+                        data-reason="<%= reason %>"><%= label %></button>
+                <% end %>
               </div>
             </div>
+            <%= render "shared/product_customize_modal", product: p, courtesy: true if custom %>
           <% end %>
         </div>
         <% end %>
@@ -68,7 +68,7 @@
         <%
           total_prueba    = @recent.count { |o| o.order_items.first&.notes.to_s.start_with?("PRUEBA") }
           total_cortesia  = @recent.size - total_prueba
-          total_value     = @recent.sum { |o| o.order_items.first&.product&.price.to_f }
+          total_value     = @recent.sum { |o| o.order_items.sum { |i| i.product&.price.to_f * i.quantity.to_i } }
         %>
         <div class="pruebas-summary">
           <div><strong><%= total_prueba %></strong><span>pruebas</span></div>
@@ -89,7 +89,11 @@
                 <td><%= o.completed_at.strftime("%d/%m %H:%M") %></td>
                 <td><%= o.user&.name %></td>
                 <td><span class="pruebas-tag pruebas-tag--<%= is_prueba ? 'test' : 'courtesy' %>"><%= is_prueba ? "Prueba" : "Cortesía" %></span></td>
-                <td><%= item&.product&.name %></td>
+                <td>
+                  <%= item&.product&.name %><%= " ×#{item.quantity}" if item && item.quantity.to_i > 1 %>
+                  <% mods = item ? item.modifier_lines : [] %>
+                  <% if mods.any? %><br><small class="pruebas-mods"><%= mods.join(" · ") %></small><% end %>
+                </td>
                 <td><%= reason.presence || "—" %></td>
               </tr>
             <% end %>

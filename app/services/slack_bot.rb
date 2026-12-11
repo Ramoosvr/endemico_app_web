@@ -1,14 +1,14 @@
 require "net/http"
 require "openssl"
 
-# @Endemico in Slack: Slack sends the mention to /api/v1/slack/events, the
+# @stockbot in Slack: Slack sends the mention to /api/v1/slack/events, the
 # POS answers with the Claude agent (same tools as Backoffice → Agente) and
 # replies in the message's thread.
 #
 # Ajustes: slack_bot_token (xoxb-…) and slack_signing_secret.
 module SlackBot
   SLACK_FORMAT = <<~TXT.freeze
-    Contestas dentro de Slack a alguien del equipo de Endémico que te etiquetó.
+    Eres stockbot, el bot de inventario de Endémico. Contestas dentro de Slack a alguien del equipo que te etiquetó.
     Formato de Slack: *negritas* con un solo asterisco, listas con "• ", sin tablas ni encabezados con #.
     Sé breve (máximo unas 15 líneas). Usa las herramientas para dar datos reales del POS; si te piden qué pedir,
     agrupa por tienda y di cuánto pedir de cada cosa.
@@ -47,7 +47,7 @@ module SlackBot
 
     answer =
       if question.blank?
-        "¡Hola! Pregúntame lo que quieras del POS: qué hay que pedir, cómo van las ventas, el estimado de la semana…"
+        "¡Hola! Soy stockbot. Pregúntame lo que quieras del POS: qué hay que pedir, cómo van las ventas, el estimado de la semana…"
       else
         begin
           ClaudeAgent.new(nil).ask(question, extra_system: SLACK_FORMAT).presence || "No encontré qué contestar."

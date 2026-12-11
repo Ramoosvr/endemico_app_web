@@ -70,12 +70,13 @@ module Matriz
     end
 
     def response
+      nuevos = new_for_sheet
       {
         ok: errors.empty?,
         errores: errors,
         avisos: notes,
         stock: Ingredient.active.where.not(external_id: nil).map { |i| { cod: i.external_id, stock: i.stock.to_f } },
-        nuevos: pos_only_ingredients.map { |i| serialize_new(i) },
+        nuevos: nuevos,
         pedir_recetas: self.class.recipes_requested?,
         hora: Time.current.iso8601
       }
@@ -360,7 +361,10 @@ module Matriz
       return if errors.any? { |e| e.start_with?("Opciones") }
 
       OptionChoice.transaction do
-        OptionChoice.where(active: true).find_each do |choice|
+        OptionChoice.where(active: true).includes(:ingredient).find_each do |choice|
+          # A choice the sheet has no rule for keeps what was set in the POS
+          # (Pan dulce → "Chocolatín", Sandwich · Aderezo → "Aderezo de ajo").
+          next if !slot_map.key?(choice.id) && !extra_map.key?(choice.id)
           choice.update_columns(ingredient_id: slot_map[choice.id]&.id)
           wanted = extra_map.fetch(choice.id, {})
           # Only rows pointing to current (Matriz) ingredients are managed here;
@@ -430,6 +434,32 @@ module Matriz
 
     def pos_only_ingredients
       Ingredient.active.where("external_id LIKE 'POS-%'")
+    end
+
+    # Insumos creados en el POS que la hoja todavía no tiene. Solo se mandan
+    # cuando su sección existe en la hoja: si no, el Apps Script los pegaba
+    # al final (debajo de EQUIPO, que no lee) y los repetía cada minuto.
+    # Sin la hoja en el payload (p. ej. el envío de recetas) no se manda nada.
+    def new_for_sheet
+      rows = Array(@payload["inventario"]).map(&:to_h)
+      return [] if rows.empty?
+
+      in_sheet = rows.map { |r| r["cod"].to_s.strip }.reject(&:blank?).to_set
+      sections = rows.map { |r| r["seccion"].to_s.strip }.reject(&:blank?).uniq
+      pos_only_ingredients.order(:id).filter_map do |ing|
+        next if in_sheet.include?(ing.external_id)
+
+        section = sections.find { |s| normalize_section(s) == normalize_section(ing.section) }
+        if section.nil?
+          errors << "Inventario: \"#{ing.name}\" (#{ing.external_id}) no tiene una sección de Matriz; elígela en Stock."
+          next
+        end
+        serialize_new(ing).merge(seccion: section)
+      end
+    end
+
+    def normalize_section(name)
+      I18n.transliterate(name.to_s).strip.upcase
     end
 
     def serialize_new(i)

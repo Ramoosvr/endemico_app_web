@@ -87,8 +87,40 @@
           <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="https://hooks.slack.com/services/...">
         </label>
         <label class="ajustes-field">
-          <span>Bot Token de Slack (para que @Endemico conteste)</span>
+          <span>Bot Token de Slack (para que @stockbot conteste)</span>
           <input type="password" name="settings[slack_bot_token]" value="<%= @settings["slack_bot_token"] %>" placeholder="xoxb-..." autocomplete="off">
+        </label>
+        <label class="ajustes-field ajustes-field--toggle">
+          <input type="hidden" name="settings[daily_report_enabled]" value="false">
+          <input type="checkbox" name="settings[daily_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["daily_report_enabled"]) %>>
+          <span>metribot: mandar cada mañana el estimado de stock del día</span>
+        </label>
+        <label class="ajustes-field">
+          <span>Hora de metribot (hora de la tienda)</span>
+          <select name="settings[daily_report_hour]">
+            <% (5..12).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["daily_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
+            <% end %>
+          </select>
+        </label>
+        <label class="ajustes-field ajustes-field--toggle">
+          <input type="hidden" name="settings[afternoon_report_enabled]" value="false">
+          <input type="checkbox" name="settings[afternoon_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["afternoon_report_enabled"]) %>>
+          <span>metribot: mandar también el estimado para el turno de la tarde</span>
+        </label>
+        <label class="ajustes-field">
+          <span>Hora del estimado de la tarde</span>
+          <select name="settings[afternoon_report_hour]">
+            <% (11..15).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["afternoon_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
+            <% end %>
+          </select>
+          <small>Usa la misma métrica que el de la mañana, pero solo con lo que se gasta de 14:00 en adelante, y lo compara con el stock que queda a esa hora.</small>
+        </label>
+        <label class="ajustes-field">
+          <span>Webhook de metribot (opcional)</span>
+          <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="https://hooks.slack.com/services/... (vacío = usa el de stockbot)">
+          <small>Con su propio webhook el estimado llega firmado como "metribot".</small>
         </label>
         <label class="ajustes-field">
           <span>Signing Secret de Slack</span>
@@ -193,6 +225,8 @@
     <div class="ajustes-actions">
       <small>Slack: manda un mensaje de prueba con los insumos que ya están bajo el mínimo.</small>
       <%= button_to "Mandar prueba a Slack", ajustes_slack_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
+      <%= button_to "Mandar estimado de hoy (metribot)", ajustes_daily_report_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
+      <%= button_to "Mandar estimado de la tarde", ajustes_daily_report_test_path(turno: "tarde"), method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
     </div>
   </div>
 </div>

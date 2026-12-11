@@ -27,6 +27,7 @@ class Production < ApplicationRecord
                                          message: "Escribe cuántos preparaste (de 1 a #{MAX_QUANTITY})" }
     validate :product_is_batch, on: :create
     validate :bread_is_valid, on: :create
+    validate :extras_are_valid, on: :create
   end
   with_options if: :aderezo? do
     validates :grams, numericality: { greater_than: 0, less_than_or_equal_to: MAX_GRAMS,
@@ -43,8 +44,23 @@ class Production < ApplicationRecord
   def annulled? = annulled_at.present?
 
   # Aderezos the baristas prepare: those with a recipe from Matriz.
+  # Aderezos to prepare: the ones with a Matriz recipe plus any insumo chosen
+  # as an option of an "Aderezo" group of a batch product (Sandwich), so an
+  # insumo added there from Productos shows up here too.
   def self.aderezos
-    Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id)).order(:position, :name)
+    Ingredient.active.where(id: PreparationLine.select(:output_ingredient_id))
+              .or(Ingredient.active.where(id: aderezo_choice_ingredient_ids))
+              .order(:position, :name)
+  end
+
+  def self.aderezo_choice_ingredient_ids
+    groups = OptionGroup.where(active: true, product_id: Product.where(active: true, batch_production: true).select(:id))
+                        .where("LOWER(TRIM(name)) LIKE 'aderezo%'")
+    OptionChoice.where(active: true, option_group_id: groups.select(:id)).where.not(ingredient_id: nil).select(:ingredient_id)
+  end
+
+  def self.has_recipe?(ingredient)
+    PreparationLine.where(output_ingredient_id: ingredient.id).exists?
   end
 
   # The "Pan" group of a batch product (Sandwich), if it has one.
@@ -54,11 +70,24 @@ class Production < ApplicationRecord
 
   # What one prepared piece uses: the recipe without the sale slots
   # (aderezo), plus the bread picked.
-  def self.piece_amounts(product, bread_choice = nil)
+  # Groups asked when preparing besides the bread: "elegir varias" groups that
+  # are not sold-time slots (Sandwich · Verduras). Aderezo is picked when sold.
+  def self.prep_groups(product)
+    product.option_groups.select do |g|
+      g.multiple? && !SALE_SLOTS.include?(g.name.to_s.strip.downcase) && !g.name.to_s.strip.casecmp?("pan")
+    end
+  end
+
+  # extras: the picked choices of prep_groups; nil = the ones marked by default.
+  def self.piece_amounts(product, bread_choice = nil, extras = nil)
     picks = []
     if bread_choice
       picks << Costing::RecipeCost::Pick.new(option_group_name: bread_choice.option_group.name,
                                              choice_name: bread_choice.name, option_choice: bread_choice, quantity: 1)
+    end
+    extras ||= prep_groups(product).flat_map { |g| g.option_choices.select { |c| c.default_selected && c.available } }
+    extras.each do |c|
+      picks << Costing::RecipeCost::Pick.new(option_group_name: c.option_group.name, choice_name: c.name, option_choice: c, quantity: 1)
     end
     item = Costing::RecipeCost::Item.new(product: product, quantity: 1, chosen_options: picks,
                                          removed_ingredients: [], extras: [])
@@ -139,10 +168,26 @@ class Production < ApplicationRecord
                             *NOTE_PREFIXES.map { |p| "#{p} ##{id}:%" })
   end
 
+  def extra_choices
+    ids = Array(extra_choice_ids).map(&:to_i)
+    ids.empty? ? [] : OptionChoice.unscoped.where(id: ids).includes(:option_group).order(:position, :id).to_a
+  end
+
+  # "Baguette · sin Jitomate": what was left out of the prep groups.
+  def detail_text
+    parts = [ bread_choice&.name ]
+    if extra_choice_ids
+      chosen = Array(extra_choice_ids).map(&:to_i)
+      left_out = product ? self.class.prep_groups(product).flat_map(&:option_choices).reject { |c| chosen.include?(c.id) } : []
+      parts << left_out.map { |c| "sin #{c.name.downcase}" }.join(", ").presence
+    end
+    parts.compact.join(" · ")
+  end
+
   def label
     if sandwich?
-      bread = bread_choice ? " (#{bread_choice.name})" : ""
-      "#{product&.name} × #{quantity}#{bread}"
+      detail = detail_text
+      "#{product&.name} × #{quantity}#{" (#{detail})" if detail.present?}"
     else
       "#{output_ingredient&.name} #{fmt(grams)} g"
     end
@@ -155,7 +200,8 @@ class Production < ApplicationRecord
   private
 
   def apply_sandwich!
-    self.class.piece_amounts(product, bread_choice).each do |ingredient, amount|
+    extras = extra_choice_ids.nil? ? nil : extra_choices
+    self.class.piece_amounts(product, bread_choice, extras).each do |ingredient, amount|
       used = amount.to_d * quantity
       next unless used.positive?
       ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
@@ -207,11 +253,17 @@ class Production < ApplicationRecord
     end
   end
 
+  def extras_are_valid
+    return if extra_choice_ids.nil? || product.nil?
+    allowed = self.class.prep_groups(product).flat_map(&:option_choices).map(&:id)
+    errors.add(:base, "Esa verdura no es de este sándwich") if (Array(extra_choice_ids).map(&:to_i) - allowed).any?
+  end
+
   def aderezo_has_recipe
     if output_ingredient.nil?
       errors.add(:base, "Elige el aderezo")
-    elsif PreparationLine.where(output_ingredient_id: output_ingredient.id).none?
-      errors.add(:base, "#{output_ingredient.name} no tiene receta: en Matriz presiona \"Actualizar recetas\"")
+    elsif !self.class.aderezos.exists?(output_ingredient.id)
+      errors.add(:base, "#{output_ingredient.name} no es un aderezo para preparar: agrégalo al grupo Aderezo del sándwich en Productos")
     end
   end
 end

@@ -1916,7 +1916,44 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   border-bottom: 1px solid rgba(43, 26, 16, .04);
 }
 .ochoice:last-child { border-bottom: 0; }
+.ochoices .ochoice { grid-template-columns: 1fr 110px 76px 52px 52px; }
+.ochoices .ochoice > .ochoice-flag,
+.ochoices .ochoice > .ochoice-avail,
+.ochoices .ochoice > .ochoice-del { justify-self: center; }
+.ochoice--head { padding: 0 0 4px; border-bottom: 1px solid rgba(43, 26, 16, .1); }
+.ochoice--head span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-mute); }
+.ochoice--head span:not(:first-child) { text-align: center; }
+.ochoices .ochoice-avail > span:not(.ochoice-avail-txt) { display: none; }
+.ogroup-explain { margin: -4px 0 0; font-size: 12px; color: var(--ink-mute); }
 .ochoice--new { opacity: .7; }
+.ochoice-ing { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-mute); }
+.ochoice-ing select { max-width: 260px; font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(43, 26, 16, .16); background: var(--paper); color: var(--coffee); }
+.ochoice-ing small { color: var(--ink-soft); }
+/* Stock: archived insumos with "Reactivar" */
+.insumos-archived { margin-top: 28px; border-top: 1px solid rgba(43, 26, 16, .1); padding-top: 14px; }
+.insumos-archived summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); }
+.insumos-archived summary small { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(43, 26, 16, .08); text-align: center; font-size: 12px; }
+.insumos-archived-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.insumos-archived-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(43, 26, 16, .06); }
+.insumos-archived-list form { margin: 0; }
+.insumos-archived-name { display: grid; font-size: 14px; color: var(--coffee); }
+.insumos-archived-name small { font-size: 12px; color: var(--ink-mute); }
+/* Receta (read-only, from Matriz) */
+.recipe-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.recipe-row { display: grid; grid-template-columns: 1fr 110px 150px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(43, 26, 16, .06); font-size: 14px; color: var(--coffee); }
+.recipe-row:last-child { border-bottom: 0; }
+.recipe-name { display: grid; gap: 2px; font-weight: 500; }
+.recipe-slot { font-size: 12px; font-weight: 400; color: var(--terracotta-dark); }
+.recipe-qty { font-family: Georgia, serif; text-align: right; }
+.recipe-stock { text-align: right; font-size: 12px; color: var(--ink-mute); }
+.recipe-low { color: #c0392b; font-weight: 600; }
+.recipe-row--off .recipe-name, .recipe-row--off .recipe-qty { color: var(--ink-mute); text-decoration: line-through; }
+.recipe-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.recipe-badge--off { background: rgba(192, 57, 43, .12); color: #c0392b; }
+.recipe-alert { margin: 0; padding: 10px 14px; border-left: 4px solid #c0392b; border-radius: 10px; background: rgba(192, 57, 43, .07); font-size: 13px; color: var(--coffee); }
+@media (max-width: 600px) { .recipe-row { grid-template-columns: 1fr auto; } .recipe-stock { grid-column: 1 / -1; text-align: left; } }
+.ogroup-add-insumo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(43, 26, 16, .14); font-size: 13px; color: var(--ink-soft); }
+.ogroup-add-insumo select { flex: 1 1 200px; max-width: 300px; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .16); background: var(--paper); color: var(--coffee); }
 .ochoice-name {
   border: 0;
   background: transparent;
@@ -1997,6 +2034,9 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .ogroup-del:hover { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; }
 
 @media (max-width: 960px) {
+  .ochoices .ochoice { grid-template-columns: 1fr auto auto auto; }
+  .ochoice--head { display: none; }
+  .ochoices .ochoice-avail > span:not(.ochoice-avail-txt) { display: inline; }
   .stock { grid-template-columns: 1fr; }
   .stock-create { position: static; }
   .pshow { grid-template-columns: 1fr; }
@@ -4331,6 +4371,81 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .cname-foot { padding: 14px 24px 20px; justify-content: flex-end; display: flex; }
 .cname-submit { min-width: 200px; }
 
+/* Agregar efectivo a caja: source tiles + amount */
+.dep-dialog { width: min(420px, 92vw); }
+.dep-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px 22px 12px; overflow-x: hidden; }
+.dep-body, .dep-body * { box-sizing: border-box; }
+.dep-sources { min-inline-size: 0; min-width: 0; border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dep-sources legend { grid-column: 1 / -1; padding: 0; }
+.dep-source {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 14px 14px 12px;
+  border: 1.5px solid rgba(43, 26, 16, .14);
+  border-radius: 14px;
+  background: var(--paper);
+  cursor: pointer;
+  transition: border-color .12s, background .12s, box-shadow .12s;
+}
+.dep-source input { position: absolute; opacity: 0; pointer-events: none; }
+.dep-source-icon { font-size: 20px; line-height: 1; margin-bottom: 6px; }
+.dep-source-title { font-size: 15px; font-weight: 600; color: var(--coffee); }
+.dep-source-hint { font-size: 12px; color: var(--ink-mute); line-height: 1.3; }
+.dep-source:hover { border-color: rgba(180, 81, 44, .45); }
+.dep-source:has(input:checked) {
+  border-color: var(--terracotta);
+  background: rgba(180, 81, 44, .07);
+  box-shadow: 0 0 0 3px rgba(180, 81, 44, .12);
+}
+.dep-source:has(input:checked)::after {
+  content: "✓";
+  position: absolute; top: 10px; right: 12px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--terracotta); color: #fff;
+  font-size: 12px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.dep-source:has(input:focus-visible) { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+.dep-field { display: grid; }
+.dep-optional { font-style: normal; text-transform: none; letter-spacing: 0; opacity: .75; margin-left: 4px; }
+.dep-amount {
+  display: flex; align-items: baseline; gap: 6px;
+  background: var(--paper);
+  border: 1.5px solid rgba(43, 26, 16, .14);
+  border-radius: 14px;
+  padding: 10px 16px;
+  transition: border-color .12s, box-shadow .12s;
+}
+.dep-amount:focus-within { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .14); }
+.dep-amount-sign { font-family: Georgia, serif; font-size: 26px; color: var(--ink-mute); }
+.dep-amount-input {
+  flex: 1; min-width: 0; width: 100%;
+  border: 0; outline: none; background: transparent;
+  font-family: Georgia, serif; font-size: 34px; color: var(--coffee);
+  text-align: right;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.dep-amount-input::-webkit-outer-spin-button,
+.dep-amount-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.dep-reason { width: 100%; font-family: inherit; font-size: 15px; padding: 12px 14px; }
+.dep-submit { width: 100%; }
+.dep-body { align-content: start; }
+/* Phones: keep it a floating sheet, not the full-screen modal other dialogs use */
+@media (max-width: 760px) {
+  .cmz.dep-dialog {
+    width: min(420px, 94vw); max-width: 94vw;
+    height: auto; max-height: 92dvh;
+    inset: auto; top: auto; left: 50%; right: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    border-radius: 20px;
+  }
+  .dep-dialog .cmz-form { height: auto; max-height: 92dvh; }
+  .dep-dialog .cmz-foot { display: flex; }
+}
+@media (max-width: 360px) { .dep-sources { grid-template-columns: 1fr; } }
+
 /* =========================================================
    CASH PAYMENT · modal with quick-pick amounts + change
    ========================================================= */
@@ -4936,6 +5051,8 @@ html, body { overflow-x: hidden; }
 .pruebas-table th, .pruebas-table td { padding: 10px 8px; text-align: left; border-bottom: 1px solid rgba(43, 26, 16, .08); }
 .pruebas-table th { color: var(--ink-mute); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .pruebas-empty { color: var(--ink-mute); font-size: 13px; margin: 0; }
+.pruebas-mods { color: var(--ink-mute); font-size: 12px; }
+.cmz-courtesy-label { color: var(--ink-mute); font-weight: 400; }
 
 .pend-head-right { display: flex; align-items: center; gap: 16px; }
 .pend-done-all-btn {
@@ -5324,6 +5441,32 @@ html, body { overflow-x: hidden; }
 }
 .caja-reparto-hint--ok    { color: #4e7c3a; }
 .caja-reparto-hint--error { color: #c0392b; }
+.caja-reparto-reason {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(180, 81, 44, .45);
+  border-left: 4px solid var(--terracotta);
+  border-radius: 12px;
+  background: rgba(180, 81, 44, .06);
+}
+.caja-reparto-reason[hidden] { display: none; }
+.caja-reparto-reason-label { font-size: 14px; font-weight: 600; color: var(--terracotta-dark); }
+.caja-reparto-reason-label em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ink-mute); margin-left: 6px; }
+.caja-reparto-reason-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--paper);
+  border: 1px solid rgba(43, 26, 16, .16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--coffee);
+  resize: vertical;
+}
+.caja-reparto-reason-input:focus { outline: none; border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .14); }
 .caja-detail-reparto { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 @media (max-width: 900px) {
   .caja-reparto-grid { grid-template-columns: repeat(2, 1fr); }
@@ -5395,6 +5538,7 @@ html, body { overflow-x: hidden; }
 .prov-method-option { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid rgba(59,36,21,.15); border-radius: 999px; background: #fff; color: var(--coffee); font-size: 15px; cursor: pointer; }
 .prov-method-option:has(input:checked) { border-color: var(--terracotta); background: #f6e3d3; font-weight: 600; }
 .prov-method-option input { width: auto; padding: 0; border: 0; accent-color: var(--terracotta); }
+.prep-sub { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-mute); margin-left: 6px; }
 
 .ven-orders { margin: 10px 0 22px; }
 .ven-method { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eee3d6; color: var(--coffee); }
@@ -5817,6 +5961,10 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .sell-main--done { border-style: solid; font-size: 14px; color: var(--ink-soft); }
 .sell-main--done a { color: var(--terracotta); font-weight: 600; }
 .sell-main--done small { color: var(--ink-mute); }
+.sell-main-product { display: grid; gap: 6px; justify-items: start; }
+.sell-main-options { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+.sell-main-options span { color: var(--ink-mute); }
+.sell-main--done a.sell-main-edit { font-weight: 500; font-size: 13px; }
 
 /* ---------- Main: ☰ + logo + pedido + botones en un solo renglón ---------- */
 .pos-top--compact .pos-top-row {
@@ -5858,3 +6006,8 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .retiro-anulado td:last-child { text-decoration: none; }
 .retiro-anulado-tag { font-size: 12px; color: var(--ink-mute); font-style: italic; white-space: nowrap; }
 .retiro-anular-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+
+/* ---------- Métricas: estimación de stock ---------- */
+.met-block [hidden] { display: none !important; }
+.met-row--sin_datos td { color: var(--ink-mute); }
+.met-block .stock-filters { position: static; margin-bottom: 12px; }

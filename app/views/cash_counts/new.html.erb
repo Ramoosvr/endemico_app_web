@@ -138,6 +138,13 @@
           <p class="caja-reparto-hint" data-corte-sobre-target="hint">
             Escribe el efectivo total que hay en caja (ya sin lo pagado a proveedores). Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
           </p>
+          <label class="caja-reparto-reason" data-corte-sobre-target="reasonBox" hidden>
+            <span class="caja-reparto-reason-label">✍️ ¿Por qué no cuadra? <em>obligatorio para guardar así</em></span>
+            <%= f.text_area :sobre_reason, rows: 2, minlength: 5,
+                  placeholder: "ej. se dejó más en caja porque habrá un pago a proveedor",
+                  class: "caja-reparto-reason-input",
+                  data: { corte_sobre_target: "reason" } %>
+          </label>
         </section>
 
         <section class="caja-sold-section">
@@ -164,7 +171,7 @@
 
       <div class="caja-notes">
         <%= f.label :notes, "Notas", class: "caja-notes-label" %>
-        <%= f.text_area :notes, rows: 2, placeholder: "Si algo no cuadra (sobre o stock), explica aquí por qué y se guarda así", class: "caja-notes-input" %>
+        <%= f.text_area :notes, rows: 2, placeholder: "Comentarios del turno; si el stock no cuadra, explica aquí por qué", class: "caja-notes-input" %>
       </div>
 
       <footer class="caja-foot">

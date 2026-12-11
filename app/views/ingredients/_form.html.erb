@@ -1,7 +1,7 @@
 <%= form_with model: ingredient, url: url, method: (ingredient.persisted? ? :patch : :post), local: true, class: "insumo-form" do |f| %>
   <% if ingredient.errors.any? %>
     <div class="pos-flash pos-flash--error">
-      <%= ingredient.errors.full_messages.to_sentence %>
+      <%= ingredient.errors.map { |e| e.type == :taken ? e.message : e.full_message }.to_sentence %>
     </div>
   <% end %>
 
@@ -11,13 +11,10 @@
   </label>
 
   <label class="insumo-field">
-    <span>Sección (como en Matriz)</span>
-    <%= f.text_field :section, list: "insumo-sections", placeholder: "ej. LECHES Y LÁCTEOS" %>
-    <datalist id="insumo-sections">
-      <% Ingredient.active.where.not(section: nil).distinct.pluck(:section).each do |sec| %>
-        <option value="<%= sec %>"></option>
-      <% end %>
-    </datalist>
+    <span>Sección en Matriz</span>
+    <% sections = Ingredient.matriz_sections %>
+    <% sections |= [ ingredient.section ] if ingredient.section.present? %>
+    <%= f.select :section, sections, { include_blank: "Elige la sección" }, required: ingredient.new_record? %>
   </label>
 
   <label class="insumo-field">
@@ -68,7 +65,18 @@
     <div class="sell-main sell-main--done">
       <strong>Se vende en Main como:</strong>
       <% sold.each do |p| %>
-        <%= link_to "#{p.name} · $#{format('%.2f', p.price)}", edit_product_path(p) %>
+        <div class="sell-main-product">
+          <%= link_to "#{p.name} · $#{format('%.2f', p.price)}", product_path(p) %>
+          <% if p.option_groups.any? %>
+            <ul class="sell-main-options">
+              <% p.option_groups.each do |og| %>
+                <li><span><%= og.name %>:</span> <%= og.option_choices.map(&:name).join(", ").presence || "sin opciones" %></li>
+              <% end %>
+            </ul>
+          <% end %>
+          <%= link_to (p.option_groups.any? ? "Editar opciones" : "Agregar opciones (ej. tipo de pan)"),
+                product_path(p, anchor: "opciones"), class: "insumo-btn sell-main-edit" %>
+        </div>
       <% end %>
       <small>Cada venta descuenta 1 <%= ingredient.unit %> de este insumo.</small>
     </div>

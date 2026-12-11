@@ -26,6 +26,9 @@
       <%= link_to produccion_path, class: "pos-pruebas-btn" do %>
         🥪 Preparación
       <% end %>
+      <button type="button" class="pos-withdraw-btn" onclick="document.getElementById('deposit-dialog').showModal()">
+        💵 Agregar a caja
+      </button>
       <% if admin? %>
         <button type="button" class="pos-withdraw-btn" onclick="document.getElementById('withdraw-dialog').showModal()">
           💰 Retiro de caja
@@ -43,6 +46,48 @@
   <% if flash[:alert] %>
     <div class="pos-flash pos-flash--error"><%= flash[:alert] %></div>
   <% end %>
+
+  <dialog id="deposit-dialog" class="cmz cname-dialog dep-dialog">
+    <%= form_with url: cash_deposit_path, method: :post, local: true, class: "cmz-form cname-form" do %>
+      <header class="cmz-head">
+        <h2 class="cmz-title">Agregar efectivo a caja</h2>
+        <button type="button" class="cmz-close" onclick="document.getElementById('deposit-dialog').close()" aria-label="Cerrar">×</button>
+      </header>
+      <div class="cmz-body cname-body dep-body">
+        <fieldset class="dep-sources">
+          <legend class="cname-label">¿De dónde viene?</legend>
+          <label class="dep-source">
+            <input type="radio" name="source" value="externo" checked>
+            <span class="dep-source-icon" aria-hidden="true">💵</span>
+            <span class="dep-source-title">Externo</span>
+            <span class="dep-source-hint">Entra dinero nuevo</span>
+          </label>
+          <label class="dep-source">
+            <input type="radio" name="source" value="sobres">
+            <span class="dep-source-icon" aria-hidden="true">✉️</span>
+            <span class="dep-source-title">De los sobres</span>
+            <span class="dep-source-hint">Se descuenta de sobres</span>
+          </label>
+        </fieldset>
+
+        <label class="dep-field">
+          <span class="cname-label">Monto</span>
+          <span class="dep-amount">
+            <span class="dep-amount-sign" aria-hidden="true">$</span>
+            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required autofocus class="dep-amount-input">
+          </span>
+        </label>
+
+        <label class="dep-field">
+          <span class="cname-label">Motivo <em class="dep-optional">opcional</em></span>
+          <input type="text" name="reason" placeholder="ej. cambio, fondo extra…" class="cname-input dep-reason">
+        </label>
+      </div>
+      <footer class="cmz-foot cname-foot">
+        <button type="submit" class="auth-button cname-submit dep-submit">Agregar a caja</button>
+      </footer>
+    <% end %>
+  </dialog>
 
   <% if admin? %>
     <dialog id="withdraw-dialog" class="cmz cname-dialog">

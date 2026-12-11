@@ -138,6 +138,21 @@
           </div>
         <% end %>
       <% end %>
+
+      <% if @archived.any? %>
+        <details class="insumos-archived">
+          <summary>Archivados <small><%= @archived.size %></small> · no se descuentan; reactívalos si los vuelves a usar</summary>
+          <ul class="insumos-archived-list">
+            <% @archived.each do |ing| %>
+              <li>
+                <span class="insumos-archived-name"><%= ing.name %> <small><%= ing.section_label %> · archivado <%= ing.archived_at.in_time_zone.strftime("%d/%m") %></small></span>
+                <%= button_to "Reactivar", reactivar_ingredient_path(ing), method: :post, class: "insumo-btn",
+                      data: { turbo_confirm: "¿Reactivar #{ing.name}? Vuelve a contar en recetas y ventas." } %>
+              </li>
+            <% end %>
+          </ul>
+        </details>
+      <% end %>
     </section>
 
     <aside class="insumos-form">

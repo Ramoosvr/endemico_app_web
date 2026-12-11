@@ -19,8 +19,7 @@ module Catalog
       raise ArgumentError, "pon el precio de venta para Main" unless amount&.positive?
       kind, subkind, = SECTIONS.fetch(section.to_s) { raise ArgumentError, "elige en qué sección de Main va" }
 
-      title = (name.to_s.strip.presence || ingredient.name.to_s.strip)
-      title = title[0].upcase + title[1..].to_s
+      title = display_name(name.to_s.strip.presence || ingredient.name)
 
       Product.transaction do
         product = Product.active.find_by("LOWER(TRIM(name)) = ?", title.downcase) || Product.new(name: title, stock: 999)
@@ -34,10 +33,41 @@ module Catalog
       end
     end
 
-    # Products that are this insumo resold as is (a 1-line recipe of it).
-    def products_for(ingredient)
-      ids = RecipeLine.where(ingredient_id: ingredient.id).pluck(:product_id)
-      Product.active.where(id: ids).select { |p| p.recipe_lines.size == 1 }
+    # Products that are this insumo resold as is (a 1-line recipe of it). A
+    # line with a slot (Pan dulce: "Pan" → the chosen bread) doesn't count.
+    def products_for(ingredient, scope: Product.active)
+      ids = RecipeLine.where(ingredient_id: ingredient.id, slot: [ nil, "" ]).pluck(:product_id)
+      scope.where(id: ids).select { |p| p.recipe_lines.size == 1 }
+    end
+
+    # The insumo changed in Stock (or from Matriz): its product in Main follows.
+    # - Renamed: the product takes the new name. Its recipe line is marked
+    #   from_pos so a Matriz sheet still listing the old name doesn't strip it.
+    # - Archived: the product leaves Main. Unarchived: it comes back.
+    def sync_from(ingredient, renamed:, archive_changed:)
+      if archive_changed
+        if ingredient.archived?
+          products_for(ingredient).each { |p| p.update!(active: false) }
+        else
+          products_for(ingredient, scope: Product.where(active: false)).each { |p| p.update!(active: true) }
+        end
+      end
+      return unless renamed && !ingredient.archived?
+
+      title = display_name(ingredient.name)
+      products_for(ingredient).each do |p|
+        next if p.name == title
+        next if Product.active.where.not(id: p.id).exists?([ "LOWER(TRIM(name)) = ?", title.downcase ])
+        p.update!(name: title)
+        p.recipe_lines.update_all(from_pos: true)
+      end
+    end
+
+    # "PAN DULCE" -> "Pan dulce"; "agua de coco" -> "Agua de coco".
+    def display_name(raw)
+      s = raw.to_s.strip.squeeze(" ")
+      s = s.downcase if s.match?(/\p{L}/) && s == s.upcase
+      s.empty? ? s : s[0].upcase + s[1..]
     end
   end
 end

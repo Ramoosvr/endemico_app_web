@@ -12,6 +12,18 @@ class OptionChoice < ApplicationRecord
 
   scope :ordered, -> { order(:position, :id) }
 
+  # Choice name for an insumo picked into a group. In an Aderezo group the
+  # word in front goes ("Aderezo de ajo" -> "Ajo"); otherwise the insumo name
+  # stays ("Pan de caja" in "Pan" stays "Pan de caja").
+  def self.name_from_insumo(insumo_name, group_name)
+    name = insumo_name.to_s.strip.squeeze(" ")
+    group = group_name.to_s.strip.match?(/\Aaderezo/i) ? "aderezos?" : "(?!)"
+    short = name.sub(/\A#{group}\s+(de\s+|del\s+)?/i, "")
+    short = name if short.blank?
+    short = short.downcase if short == short.upcase
+    short[0].upcase + short[1..]
+  end
+
   # What a size costs us minus the product's cost; 0 without a size cost.
   def self.staff_size_delta(product, choice)
     return 0.to_d if choice.fixed_cost.nil?
