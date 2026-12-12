@@ -48,3 +48,9 @@ No debería pasar: el stock se tiene que cuidar. Si pasa:
 - Las funciones de Supabase (pos-orders, pos-loyalty) solo se publican cuando Diego lo pide con sus palabras.
 - Nada se prueba en el POS en vivo con ventas reales. Se prueba en la copia de prueba (`~/Developer/ENDEMICO-POS-prueba-app`).
 - Stripe sigue en modo de prueba hasta antes de subir la app a la App Store.
+
+## 8. Modo pruebas (antes de lanzar la app)
+- ✅ pos-orders tiene `TEST_ONLY = true`: solo el POS que manda el header `x-pos-test: 1` recibe y maneja pedidos de la app. Es el POS de prueba de la Mac, que lo manda con `APP_TEST_POS=1` desde `local/arrancar-prueba-app.sh`.
+- ✅ El POS de la cafetería (live) ve la bandeja vacía y no se lleva pedidos de prueba. Sellos, saldo y precios siguen funcionando.
+- 📝 Al lanzar la app: poner `TEST_ONLY = false` en pos-orders y volver a publicarla, con el OK de Diego.
+- Historial: el 12 dic 2026 live registró los pedidos de prueba #14 y #15 (ventas 811 y 812). Se anularon en live sin merma, con respaldo previo.
