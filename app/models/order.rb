@@ -14,6 +14,7 @@ class Order < ApplicationRecord
   SPLIT_METHODS = %w[efectivo tarjeta dolares].freeze
 
   belongs_to :user
+  belongs_to :barista, optional: true
   belongs_to :refunded_by_user, class_name: "User", optional: true
   belongs_to :payment_method_changed_by_user, class_name: "User", optional: true
   has_many :order_items, -> { order(:id) }, dependent: :destroy, inverse_of: :order

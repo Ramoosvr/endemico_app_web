@@ -6,12 +6,16 @@
   pending = pending_orders_count
   app_on  = AppLink::Client.configured?
   app_count = app_on ? app_orders_count : 0
+  # Una entrada es [label, path, key] o un grupo desplegable
+  # { group: "Nombre", key: :clave, items: [[label, path, key], ...] }.
   links = [
     [ "Main",         main_path,           :main ],
-    [ "Baristas",     baristas_path,       :baristas ],
-    [ "Pedido",       pedido_path,         :pedido ],
+    { group: "Baristas", key: :baristas_group, items: [
+      [ "Cortesías", baristas_path, :baristas ],
+      [ "Pedido",    pedido_path,   :pedido ]
+    ] },
     [ "Pendientes",   pendientes_path,     :pendientes ],
-    ([ "Pedidos app", app_orders_path, :app_orders ] if app_on),
+    ([ "App", app_orders_path, :app_orders ] if app_on),
     [ "Caja",         new_cash_count_path, :caja ],
     [ "Pruebas",      pruebas_path,        :pruebas ],
     [ "Merma",        merma_path,          :merma ],
@@ -54,12 +58,25 @@
   </div>
 
   <nav class="fnav-links">
-    <% links.each do |label, path, key| %>
-      <%= link_to path, class: "side-nav-link #{'side-nav-link--active' if active == key}",
+    <% nav_link = lambda do |label, path, key, sub = false| %>
+      <%= link_to path, class: "side-nav-link #{'fnav-sublink' if sub} #{'side-nav-link--active' if active == key}",
             aria: (active == key ? { current: "page" } : {}) do %>
         <span><%= label %></span>
         <% if key == :pendientes && pending.positive? %><span class="fnav-badge"><%= pending %></span><% end %>
         <% if key == :app_orders && app_count.positive? %><span class="fnav-badge fnav-badge--app"><%= app_count %></span><% end %>
+      <% end %>
+    <% end %>
+    <% links.each do |entry| %>
+      <% if entry.is_a?(Hash) %>
+        <%# Grupo desplegable: se abre solo si estás en una de sus páginas. %>
+        <details class="fnav-group" <%= "open" if entry[:items].any? { |_, _, k| k == active } %>>
+          <summary class="side-nav-link fnav-group-summary"><span><%= entry[:group] %></span></summary>
+          <div class="fnav-group-items">
+            <% entry[:items].each { |label, path, key| nav_link.call(label, path, key, true) } %>
+          </div>
+        </details>
+      <% else %>
+        <% nav_link.call(*entry) %>
       <% end %>
     <% end %>
   </nav>

@@ -6011,3 +6011,57 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .met-block [hidden] { display: none !important; }
 .met-row--sin_datos td { color: var(--ink-mute); }
 .met-block .stock-filters { position: static; margin-bottom: 12px; }
+
+/* ─── Menú ☰: grupos desplegables (Baristas, Procesos) ─── */
+.fnav-group-summary { list-style: none; justify-content: space-between; }
+.fnav-group-summary::-webkit-details-marker { display: none; }
+.fnav-group-summary::after {
+  content: ""; width: 7px; height: 7px; margin-right: 4px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; opacity: .6;
+}
+.fnav-group[open] > .fnav-group-summary::after { transform: rotate(-135deg) translateY(-1px); }
+.fnav-group-items { display: grid; gap: 2px; margin: 2px 0 4px 10px; padding-left: 8px; border-left: 1px solid rgba(43, 26, 16, .12); }
+.fnav-sublink { min-height: 36px; font-size: 13.5px; }
+
+/* ─── Baristas: elegir quién eres ─── */
+.bpick { max-width: 760px; margin: 8px auto 0; display: grid; gap: 20px; }
+.bpick-head { display: grid; gap: 6px; text-align: center; }
+.bpick-title { margin: 0; font-size: 28px; color: var(--coffee); letter-spacing: -.01em; }
+.bpick-sub { margin: 0 auto; max-width: 52ch; color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
+.bpick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.bpick-form { margin: 0; }
+.bpick-btn {
+  width: 100%; min-height: 150px; display: grid; justify-items: center; align-content: center; gap: 6px;
+  padding: 18px 12px; border-radius: 18px; border: 1px solid rgba(43, 26, 16, .1);
+  background: var(--paper); color: var(--coffee); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 0 rgba(43, 26, 16, .04);
+  transition: transform .12s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.bpick-btn:active { transform: scale(.97); }
+.bpick-btn--current { border-color: var(--terracotta); }
+.bpick-initial {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--terracotta); color: #fff; font-size: 22px; font-weight: 700;
+}
+.bpick-btn--none .bpick-initial { background: var(--ink-mute); }
+.bpick-name { font-size: 18px; font-weight: 600; }
+.bpick-left { font-size: 13px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+.bpick-empty { text-align: center; color: var(--ink-soft); }
+.bpick-back { justify-self: center; font-weight: 600; }
+
+/* Banner de barista: quién es y cuántas le quedan */
+.staff-banner-who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.staff-banner-left { font-size: 13px; font-weight: 600; color: #ffd2b0; font-variant-numeric: tabular-nums; }
+.staff-banner-left--none { color: #f6e3d3; opacity: .75; }
+.cart-item-courtesy { color: var(--terracotta); font-weight: 600; }
+
+/* Ajustes > Baristas */
+.bnames { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.bnames-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid rgba(43, 26, 16, .08); }
+.bnames-row--off span { color: var(--ink-mute); text-decoration: line-through; }
+.bnames-row form { margin: 0; }
+.bnames-toggle { border: 0; background: transparent; color: var(--terracotta); font: inherit; font-weight: 600; cursor: pointer; }
+.bnames-add { display: flex; gap: 8px; }
+.bnames-add input[type="text"] { flex: 1; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .15); font: inherit; }

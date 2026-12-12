@@ -1,0 +1,34 @@
+<% content_for :title, "Baristas · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Baristas", active: :baristas, zone: :frontoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="bpick">
+    <header class="bpick-head">
+      <h2 class="bpick-title">¿Quién eres?</h2>
+      <p class="bpick-sub">Cada barista tiene <%= Orders::StaffAllowance::DAILY %> cortesías al día de cualquier cosa del menú, menos sándwiches. Lo demás se cobra al costo.</p>
+    </header>
+
+    <% if @baristas.empty? %>
+      <p class="bpick-empty">No hay baristas dados de alta. Un admin los agrega en Ajustes.</p>
+    <% else %>
+      <div class="bpick-grid">
+        <% @baristas.each do |b| %>
+          <% left = [ Orders::StaffAllowance::DAILY - @used[b], 0 ].max %>
+          <%= button_to choose_barista_path, params: { barista_id: b.id }, method: :post,
+                class: "bpick-btn#{' bpick-btn--none' if left.zero?}#{' bpick-btn--current' if @order.barista_id == b.id}",
+                form: { class: "bpick-form" } do %>
+            <span class="bpick-initial" aria-hidden="true"><%= b.name.first.upcase %></span>
+            <span class="bpick-name"><%= b.name %></span>
+            <span class="bpick-left"><%= left.zero? ? "sin cortesías hoy" : "#{left} gratis hoy" %></span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%= link_to "Volver a clientes", main_path, class: "bpick-back" %>
+  </section>
+</div>

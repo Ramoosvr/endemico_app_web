@@ -15,6 +15,7 @@ Rails.application.routes.draw do
 
   get "main" => "main#index", as: :main
   get "baristas" => "main#baristas", as: :baristas
+  post "baristas/elegir" => "main#choose_barista", as: :choose_barista
 
   get "catalogo/:kind" => "catalogo#show", as: :catalogo, constraints: { kind: /bebida|comida|postre/ }
 
@@ -94,6 +95,8 @@ Rails.application.routes.draw do
 
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
+  post  "ajustes/baristas" => "barista_names#create", as: :ajustes_baristas
+  patch "ajustes/baristas/:id/activa" => "barista_names#toggle", as: :ajustes_barista_toggle
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
   post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 

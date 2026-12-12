@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_030000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -59,6 +59,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+  end
+
+  create_table "baristas", force: :cascade do |t|
+    t.string "name", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_baristas_on_name", unique: true
   end
 
   create_table "cash_counts", force: :cascade do |t|
@@ -284,6 +293,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.text "notes"
     t.string "inventory_status"
     t.string "reward"
+    t.boolean "staff_courtesy", default: false, null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -326,7 +336,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.boolean "loyalty_by_qr", default: false, null: false
     t.json "loyalty_snapshot"
     t.string "loyalty_status"
+    t.integer "barista_id"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
+    t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
@@ -485,6 +497,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   add_foreign_key "order_item_removed_ingredients", "order_items"
   add_foreign_key "order_items", "orders"
   add_foreign_key "order_items", "products"
+  add_foreign_key "orders", "baristas"
   add_foreign_key "orders", "users"
   add_foreign_key "orders", "users", column: "refunded_by_user_id"
   add_foreign_key "preparation_lines", "ingredients"

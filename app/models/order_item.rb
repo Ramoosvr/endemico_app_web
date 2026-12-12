@@ -17,7 +17,8 @@ class OrderItem < ApplicationRecord
     extras_sum  = extras.sum(:extra_price)
     options_sum = chosen_options.sum("extra_price * quantity")
     mods = extras_sum + options_sum
-    total = (unit_price.to_d + mods.to_d) * quantity.to_i
+    # Cortesía de barista: guarda su costo en unit_price y extras, pero no cobra nada.
+    total = staff_courtesy? ? 0.to_d : (unit_price.to_d + mods.to_d) * quantity.to_i
     update!(modifiers_price: mods, line_total: total)
   end
 

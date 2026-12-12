@@ -7,6 +7,11 @@ class ClipPaymentsController < ApplicationController
     if @order.order_items.empty?
       redirect_to main_path, alert: "El carrito está vacío." and return
     end
+    if @order.staff?
+      redirect_to baristas_path, alert: "Elige quién eres antes de cobrar." and return if @order.barista.nil?
+      Orders::StaffAllowance.apply!(@order)
+      redirect_to pedido_path, alert: "No hay nada que cobrar: registra la cortesía." and return if @order.total.to_d.zero?
+    end
 
     clip = ClipPinpad.new
     response = clip.create_payment(amount: @order.total, reference: "endemico-order-#{@order.id}")

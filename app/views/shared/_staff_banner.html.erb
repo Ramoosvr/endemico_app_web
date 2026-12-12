@@ -1,7 +1,26 @@
-<%# Shown while the open order is a barista order (charged at cost). %>
+<%# Pedido de barista: quién es, cuántas cortesías le quedan hoy y que lo demás va al costo. %>
+<%
+  barista = @order.barista
+  left = Orders::StaffAllowance.remaining_for(@order)
+  daily = Orders::StaffAllowance::DAILY
+  in_cart = @order.order_items.select(&:staff_courtesy?).sum(&:quantity)
+%>
 <div class="staff-banner">
-  <strong>Pedido de barista · precio de costo</strong>
-  <span>Cada producto se cobra a lo que nos cuesta; extras y opciones sin cargo.
-    <% if @order.order_items.any? %>Cóbralo o vacíalo para volver a pedidos de clientes.<% else %><%= link_to "Volver a clientes", main_path %><% end %>
-  </span>
+  <% if barista %>
+    <strong class="staff-banner-who">
+      <%= barista.name %>
+      <span class="staff-banner-left<%= ' staff-banner-left--none' if left.zero? %>">
+        <%= if left.positive? then "te #{left == 1 ? 'queda' : 'quedan'} #{left} de #{daily} gratis hoy"
+        elsif in_cart.positive? then "tus cortesías de hoy van en este pedido"
+        else "ya usaste tus #{daily} cortesías de hoy" end %>
+      </span>
+    </strong>
+    <span>
+      Cualquier cosa del menú cuenta como cortesía, menos sándwiches. Lo demás se cobra al costo.
+      <% if @order.order_items.empty? %><%= link_to "No soy #{barista.name}", baristas_path(cambiar: 1) %> · <%= link_to "Volver a clientes", main_path %><% else %>Cóbralo o vacíalo para volver a pedidos de clientes.<% end %>
+    </span>
+  <% else %>
+    <strong>Pedido de barista</strong>
+    <span><%= link_to "Elige quién eres", baristas_path %></span>
+  <% end %>
 </div>
