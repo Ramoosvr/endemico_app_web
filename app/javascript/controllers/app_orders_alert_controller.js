@@ -5,7 +5,10 @@ import { Controller } from "@hotwired/stimulus"
 // Safari en el iPad solo deja sonar audio después de que alguien toca la
 // pantalla, así que el sonido se "despierta" con el primer toque.
 const LAST_KEY = "appOrders:lastNewest"
+const CHIME_AT_KEY = "appOrders:lastChimeAt"
 const INTERVAL_MS = 5000
+// Si un pedido sigue en "Nuevos" (nadie tocó Preparando), vuelve a sonar cada 2 minutos.
+const REMIND_MS = 2 * 60 * 1000
 
 let audioContext = null
 function unlockAudio() {
@@ -66,24 +69,37 @@ export default class extends Controller {
   }
 
   render(data) {
-    if (this.hasBadgeTarget) {
-      this.badgeTarget.textContent = data.in_progress
-      this.badgeTarget.hidden = !(data.in_progress > 0)
-    }
+    this.badgeTargets.forEach((badge) => {
+      badge.textContent = data.in_progress
+      badge.hidden = !(data.in_progress > 0)
+    })
+    this.linkTargets.forEach((link) => link.classList.toggle("appo-waiting", data.waiting > 0))
+
     const newest = data.newest || 0
     const last = Number(localStorage.getItem(LAST_KEY) || 0)
+    const now = Date.now()
+    const lastChimeAt = Number(localStorage.getItem(CHIME_AT_KEY) || 0)
+
     if (newest > last) {
       localStorage.setItem(LAST_KEY, String(newest))
-      chime()
-      if (this.hasLinkTarget) {
-        this.linkTarget.classList.remove("pos-nav-link--ping")
-        void this.linkTarget.offsetWidth
-        this.linkTarget.classList.add("pos-nav-link--ping")
-      }
-      // En la pantalla de pedidos de la app, mostrar el nuevo de una vez.
-      if (window.location.pathname === "/pedidos-app" && !document.querySelector("dialog[open]") && window.Turbo) {
+      this.alert(now)
+      // En las pantallas de pedidos, mostrar el nuevo de una vez.
+      const path = window.location.pathname
+      if ((path === "/pedidos-app" || path === "/pendientes") && !document.querySelector("dialog[open]") && window.Turbo) {
         window.Turbo.visit(window.location.href, { action: "replace" })
       }
+    } else if (data.waiting > 0 && now - lastChimeAt >= REMIND_MS) {
+      this.alert(now)
     }
+  }
+
+  alert(now) {
+    localStorage.setItem(CHIME_AT_KEY, String(now))
+    chime()
+    this.linkTargets.forEach((link) => {
+      link.classList.remove("pos-nav-link--ping")
+      void link.offsetWidth
+      link.classList.add("pos-nav-link--ping")
+    })
   }
 }

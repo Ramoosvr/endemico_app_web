@@ -1,0 +1,98 @@
+<%# "No se puede preparar": ofrecer un cambio (el cliente elige otra cosa en la app,
+    sin cobrar diferencia) o devolver el dinero. %>
+<% can_swap = %w[received preparing].include?(o.app_status) && o.order_items.any? %>
+<% dialog_id = "appo-refund-#{o.id}" %>
+<dialog id="<%= dialog_id %>" class="cmz cname-dialog appo-cant">
+  <header class="cmz-head">
+    <h2 class="cmz-title">No se puede preparar · APP #<%= o.app_order_number %></h2>
+    <button type="button" class="cmz-close" onclick="document.getElementById('<%= dialog_id %>').close()" aria-label="Cerrar">×</button>
+  </header>
+
+  <% if can_swap %>
+    <div class="appo-cant-modes" role="radiogroup" aria-label="¿Qué hacemos?">
+      <label class="appo-cant-mode">
+        <input type="radio" name="appo-mode-<%= o.id %>" value="swap" checked
+               onchange="this.closest('dialog').dataset.mode = 'swap'">
+        <span><strong>🔄 Que el cliente elija otra</strong><small>Él escoge en la app, sin pagar diferencia</small></span>
+      </label>
+      <label class="appo-cant-mode">
+        <input type="radio" name="appo-mode-<%= o.id %>" value="refund"
+               onchange="this.closest('dialog').dataset.mode = 'refund'">
+        <span><strong>💸 Devolver el dinero</strong><small>Se le regresa todo lo que pagó</small></span>
+      </label>
+    </div>
+
+    <%= form_with url: app_order_offer_swap_path(o), method: :post, local: true, class: "cmz-form cname-form appo-cant-swap" do %>
+      <div class="cmz-body cname-body" style="display:grid; gap:14px;">
+        <div style="font-size:14px; color: var(--ink-mute);">
+          <strong><%= o.customer_name %></strong> recibe en la app una disculpa y elige él mismo:
+          otra opción (ej. otra leche) o, si falta la bebida, otra del menú, sin pagar diferencia.
+          Si dice que no, se le devuelve su dinero y la app le regala una bebida. Si no contesta en 10 minutos, solo se le devuelve.
+        </div>
+        <fieldset class="cname-label appo-missing" style="border:0; padding:0; margin:0; display:grid; gap:10px;">
+          <legend style="margin-bottom:6px;">¿Qué falta?</legend>
+          <% first = true %>
+          <% o.order_items.reorder(:id).includes(:product, chosen_options: { option_choice: :option_group }).each do |item| %>
+            <div class="appo-missing-line">
+              <strong><%= item.quantity %>× <%= item.product.name %></strong>
+              <% item.chosen_options.select { |c| AppLink::Menu.app_option_for(c) }.each do |c| %>
+                <label>
+                  <input type="radio" name="target" value="opt:<%= c.id %>" required <%= "checked" if first %>><% first = false %>
+                  Solo <%= c.label %> <small>(el cliente elige otra opción)</small>
+                </label>
+              <% end %>
+              <label>
+                <input type="radio" name="target" value="item:<%= item.id %>" required <%= "checked" if first %>><% first = false %>
+                La bebida completa <small>(el cliente elige otra bebida)</small>
+              </label>
+            </div>
+          <% end %>
+        </fieldset>
+        <label class="cname-label">
+          Motivo (obligatorio, lo ve el cliente)
+          <% if o.app_customer_language.present? %>
+          <span class="appo-lang-hint">📱 El cliente tiene la app en <%= o.app_customer_language == "en" ? "inglés: escribe el motivo en inglés" : "español: escribe el motivo en español" %>.</span>
+        <% end %>
+          <textarea name="reason" rows="2" placeholder="<%= o.app_customer_language == "en" ? "e.g. we ran out of oat milk" : "ej. se acabó la leche de avena" %>" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required oninput="this.form.querySelector('.cname-submit').disabled = this.value.trim().length < <%= Order::REFUND_REASON_MIN %>"></textarea>
+        </label>
+        <p style="margin:0; font-size:13px; color: var(--ink-mute);">Los insumos de esa bebida regresan al stock (no se preparó).</p>
+      </div>
+      <footer class="cmz-foot cname-foot">
+        <button type="button" class="appo-cant-cancel" onclick="this.closest('dialog').close()">Cancelar</button>
+        <button type="submit" class="auth-button cname-submit" disabled>Avisarle al cliente</button>
+      </footer>
+    <% end %>
+  <% end %>
+
+  <%= form_with url: app_order_refund_path(o), method: :post, local: true, class: "cmz-form cname-form appo-cant-refund" do %>
+    <div class="cmz-body cname-body" style="display:grid; gap:14px;">
+      <div style="font-size:14px; color: var(--ink-mute);">
+        Se le devuelven <strong>$<%= format("%.2f", o.app_charged_total) %></strong> a <strong><%= o.customer_name %></strong>
+        (a su tarjeta o a su saldo) y la app le avisa.
+      </div>
+      <% if o.app_status == Order::APP_SWAP_STATUS %>
+        <input type="hidden" name="prepared" value="0">
+      <% else %>
+        <%= render "shared/refund_prepared_choice" %>
+      <% end %>
+      <label class="cname-label">
+        Motivo (obligatorio, lo ve el cliente)
+        <% if o.app_customer_language.present? %>
+          <span class="appo-lang-hint">📱 El cliente tiene la app en <%= o.app_customer_language == "en" ? "inglés: escribe el motivo en inglés" : "español: escribe el motivo en español" %>.</span>
+        <% end %>
+        <textarea name="reason" rows="2" placeholder="<%= o.app_customer_language == "en" ? "e.g. we ran out of oat milk" : "ej. se acabó la leche de avena" %>" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required oninput="this.form.querySelector('.cname-submit').disabled = this.value.trim().length < <%= Order::REFUND_REASON_MIN %>"><%= o.app_swap&.dig("reason") if o.app_status == Order::APP_SWAP_STATUS %></textarea>
+      </label>
+      <% unless admin? %>
+        <label class="cname-label">
+          PIN de autorización (4 dígitos)
+          <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" required
+                 class="cname-input" style="font-size:24px; letter-spacing:12px; text-align:center; font-family:Georgia,serif;" placeholder="••••">
+        </label>
+      <% end %>
+    </div>
+    <footer class="cmz-foot cname-foot">
+      <button type="button" class="appo-cant-cancel" onclick="this.closest('dialog').close()">Cancelar</button>
+        <button type="submit" class="auth-button cname-submit"<%= " disabled" unless o.app_status == Order::APP_SWAP_STATUS && o.app_swap&.dig("reason").to_s.strip.length >= Order::REFUND_REASON_MIN %>>Devolver el dinero</button>
+    </footer>
+  <% end %>
+</dialog>

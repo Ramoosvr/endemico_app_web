@@ -11,6 +11,8 @@ class Order < ApplicationRecord
   ACCEPTED_PAYMENT_METHODS = (PAYMENT_METHODS - %w[transferencia dividido app]).freeze
   SOURCES = %w[pos app].freeze
   APP_STATUSES = %w[received preparing ready completed refunded].freeze
+  # Esperando que el cliente elija otra cosa en la app ("No se puede → ofrecer un cambio").
+  APP_SWAP_STATUS = "swap_offered".freeze
   SPLIT_METHODS = %w[efectivo tarjeta dolares].freeze
 
   belongs_to :user
@@ -28,7 +30,7 @@ class Order < ApplicationRecord
   # Los pedidos de la app tienen su propia pantalla ("Pedidos de la app").
   scope :pending_preparation, -> { where(status: "completed", prepared_at: nil, source: "pos") }
   scope :from_app, -> { where(source: "app") }
-  scope :app_in_progress, -> { from_app.completed.where(app_status: %w[received preparing ready]) }
+  scope :app_in_progress, -> { from_app.completed.where(app_status: %w[received swap_offered preparing ready]) }
   scope :prepared,            -> { where.not(prepared_at: nil) }
 
   def price_for(product)
@@ -126,6 +128,13 @@ class Order < ApplicationRecord
     source == "app"
   end
 
+  # Lo que pagó el cliente en la app. Mientras espera un cambio, la línea que no
+  # se pudo preparar ya no está en el pedido, pero sigue pagada.
+  def app_charged_total
+    swap = app_status == APP_SWAP_STATUS ? (app_swap || {}) : {}
+    total.to_d + swap["unit_price"].to_d * swap["quantity"].to_i
+  end
+
   # Cobro que no se puede editar: terminal Clip o saldo/pago de la app.
   def payment_locked?
     paid_with_clip? || payment_method == "app"
@@ -177,8 +186,10 @@ class Order < ApplicationRecord
 
       note = "Devolución pedido ##{id}#{reason.present? ? ": #{reason.to_s.strip}" : ""}"
       sales = InventoryMovement.where(order_id: id, kind: "venta").includes(:ingredient)
+      # Líneas que ya se regresaron al stock antes (cambio ofrecido en un pedido de la app).
+      returned = InventoryMovement.where(order_id: id, kind: "devolucion").group(:ingredient_id).sum(:quantity)
       sales.group_by(&:ingredient).each do |ingredient, movements|
-        used = movements.sum { |m| -m.quantity.to_d }
+        used = movements.sum { |m| -m.quantity.to_d } - returned.fetch(ingredient.id, 0).to_d
         next unless used.positive?
 
         if prepared
@@ -197,6 +208,29 @@ class Order < ApplicationRecord
         refunded_by_user: user,
         refund_prepared: prepared
       )
+    end
+  end
+
+  # Descuenta inventario de una línea que se agrega a un pedido ya cobrado
+  # (el cambio que eligió el cliente en la app). Igual que complete! por línea.
+  def consume_inventory_for!(item)
+    product = item.product
+    prepared = [ [ product.stock.to_i, 0 ].max, item.quantity.to_i ].min
+    product.update!(stock: [ product.stock.to_i - item.quantity.to_i, 0 ].max)
+    if product.batch_production?
+      consume_batch_ingredients_for(item, prepared)
+    else
+      consume_ingredients_for(item)
+    end
+  end
+
+  # Regresa al stock lo que descontó una línea que no se preparó y se quita del pedido.
+  def return_inventory_for!(item, user:, note:)
+    item.product.update!(stock: item.product.stock.to_i + item.quantity.to_i)
+    InventoryMovement.where(order_item_id: item.id, kind: "venta").includes(:ingredient)
+                     .group_by(&:ingredient).each do |ingredient, movements|
+      used = movements.sum { |m| -m.quantity.to_d }
+      ingredient.apply_movement!(used, kind: "devolucion", order: self, user: user, note: note) if used.positive?
     end
   end
 

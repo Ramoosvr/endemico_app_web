@@ -3,6 +3,14 @@ class PendientesController < ApplicationController
     @orders = Order.pending_preparation
                    .includes(:user, order_items: [ :product, :removed_ingredients, :extras, :chosen_options ])
                    .order(:completed_at)
+    # Los pedidos de la app (ya pagados) salen aquí también, con su propio estilo y botones.
+    @app_orders = if AppLink::Client.configured?
+      Order.app_in_progress
+           .includes(order_items: [ :product, :removed_ingredients, :extras, :chosen_options ])
+           .order(:completed_at)
+    else
+      Order.none
+    end
   end
 
   def mark_prepared

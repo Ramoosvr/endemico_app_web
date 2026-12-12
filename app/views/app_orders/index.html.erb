@@ -34,100 +34,23 @@
        [ "received",  "Nuevos" ],
        [ "preparing", "Preparando" ],
        [ "ready",     "Listos para recoger" ]
-     ]
-     actions = { "received" => "Preparando", "preparing" => "Listo ✓", "ready" => "Entregado" } %>
+     ] %>
 
   <% if @orders.any? %>
     <section class="appo-board">
       <% columns.each do |status, title| %>
-        <% list = @orders.select { |o| o.app_status == status } %>
+        <% list = @orders.select { |o| o.app_status == status || (status == "received" && o.app_status == Order::APP_SWAP_STATUS) } %>
         <div class="appo-col appo-col--<%= status %>">
           <h2 class="appo-col-title"><%= title %> <span><%= list.size %></span></h2>
           <% list.each do |o| %>
-            <article class="pend-card appo-card">
-              <header class="pend-card-head">
-                <div class="pend-card-id">APP #<%= o.app_order_number %></div>
-                <div class="pend-card-customer"><strong><%= o.customer_name %></strong></div>
-                <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
-              </header>
-              <p class="appo-mode appo-mode--<%= o.app_service_mode == "forHere" ? "here" : "togo" %>">
-                <%= o.app_service_mode == "forHere" ? "Para tomar aquí" : "Para llevar" %>
-              </p>
-
-              <ul class="pend-items">
-                <% o.order_items.each do |item| %>
-                  <li class="pend-item">
-                    <div class="pend-item-head">
-                      <strong class="pend-item-qty"><%= item.quantity %>×</strong>
-                      <span class="pend-item-name"><%= item.product.name %></span>
-                    </div>
-                    <% mods = item.modifier_lines %>
-                    <% if mods.any? %>
-                      <ul class="pend-item-mods">
-                        <% mods.each do |m| %><li><%= m %></li><% end %>
-                      </ul>
-                    <% end %>
-                    <% if item.notes.present? %>
-                      <p class="pend-item-note">📝 <%= item.notes %></p>
-                    <% end %>
-                  </li>
-                <% end %>
-              </ul>
-
-              <footer class="pend-card-foot">
-                <span class="pend-card-total">
-                  $<%= format("%.2f", o.total) %> · pagado en la app
-                  <% if admin? && o.app_price_diff.to_d.nonzero? %>
-                    <small class="pend-pay-changed">(precio distinto al POS por $<%= format("%.2f", o.app_price_diff) %>)</small>
-                  <% end %>
-                </span>
-                <div class="pend-card-foot-actions">
-                  <% if status != "ready" %>
-                    <button type="button" class="pend-refund-btn"
-                            onclick="document.getElementById('appo-refund-<%= o.id %>').showModal()">
-                      No se puede
-                    </button>
-                  <% end %>
-                  <%= button_to actions[status], app_order_advance_path(o), method: :post,
-                        class: "pend-done-btn appo-next appo-next--#{status}", form: { style: "display:inline" } %>
-                </div>
-              </footer>
-            </article>
+            <%= render "app_orders/card", o: o %>
           <% end %>
         </div>
       <% end %>
     </section>
 
     <% @orders.reject { |o| o.app_status == "ready" }.each do |o| %>
-      <dialog id="appo-refund-<%= o.id %>" class="cmz cname-dialog">
-        <%= form_with url: app_order_refund_path(o), method: :post, local: true, class: "cmz-form cname-form" do %>
-          <header class="cmz-head">
-            <h2 class="cmz-title">No se puede preparar · APP #<%= o.app_order_number %></h2>
-            <button type="button" class="cmz-close" onclick="document.getElementById('appo-refund-<%= o.id %>').close()" aria-label="Cerrar">×</button>
-          </header>
-          <div class="cmz-body cname-body" style="display:grid; gap:14px;">
-            <div style="font-size:14px; color: var(--ink-mute);">
-              Se le devuelven <strong>$<%= format("%.2f", o.total) %></strong> a <strong><%= o.customer_name %></strong>
-              (a su tarjeta o a su saldo) y la app le avisa.
-            </div>
-            <%= render "shared/refund_prepared_choice" %>
-            <label class="cname-label">
-              Motivo (obligatorio, lo ve el cliente)
-              <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
-            </label>
-            <% unless admin? %>
-              <label class="cname-label">
-                PIN de autorización (4 dígitos)
-                <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" required
-                       class="cname-input" style="font-size:24px; letter-spacing:12px; text-align:center; font-family:Georgia,serif;" placeholder="••••">
-              </label>
-            <% end %>
-          </div>
-          <footer class="cmz-foot cname-foot">
-            <button type="submit" class="auth-button cname-submit">Devolver el dinero</button>
-          </footer>
-        <% end %>
-      </dialog>
+      <%= render "app_orders/refund_dialog", o: o %>
     <% end %>
   <% else %>
     <div class="pend-empty">
