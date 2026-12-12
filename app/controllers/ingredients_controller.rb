@@ -1,15 +1,12 @@
 class IngredientsController < ApplicationController
   before_action :require_admin!
-  before_action :set_ingredient, only: [ :edit, :update, :destroy, :compra ]
+  before_action :set_ingredient, only: [ :edit, :update, :destroy, :compra, :reactivar ]
 
   def index
     respond_to do |format|
       format.html do
         load_index
         @new_ingredient = Ingredient.new(unit: "pza", category: "otros")
-
-        @valuation = Inventory::Valuation.call(@ingredients.to_a)
-        @below_min_count = @ingredients.count(&:below_min?)
       end
       format.json do
         render json: Ingredient.ordered.select(:id, :name)
@@ -39,7 +36,8 @@ class IngredientsController < ApplicationController
     @ingredient = Ingredient.new(ingredient_params.except(:stock))
     initial = number(ingredient_params[:stock])
     @ingredient.initial_stock = initial if initial && @ingredient.initial_stock.to_d.zero?
-    if @ingredient.save
+    apply_matriz_section(@ingredient)
+    if @ingredient.errors.none? && @ingredient.save
       @ingredient.apply_movement!(initial, kind: "compra", user: current_user, note: "Alta en el POS") if initial&.nonzero?
       redirect_after_save("Insumo creado.")
     else
@@ -58,6 +56,9 @@ class IngredientsController < ApplicationController
   def update
     attrs = ingredient_params
     counted = number(attrs.delete(:stock))
+    if attrs[:section].present? && attrs[:section] != @ingredient.section
+      attrs[:section_position] = Ingredient.active.where(section: attrs[:section]).minimum(:section_position)
+    end
     if @ingredient.update(attrs)
       if counted && counted != @ingredient.stock.to_d
         @ingredient.apply_movement!(counted - @ingredient.stock.to_d, kind: "ajuste", user: current_user,
@@ -84,8 +85,21 @@ class IngredientsController < ApplicationController
 
   # Archive, never delete: sales and mermas keep pointing to it.
   def destroy
+    sold = Catalog::SellIngredient.products_for(@ingredient).map(&:name)
     @ingredient.update!(archived_at: Time.current)
-    redirect_to ingredients_path, notice: "#{@ingredient.name} archivado."
+    extra = sold.any? ? " También se quitó de Main: #{sold.to_sentence}." : ""
+    redirect_to ingredients_path, notice: "#{@ingredient.name} archivado.#{extra}"
+  end
+
+  # Brings an archived insumo back: it counts again in recipes and sales.
+  # "Lechuga (archivado 43)" gets its name back when no active one has it.
+  def reactivar
+    base = @ingredient.name.sub(/\s*\(archivado \d+\)\z/, "")
+    name = Ingredient.active.where.not(id: @ingredient.id).where("LOWER(name) = ?", base.downcase).exists? ? @ingredient.name : base
+    @ingredient.update!(archived_at: nil, name: name)
+    redirect_to ingredients_path, notice: "#{@ingredient.name} reactivado. Revisa su stock con “entrada / editar”."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to ingredients_path, alert: "No se pudo reactivar: #{e.record.errors.map(&:message).to_sentence}"
   end
 
   def actualizar_recetas
@@ -120,10 +134,15 @@ class IngredientsController < ApplicationController
     redirect_to edit_ingredient_path(@ingredient), alert: "#{message} Pero no se pudo poner en Main: #{e.message}."
   end
 
+  # Everything index.html.erb needs, also when "Crear insumo" fails and the
+  # page is shown again with the error.
   def load_index
     @ingredients = Ingredient.by_section
     @ingredients_by_section = @ingredients.group_by(&:section_label)
     @sections = Ingredient.active.where.not(section: nil).order(:section_position).distinct.pluck(:section)
+    @archived = Ingredient.archived.order(archived_at: :desc).limit(100)
+    @valuation = Inventory::Valuation.call(@ingredients.to_a)
+    @below_min_count = @ingredients.count(&:below_min?)
   end
 
   def set_ingredient
@@ -133,6 +152,21 @@ class IngredientsController < ApplicationController
   def ingredient_params
     params.require(:ingredient).permit(:name, :unit, :stock, :min_stock, :cost_per_unit, :supplier, :category,
                                        :section, :brand, :package_size, :package_unit, :package_count, :package_price)
+  end
+
+  # Diego (10/12): todo insumo nuevo debe elegir una sección de Matriz, para
+  # que la hoja lo ponga en su lugar (si no, la sincronización lo repetía).
+  def apply_matriz_section(ingredient)
+    sections = Ingredient.matriz_sections
+    return if sections.empty?
+
+    chosen = sections.find { |s| s.casecmp?(ingredient.section.to_s.strip) }
+    if chosen
+      ingredient.section = chosen
+      ingredient.section_position = Ingredient.active.where(section: chosen).minimum(:section_position)
+    else
+      ingredient.errors.add(:base, "Elige la sección de Matriz donde va el insumo.")
+    end
   end
 
   def number(raw)

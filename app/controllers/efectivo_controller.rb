@@ -12,6 +12,7 @@ class EfectivoController < ApplicationController
     @rows = @ledger.rows.select { |r| r.at >= since }.reverse
     @older = @ledger.rows.any? { |r| r.at < since }
     @withdrawals = CashWithdrawal.includes(:user, :annulled_by_user).recent.limit(15)
+    @deposits = CashDeposit.includes(:user, :annulled_by_user).recent.limit(15)
   end
 
   def retiro

@@ -15,15 +15,23 @@ class SlackNotifier
     webhook_url.present?
   end
 
+  # metribot (daily stock estimate): its own Slack app/webhook when set, so
+  # it shows as "metribot"; otherwise the stockbot webhook.
+  def self.metribot_url
+    url = Setting.get("metribot_webhook_url").to_s.strip
+    url.start_with?(HOST_PREFIX) ? url : webhook_url
+  end
+
   # Synchronous. Returns nil when it worked, or the error text.
-  def self.post(text, url: webhook_url)
+  # blocks: optional Slack Block Kit layout; text is the notification preview.
+  def self.post(text, url: webhook_url, blocks: nil)
     return "Falta la URL del webhook de Slack (empieza con #{HOST_PREFIX})" if url.blank?
     uri = URI(url)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
     http.open_timeout = 5
     http.read_timeout = 5
-    res = http.post(uri.path, { text: text }.to_json, "Content-Type" => "application/json")
+    res = http.post(uri.path, { text: text, blocks: blocks }.compact.to_json, "Content-Type" => "application/json")
     res.is_a?(Net::HTTPSuccess) ? nil : "Slack respondió #{res.code}: #{res.body.to_s.truncate(120)}"
   rescue StandardError => e
     "#{e.class}: #{e.message}"

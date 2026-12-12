@@ -7,6 +7,8 @@ module Cash
   # - Devoluciones of cash sales: − caja.
   # - Pagos a proveedores: "efectivo" − caja, "sobres" − sobres.
   # - Retiros: from caja or from sobres (bank deposit, etc.).
+  # - Entradas: cash put into the drawer that isn't a sale: + caja; when it
+  #   comes from the sobres, − sobres too (externo is new money).
   # - Corte (cierre): the counted cash replaces the drawer balance; any gap
   #   shows as "Diferencia al contar". Then the sobre moves caja → sobres.
   # Dollars are not pesos: they are only totaled apart.
@@ -63,6 +65,10 @@ module Cash
       CashWithdrawal.valid.where(created_at: from..@now).includes(:user).find_each do |w|
         list << { at: w.created_at, order: 1, type: (w.source == "sobres" ? :retiro_sobres : :retiro_caja), amount: w.amount.to_d, record: w }
       end
+
+      CashDeposit.valid.where(created_at: from..@now).includes(:user).find_each do |d|
+        list << { at: d.created_at, order: 1, type: (d.source == "sobres" ? :entrada_sobres : :entrada), amount: d.amount.to_d, record: d }
+      end
       list
     end
 
@@ -89,6 +95,11 @@ module Cash
         push(e[:at], :pago, "Pago a proveedor (de sobres)", [ r.supplier, r.description ].compact_blank.join(" · "), sobres: -e[:amount])
       when :retiro_caja
         push(e[:at], :retiro, "Retiro de caja", r.reason.to_s, caja: -e[:amount])
+      when :entrada
+        push(e[:at], :entrada, "Efectivo agregado a caja (externo)", [ r.reason, r.user&.name ].compact_blank.join(" · "), caja: e[:amount])
+      when :entrada_sobres
+        push(e[:at], :entrada, "De los sobres a caja", [ r.reason, r.user&.name ].compact_blank.join(" · "),
+             caja: e[:amount], sobres: -e[:amount])
       when :retiro_sobres
         push(e[:at], :retiro, "Sacado de los sobres", r.reason.to_s, sobres: -e[:amount])
       when :cierre

@@ -1,0 +1,48 @@
+<%# Receta: what each sale (or each batch, for "por lote") takes from Stock. Comes from Matriz. %>
+<% lines = product.recipe_lines.includes(:ingredient).to_a %>
+<% archived = lines.select { |l| l.ingredient&.archived? } %>
+<% fmt = ->(n) { n.to_d == n.to_d.round ? n.to_i.to_s : n.to_d.round(2).to_s } %>
+
+<section class="pshow-panel" id="receta">
+  <header class="pshow-panel-head">
+    <h2 class="pshow-panel-title">Receta</h2>
+    <p class="pshow-panel-hint">
+      Lo que se descuenta del Stock <%= product.batch_production? ? "al preparar cada uno (en Preparación)" : "en cada venta" %>.
+      Viene de Matriz: para cambiarla, edítala en la hoja y presiona “Actualizar recetas”.
+    </p>
+  </header>
+
+  <% if lines.empty? %>
+    <p class="pshow-col-empty pshow-col-empty--wide">Sin receta: se descuenta lo de “Quitar o agregar al cobrar”.</p>
+  <% else %>
+    <% if archived.any? %>
+      <p class="recipe-alert">
+        <strong><%= archived.map { |l| l.ingredient.name }.to_sentence %></strong>
+        <%= archived.size == 1 ? "está archivado y no se descuenta" : "están archivados y no se descuentan" %>.
+        Reactívalo en Stock para que vuelva a contar.
+      </p>
+    <% end %>
+    <ul class="recipe-list">
+      <% lines.each do |l| %>
+        <% ing = l.ingredient %>
+        <li class="recipe-row <%= 'recipe-row--off' if ing&.archived? %>">
+          <span class="recipe-name">
+            <%= ing&.name || "insumo borrado" %>
+            <% if l.slot.present? %><small class="recipe-slot">cambia según el <%= l.slot.downcase %> elegido</small><% end %>
+            <% if l.size.present? %><small class="recipe-slot">solo <%= l.size %></small><% end %>
+          </span>
+          <span class="recipe-qty"><%= fmt.(l.quantity) %> <%= ing&.unit %></span>
+          <span class="recipe-stock">
+            <% if ing.nil? %>
+              —
+            <% elsif ing.archived? %>
+              <span class="recipe-badge recipe-badge--off">archivado</span>
+            <% else %>
+              <span class="<%= 'recipe-low' if ing.below_min? %>">hay <%= fmt.(ing.stock) %> <%= ing.unit %></span>
+            <% end %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

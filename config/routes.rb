@@ -51,6 +51,8 @@ Rails.application.routes.draw do
 
   post "retiro-caja" => "cash_withdrawals#create", as: :cash_withdrawal
   post "retiros/:id/anular" => "cash_withdrawals#anular", as: :anular_retiro
+  post "agregar-caja" => "cash_deposits#create", as: :cash_deposit
+  post "depositos-caja/:id/anular" => "cash_deposits#anular", as: :anular_deposito
   get  "efectivo"        => "efectivo#index",  as: :efectivo
   post "efectivo/retiro" => "efectivo#retiro", as: :efectivo_retiro
 
@@ -74,12 +76,15 @@ Rails.application.routes.draw do
   resources :products, except: [ :index, :new ] do
     patch :en_main, on: :member
     resources :product_ingredients, only: [ :create, :update, :destroy ]
-    resources :option_groups, only: [ :create, :update, :destroy ]
+    resources :option_groups, only: [ :create, :update, :destroy ] do
+      post :agregar_insumo, on: :member
+    end
   end
 
   get "insumos" => "ingredients#index", as: :insumos
   resources :ingredients, only: [ :index, :create, :edit, :update, :destroy ] do
     post :compra, on: :member
+    post :reactivar, on: :member
     collection do
       get  :recetas
       post :actualizar_recetas
@@ -90,6 +95,7 @@ Rails.application.routes.draw do
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
+  post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 
   resources :api_tokens, only: [ :index, :create, :destroy ], path: "api-tokens"
 

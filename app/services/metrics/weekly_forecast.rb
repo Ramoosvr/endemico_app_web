@@ -102,16 +102,27 @@ module Metrics
       end.sort_by { |r| [ -r[:estimate], -r[:actual], r[:product].name ] }
     end
 
-    # Insumos whose average week of use is more than what is in stock.
+    # Stock estimate for every insumo: use per day and per week (real
+    # deductions of the last 4 weeks), what there should be (week + mínimo),
+    # what there is, the gap and what to order. Short ones first.
     def insumos
       daily = Inventory::Usage.daily
-      return [] if daily.empty?
-      Ingredient.active.where(id: daily.keys).map do |ing|
-        week = (daily[ing.id] * 7).round(2)
-        next if week.zero?
-        { ingredient: ing, week: week, stock: ing.stock.to_d, short: ing.stock.to_d < week,
-          suggestion: Inventory::Usage.order_suggestion(ing, per_day: daily[ing.id]) }
-      end.compact.sort_by { |r| [ r[:short] ? 0 : 1, r[:stock] / r[:week] ] }
+      days = Inventory::Usage.coverage_days
+      Ingredient.active.map do |ing|
+        per_day = daily[ing.id].to_d
+        target = Inventory::Usage.target_stock(ing, per_day: per_day, days: days)
+        stock = ing.stock.to_d
+        status =
+          if per_day.zero? && ing.min_stock.to_d.zero? then :sin_datos
+          elsif stock < target then :falta
+          else :ok
+          end
+        { ingredient: ing, per_day: per_day, week: (per_day * days).round(2), target: target.round(2),
+          stock: stock, gap: (stock - target).round(2), status: status, days_left: per_day.positive? ? (stock / per_day).floor : nil,
+          suggestion: (status == :falta ? Inventory::Usage.order_suggestion(ing, per_day: per_day) : nil) }
+      end.sort_by do |r|
+        [ { falta: 0, ok: 1, sin_datos: 2 }[r[:status]], r[:days_left] || 9999, r[:ingredient].name.downcase ]
+      end
     end
   end
 end
