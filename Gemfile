@@ -33,7 +33,9 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.0", ">= 2.0.1"
+# image_processing 2.x ya no trae ruby-vips; Active Storage lo carga solo al hacer miniaturas de tickets (require: false para que el arranque no exija libvips).
+gem "ruby-vips", "~> 2.2", require: false
 
 # Google Drive API (upload corte to Drive)
 gem "google-apis-drive_v3"
