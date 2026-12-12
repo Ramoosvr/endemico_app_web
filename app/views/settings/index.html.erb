@@ -51,41 +51,6 @@
       </div>
     </section>
 
-    <section class="ajustes-group" id="turnos">
-      <header class="ajustes-head">
-        <h2 class="ajustes-title">Turnos y checador</h2>
-        <p class="ajustes-hint">Horario de cada turno para el checador de Procesos. Una entrada antes de la hora de corte cuenta como 1er turno.</p>
-      </header>
-
-      <div class="ajustes-grid ajustes-grid--3">
-        <label class="ajustes-field">
-          <span>1er turno: entrada</span>
-          <input type="time" name="settings[shift_morning_start]" value="<%= @settings["shift_morning_start"] %>">
-        </label>
-        <label class="ajustes-field">
-          <span>1er turno: salida</span>
-          <input type="time" name="settings[shift_morning_end]" value="<%= @settings["shift_morning_end"] %>">
-        </label>
-        <label class="ajustes-field">
-          <span>Tolerancia de retardo (min)</span>
-          <input type="number" min="0" max="120" name="settings[late_tolerance_minutes]" value="<%= @settings["late_tolerance_minutes"] %>">
-        </label>
-        <label class="ajustes-field">
-          <span>2º turno: entrada</span>
-          <input type="time" name="settings[shift_afternoon_start]" value="<%= @settings["shift_afternoon_start"] %>">
-        </label>
-        <label class="ajustes-field">
-          <span>2º turno: salida</span>
-          <input type="time" name="settings[shift_afternoon_end]" value="<%= @settings["shift_afternoon_end"] %>">
-        </label>
-        <label class="ajustes-field">
-          <span>Hora de corte (0–23)</span>
-          <input type="number" min="0" max="23" name="settings[shift_cutoff_hour]" value="<%= @settings["shift_cutoff_hour"] %>">
-          <small>Ej: 12 = entradas antes de las 12:00 son del 1er turno.</small>
-        </label>
-      </div>
-    </section>
-
     <section class="ajustes-group ajustes-group--proveedor">
       <header class="ajustes-head">
         <h2 class="ajustes-title">Proveedor principal</h2>
@@ -101,6 +66,41 @@
         <label class="ajustes-field">
           <span>WhatsApp (sin + con país)</span>
           <input type="text" name="settings[supplier_whatsapp]" value="<%= @settings["supplier_whatsapp"] %>" placeholder="ej. 5215512345678">
+        </label>
+      </div>
+    </section>
+
+    <section class="ajustes-group ajustes-group--turnos" id="turnos">
+      <header class="ajustes-head">
+        <h2 class="ajustes-title">Turnos y checador</h2>
+        <p class="ajustes-hint">Horario de cada turno para el checador de Procesos. Una entrada antes de la hora de corte cuenta como 1er turno.</p>
+      </header>
+
+      <div class="ajustes-grid ajustes-grid--turnos">
+        <label class="ajustes-field">
+          <span>1er turno: entrada</span>
+          <input type="time" name="settings[shift_morning_start]" value="<%= @settings["shift_morning_start"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>1er turno: salida</span>
+          <input type="time" name="settings[shift_morning_end]" value="<%= @settings["shift_morning_end"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>Tolerancia (min)</span>
+          <input type="number" min="0" max="120" name="settings[late_tolerance_minutes]" value="<%= @settings["late_tolerance_minutes"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>2º turno: entrada</span>
+          <input type="time" name="settings[shift_afternoon_start]" value="<%= @settings["shift_afternoon_start"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>2º turno: salida</span>
+          <input type="time" name="settings[shift_afternoon_end]" value="<%= @settings["shift_afternoon_end"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>Hora de corte</span>
+          <input type="number" min="0" max="23" name="settings[shift_cutoff_hour]" value="<%= @settings["shift_cutoff_hour"] %>">
+          <small>Ej: 12 = entradas antes de las 12:00 son del 1er turno.</small>
         </label>
       </div>
     </section>
