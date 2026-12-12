@@ -5,42 +5,47 @@
     </div>
   <% end %>
 
+  <% locked = ingredient.persisted? && ingredient.managed_by_matriz? %>
+  <% if locked %>
+    <p class="insumo-hint">Nombre, marca, unidad, precios y tienda se cambian en Matriz (Inventario, código <%= ingredient.external_id %>) y llegan solos en un minuto. Aquí se corrige el stock.</p>
+  <% end %>
+
   <label class="insumo-field">
     <span>Nombre</span>
-    <%= f.text_field :name, required: true, placeholder: "ej. leche entera" %>
+    <%= f.text_field :name, required: true, placeholder: "ej. leche entera", disabled: locked %>
   </label>
 
   <label class="insumo-field">
     <span>Sección en Matriz</span>
     <% sections = Ingredient.matriz_sections %>
     <% sections |= [ ingredient.section ] if ingredient.section.present? %>
-    <%= f.select :section, sections, { include_blank: "Elige la sección" }, required: ingredient.new_record? %>
+    <%= f.select :section, sections, { include_blank: "Elige la sección" }, required: ingredient.new_record?, disabled: locked %>
   </label>
 
   <label class="insumo-field">
     <span>Marca</span>
-    <%= f.text_field :brand %>
+    <%= f.text_field :brand, disabled: locked %>
   </label>
 
   <div class="insumo-field-row">
     <label class="insumo-field">
       <span>Presentación (cantidad)</span>
-      <%= f.number_field :package_size, step: "0.001", min: 0, placeholder: "ej. 1000" %>
+      <%= f.number_field :package_size, step: "0.001", min: 0, placeholder: "ej. 1000", disabled: locked %>
     </label>
     <label class="insumo-field">
       <span>Precio del paquete</span>
-      <%= f.number_field :package_price, step: "0.01", min: 0 %>
+      <%= f.number_field :package_price, step: "0.01", min: 0, disabled: locked %>
     </label>
   </div>
 
   <div class="insumo-field-row">
     <label class="insumo-field">
       <span>Unidad</span>
-      <%= f.select :unit, Ingredient::UNITS.map { |u| [u, u] } %>
+      <%= f.select :unit, Ingredient::UNITS.map { |u| [u, u] }, {}, disabled: locked %>
     </label>
     <label class="insumo-field">
       <span>Precio por unidad</span>
-      <%= f.number_field :cost_per_unit, step: "0.01", min: 0, placeholder: "0.00" %>
+      <%= f.number_field :cost_per_unit, step: "0.01", min: 0, placeholder: "0.00", disabled: locked %>
     </label>
   </div>
 
@@ -57,7 +62,7 @@
 
   <label class="insumo-field">
     <span>Dónde comprar</span>
-    <%= f.text_field :supplier, placeholder: "ej. Costco" %>
+    <%= f.text_field :supplier, placeholder: "ej. Costco", disabled: locked %>
   </label>
 
   <% sold = @sold_as || [] %>
