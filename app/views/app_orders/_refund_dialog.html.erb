@@ -13,7 +13,7 @@
       <label class="appo-cant-mode">
         <input type="radio" name="appo-mode-<%= o.id %>" value="swap" checked
                onchange="this.closest('dialog').dataset.mode = 'swap'">
-        <span><strong>🔄 Ofrecer un cambio</strong><small>Elige otra cosa en la app, sin pagar diferencia</small></span>
+        <span><strong>🔄 Que el cliente elija otra</strong><small>Él escoge en la app, sin pagar diferencia</small></span>
       </label>
       <label class="appo-cant-mode">
         <input type="radio" name="appo-mode-<%= o.id %>" value="refund"
@@ -25,16 +25,27 @@
     <%= form_with url: app_order_offer_swap_path(o), method: :post, local: true, class: "cmz-form cname-form appo-cant-swap" do %>
       <div class="cmz-body cname-body" style="display:grid; gap:14px;">
         <div style="font-size:14px; color: var(--ink-mute);">
-          <strong><%= o.customer_name %></strong> recibe en la app una disculpa y opciones del menú.
-          Tiene 5 minutos para elegir; si no elige o pide su dinero, se le devuelve solo.
+          <strong><%= o.customer_name %></strong> recibe en la app una disculpa y elige él mismo:
+          otra opción (ej. otra leche) o, si falta la bebida, otra del menú, sin pagar diferencia.
+          Si dice que no, se le devuelve su dinero y la app le regala una bebida. Si no contesta en 5 minutos, solo se le devuelve.
         </div>
-        <fieldset class="cname-label" style="border:0; padding:0; margin:0; display:grid; gap:8px;">
-          <legend style="margin-bottom:6px;">¿Qué no se puede preparar?</legend>
-          <% o.order_items.reorder(:id).each_with_index do |item, i| %>
-            <label style="display:flex; gap:10px; align-items:center; font-size:16px;">
-              <input type="radio" name="item_id" value="<%= item.id %>" required <%= "checked" if i.zero? %>>
-              <%= item.quantity %>× <%= item.product.name %>
-            </label>
+        <fieldset class="cname-label appo-missing" style="border:0; padding:0; margin:0; display:grid; gap:10px;">
+          <legend style="margin-bottom:6px;">¿Qué falta?</legend>
+          <% first = true %>
+          <% o.order_items.reorder(:id).includes(:product, chosen_options: { option_choice: :option_group }).each do |item| %>
+            <div class="appo-missing-line">
+              <strong><%= item.quantity %>× <%= item.product.name %></strong>
+              <% item.chosen_options.select { |c| AppLink::Menu.app_option_for(c) }.each do |c| %>
+                <label>
+                  <input type="radio" name="target" value="opt:<%= c.id %>" required <%= "checked" if first %>><% first = false %>
+                  Solo <%= c.label %> <small>(elige otra <%= c.option_group_name.downcase %>)</small>
+                </label>
+              <% end %>
+              <label>
+                <input type="radio" name="target" value="item:<%= item.id %>" required <%= "checked" if first %>><% first = false %>
+                La bebida completa <small>(elige otra del menú)</small>
+              </label>
+            </div>
           <% end %>
         </fieldset>
         <label class="cname-label">
@@ -44,7 +55,7 @@
         <p style="margin:0; font-size:13px; color: var(--ink-mute);">Los insumos de esa bebida regresan al stock (no se preparó).</p>
       </div>
       <footer class="cmz-foot cname-foot">
-        <button type="submit" class="auth-button cname-submit">Ofrecer el cambio</button>
+        <button type="submit" class="auth-button cname-submit">Avisarle al cliente</button>
       </footer>
     <% end %>
   <% end %>

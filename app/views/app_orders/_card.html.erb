@@ -22,8 +22,8 @@
           (<span data-controller="countdown" data-countdown-until-value="<%= o.app_swap_deadline.iso8601 %>">5:00</span>)
         <% end %>
       </strong>
-      <span>No había: <%= swap["quantity"] %>× <%= swap["name"] %> · <%= swap["reason"] %></span>
-      <small>Si no elige o pide su dinero, se le devuelve solo.</small>
+      <span>No había: <%= swap["quantity"] %>× <%= swap["name"] %><%= " · #{swap['option_group']} #{swap['option_choice']}" if swap["option_group"].present? %> · <%= swap["reason"] %></span>
+      <small><%= swap["option_group"].present? ? "Elige otra #{swap['option_group'].downcase} para la misma bebida." : "Elige otra bebida del menú." %> Si dice que no o no contesta, se le devuelve solo.</small>
     </div>
   <% end %>
 

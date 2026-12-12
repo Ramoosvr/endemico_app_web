@@ -36,7 +36,8 @@ module AppLink
     # Devuelve el dinero en la app (Stripe o saldo) y luego la venta en el POS,
     # con la misma pregunta de siempre: ¿ya se preparó? (merma) o no (regresa al stock).
     # Si la app no confirma la devolución, el POS no toca nada.
-    def refund!(order, reason:, prepared:, user:)
+    # local_reason: lo que queda en el POS si es distinto de lo que ve el cliente.
+    def refund!(order, reason:, prepared:, user:, local_reason: nil)
       raise Error, "Ese pedido no es de la app." unless order.from_app?
       if reason.to_s.strip.length < Order::REFUND_REASON_MIN
         raise Error, "escribe el motivo de la devolución (mínimo #{Order::REFUND_REASON_MIN} letras)"
@@ -45,7 +46,7 @@ module AppLink
       response = Client.orders("refund", order_id: order.app_order_id, reason: reason.to_s.strip)
       raise Error, refund_error(response["error"]) unless response["ok"]
 
-      order.refund!(reason: reason, user: user, prepared: prepared)
+      order.refund!(reason: local_reason.presence || reason, user: user, prepared: prepared)
       order.update!(app_status: "refunded", app_status_pending: nil)
       order
     rescue Client::Error => e

@@ -6046,3 +6046,9 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .appo-swap-wait { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 14px; }
 .appo-swap-wait small { color: var(--ink-mute); }
 .appo-card--swap_offered { border-style: dashed; }
+
+/* "¿Qué falta?" en el cambio de pedidos de la app */
+.appo-missing-line { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line, #e6dccb); border-radius: 12px; }
+.appo-missing-line label { display: flex; gap: 10px; align-items: center; font-size: 15px; text-transform: none; letter-spacing: normal; font-family: inherit; color: var(--ink, inherit); }
+.appo-missing-line strong { font-size: 15px; text-transform: none; letter-spacing: normal; }
+.appo-missing-line small { color: var(--ink-mute); }

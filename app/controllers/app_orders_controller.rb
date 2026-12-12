@@ -59,8 +59,11 @@ class AppOrdersController < ApplicationController
   # "No se puede preparar → ofrecer un cambio": el cliente elige otra cosa en la app.
   def offer_swap
     order = Order.from_app.completed.find(params[:id])
-    item = order.order_items.find(params[:item_id])
-    AppLink::Swap.offer!(order, item: item, reason: params[:reason], user: current_user)
+    # target: "item:<id>" (la bebida completa) u "opt:<id>" (solo esa opción de una línea).
+    kind, id = params[:target].to_s.split(":", 2)
+    option = OrderItemOptionChoice.joins(:order_item).where(order_items: { order_id: order.id }).find(id) if kind == "opt"
+    item = option ? option.order_item : order.order_items.find(kind == "item" ? id : params[:item_id])
+    AppLink::Swap.offer!(order, item: item, option: option, reason: params[:reason], user: current_user)
     redirect_back_or_app notice: "#{label_for(order)}: se le ofreció un cambio a #{order.customer_name}. Tiene 5 minutos para elegir; si no, se le devuelve el dinero solo."
   rescue ActiveRecord::RecordNotFound
     redirect_back_or_app alert: "El pedido o la bebida ya no existen."

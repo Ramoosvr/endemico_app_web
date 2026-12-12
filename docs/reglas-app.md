@@ -24,19 +24,19 @@ Estado: ✅ ya funciona · 🛠️ en desarrollo · 📝 decidido, falta hacerlo
 
 ## 4. Cuando algo no se puede preparar
 No debería pasar: el stock se tiene que cuidar. Si pasa:
-- 📝 El barista toca "No se puede", marca la bebida y qué falta: una opción (ej. "Leche: avena") o la bebida completa, y escribe el motivo, que ve el cliente.
-- 📝 Si falta una opción: al cliente le sale "Una disculpa, por el momento no contamos con leche de avena. Elige otra leche." Solo ve las otras opciones de esa misma bebida. No se le cobra ni se le devuelve diferencia.
-- 📝 Si no acepta, o falta la bebida completa, elige entre:
-  - que le devuelvan su dinero (ver sección 5), o
-  - otra bebida, la que él quiera del menú, como cortesía por las molestias.
-- ✅ Tiene 5 minutos para elegir. Si no elige, se le devuelve el dinero solo.
-- ✅ Los insumos de la bebida que no se hizo regresan al stock. Lo que elija entra al POS como pedido nuevo, vuelve a sonar y lleva la nota "🔄 Cambio: antes …".
-- ✅ (versión publicada hoy, se va a reemplazar por lo anterior) El cliente escoge cualquier bebida directo, sin costo extra.
+- ✅ El barista toca "No se puede", marca la bebida y qué falta: una opción (ej. "Leche: avena") o la bebida completa, y escribe el motivo, que ve el cliente.
+- ✅ Si falta una opción: al cliente le sale "Una disculpa, por el momento no contamos con leche de avena. Elige otra leche." Solo ve las otras opciones de esa misma bebida. No se le cobra ni se le devuelve diferencia.
+- ✅ Si no acepta, o falta la bebida completa, elige entre:
+  - otra bebida, la que él quiera del menú (sin pagar diferencia), o
+  - que le devuelvan su dinero (ver sección 5), y además la app le regala una bebida en Recompensas por las molestias.
+- ✅ Tiene 5 minutos para elegir. Si no contesta, solo se le devuelve el dinero (sin bebida de regalo).
+- ✅ Los insumos de la bebida que no se hizo regresan al stock. Lo que elija entra al POS como pedido nuevo, vuelve a sonar y lleva la nota "🔄 Cambio: Leche Avena → Almendra" o "🔄 Cambio: antes …".
+- ✅ En el POS queda anotado a dónde se fue el dinero y si hubo bebida de cortesía.
 
 ## 5. Devoluciones
 - ✅ "Devolver el dinero" desde el POS: un barista que no es admin necesita el PIN de un admin.
-- 📝 El cliente elige a dónde le regresa el dinero: a su saldo (wallet) de la app, que es inmediato, o a su método de pago original (tarjeta / Apple Pay), que tarda lo que tarde el banco.
-- ✅ Hoy: lo que se pagó con tarjeta regresa a la tarjeta por Stripe, y lo pagado con saldo regresa al saldo.
+- ✅ El cliente elige a dónde le regresa el dinero: a su saldo (wallet) de la app, que es inmediato, o a su método de pago original (tarjeta / Apple Pay), que tarda lo que tarde el banco.
+- ✅ Lo pagado con saldo regresa al saldo. Lo pagado con tarjeta regresa a la tarjeta por Stripe, salvo que el cliente pida que vaya a su saldo.
 
 ## 6. Sellos y saldo
 - ✅ Los sellos se dan cuando el pedido se paga.
