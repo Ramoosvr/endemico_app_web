@@ -44,7 +44,7 @@
       <%= render "por_comprar", ingredients: @ingredients %>
       <div class="corte-section-head">
         <h2>Inventario</h2>
-        <span><span data-stock-filter-target="count"><%= @ingredients.size %></span> de <%= @ingredients.size %> insumos<%= " · se sincroniza con Matriz cada minuto" if Matriz::Sync.inventory_from_matriz? %></span>
+        <span><span data-stock-filter-target="count"><%= @ingredients.size %></span> de <%= @ingredients.size %> insumos · catálogo de Matriz cada minuto</span>
       </div>
       <% norm = ->(t) { t.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase } %>
       <% suppliers = @ingredients.map { |i| i.supplier.to_s.strip }.reject(&:blank?).uniq.sort_by { |x| norm.(x) } %>

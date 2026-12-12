@@ -1,0 +1,43 @@
+<% content_for :title, "Procesos cafetería · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Procesos cafetería", active: :procesos_cafeteria, zone: (@readonly ? :backoffice : :frontoffice) %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="proc">
+    <% if @readonly %>
+      <p class="proc-past">Consultando el <%= fecha_larga(@day) %>. Solo lectura. <%= link_to "Volver al historial", procesos_historial_path %></p>
+    <% end %>
+
+    <%= render "tabs", current: @checklist, summary: @summary, day: @day, readonly: @readonly %>
+
+    <article class="proc-card">
+      <header class="proc-head">
+        <div class="proc-meta">
+          <p class="proc-date"><%= fecha_larga(@day).capitalize %> · <%= ProcessTask::SHIFTS[@state.shift] %></p>
+          <h2 class="proc-title"><%= @state.label %></h2>
+          <p class="proc-lead">
+            Responsable
+            <strong><%= @lead&.barista&.name || "sin elegir" %></strong>
+            <% unless @readonly %>
+              <%= link_to "Cambiar", procesos_cafeteria_path(@checklist, cambiar: 1), class: "proc-lead-change" %>
+            <% end %>
+          </p>
+        </div>
+        <%= render "progress", state: @state %>
+      </header>
+
+      <% if @state.tasks.empty? %>
+        <p class="proc-empty">Este checklist no tiene tareas todavía.</p>
+      <% else %>
+        <ol class="proc-list">
+          <% @state.tasks.each_with_index do |task, i| %>
+            <%= render "task", task: task, index: i, state: @state, readonly: @readonly %>
+          <% end %>
+        </ol>
+      <% end %>
+    </article>
+  </section>
+</div>

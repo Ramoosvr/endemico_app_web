@@ -1,0 +1,5 @@
+<%= turbo_stream.replace "ptask-#{@task.id}", partial: "procesos/task",
+      locals: { task: @task, index: @state.tasks.index(@task), state: @state, readonly: false } %>
+<%= turbo_stream.replace "proc-progress", partial: "procesos/progress", locals: { state: @state } %>
+<%= turbo_stream.replace "proc-tabs", partial: "procesos/tabs",
+      locals: { current: @task.checklist, summary: @summary, day: Date.current, readonly: false } %>

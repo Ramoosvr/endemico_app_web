@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -59,6 +59,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+  end
+
+  create_table "baristas", force: :cascade do |t|
+    t.string "name", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_baristas_on_name", unique: true
   end
 
   create_table "cash_counts", force: :cascade do |t|
@@ -151,6 +160,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.datetime "archived_at"
     t.decimal "unit_cost", precision: 16, scale: 6
     t.decimal "initial_stock", precision: 12, scale: 3, default: "0.0", null: false
+    t.boolean "created_in_pos", default: false, null: false
+    t.datetime "matriz_seen_at"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["category"], name: "index_ingredients_on_category"
     t.index ["external_id"], name: "index_ingredients_on_external_id", unique: true
@@ -285,6 +296,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.string "inventory_status"
     t.string "reward"
     t.bigint "app_item_id"
+    t.boolean "staff_courtesy", default: false, null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -329,7 +341,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.string "loyalty_status"
     t.json "app_swap"
     t.datetime "app_swap_deadline"
+    t.integer "barista_id"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
+    t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
@@ -361,6 +375,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.index ["created_at"], name: "index_prepared_wastes_on_created_at"
     t.index ["product_id"], name: "index_prepared_wastes_on_product_id"
     t.index ["user_id"], name: "index_prepared_wastes_on_user_id"
+  end
+
+  create_table "process_checks", force: :cascade do |t|
+    t.date "day", null: false
+    t.integer "process_task_id", null: false
+    t.datetime "done_at"
+    t.text "note"
+    t.integer "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day", "process_task_id"], name: "index_process_checks_on_day_and_process_task_id", unique: true
+    t.index ["process_task_id"], name: "index_process_checks_on_process_task_id"
+    t.index ["user_id"], name: "index_process_checks_on_user_id"
+  end
+
+  create_table "process_tasks", force: :cascade do |t|
+    t.string "checklist", null: false
+    t.string "title", null: false
+    t.integer "position", default: 0, null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["checklist", "position"], name: "index_process_tasks_on_checklist_and_position"
   end
 
   create_table "product_ingredients", force: :cascade do |t|
@@ -438,6 +475,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
     t.index ["key"], name: "index_settings_on_key", unique: true
   end
 
+  create_table "shift_leads", force: :cascade do |t|
+    t.date "day", null: false
+    t.string "shift", null: false
+    t.integer "barista_id", null: false
+    t.integer "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["barista_id"], name: "index_shift_leads_on_barista_id"
+    t.index ["day", "shift"], name: "index_shift_leads_on_day_and_shift", unique: true
+    t.index ["user_id"], name: "index_shift_leads_on_user_id"
+  end
+
   create_table "supplier_payments", force: :cascade do |t|
     t.integer "user_id", null: false
     t.decimal "amount", precision: 10, scale: 2, null: false
@@ -488,17 +537,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_010000) do
   add_foreign_key "order_item_removed_ingredients", "order_items"
   add_foreign_key "order_items", "orders"
   add_foreign_key "order_items", "products"
+  add_foreign_key "orders", "baristas"
   add_foreign_key "orders", "users"
   add_foreign_key "orders", "users", column: "refunded_by_user_id"
   add_foreign_key "preparation_lines", "ingredients"
   add_foreign_key "preparation_lines", "ingredients", column: "output_ingredient_id"
   add_foreign_key "prepared_wastes", "products"
   add_foreign_key "prepared_wastes", "users"
+  add_foreign_key "process_checks", "process_tasks"
+  add_foreign_key "process_checks", "users"
   add_foreign_key "product_ingredients", "ingredients"
   add_foreign_key "product_ingredients", "products"
   add_foreign_key "productions", "products"
   add_foreign_key "productions", "users"
   add_foreign_key "recipe_lines", "ingredients"
   add_foreign_key "recipe_lines", "products"
+  add_foreign_key "shift_leads", "baristas"
+  add_foreign_key "shift_leads", "users"
   add_foreign_key "supplier_payments", "users"
 end

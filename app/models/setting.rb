@@ -22,12 +22,12 @@ class Setting < ApplicationRecord
     "matriz_inventario"        => "false",
     "slack_bot_token"          => "",
     "slack_signing_secret"     => "",
+    "app_orders_open"          => "true",
     "daily_report_enabled"     => "true",
     "daily_report_hour"        => "6",
     "afternoon_report_enabled" => "true",
     "afternoon_report_hour"    => "13",
-    "metribot_webhook_url"     => "",
-    "app_orders_open"          => "true"
+    "metribot_webhook_url"     => ""
   }.freeze
 
   TYPED_KEYS = {
@@ -36,11 +36,11 @@ class Setting < ApplicationRecord
     "ai_enabled"              => :boolean,
     "clip_enabled"            => :boolean,
     "matriz_inventario"       => :boolean,
+    "app_orders_open"         => :boolean,
     "daily_report_enabled"    => :boolean,
     "daily_report_hour"       => :integer,
     "afternoon_report_enabled" => :boolean,
     "afternoon_report_hour"   => :integer,
-    "app_orders_open"         => :boolean,
     "usd_rate"                => :decimal
   }.freeze
 

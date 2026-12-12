@@ -55,6 +55,7 @@ class IngredientsController < ApplicationController
   # Stock typed in the form is a physical count: recorded as an adjustment.
   def update
     attrs = ingredient_params
+    attrs = attrs.except(*Ingredient::MATRIZ_FIELDS) if @ingredient.managed_by_matriz?
     counted = number(attrs.delete(:stock))
     if attrs[:section].present? && attrs[:section] != @ingredient.section
       attrs[:section_position] = Ingredient.active.where(section: attrs[:section]).minimum(:section_position)

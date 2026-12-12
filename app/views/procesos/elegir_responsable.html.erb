@@ -1,0 +1,39 @@
+<% content_for :title, "Procesos cafetería · Endémico" %>
+<% shift = ProcessTask.shift_for(@checklist) %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Procesos cafetería", active: :procesos_cafeteria, zone: :frontoffice %>
+
+  <% if flash[:alert] %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="bpick">
+    <header class="bpick-head">
+      <h2 class="bpick-title">¿Quién es responsable del <%= ProcessTask::SHIFTS[shift] %>?</h2>
+      <p class="bpick-sub">
+        <%= ProcessTask.checklists_for(shift).map { |k| ProcessTask.label_for(k) }.join(" y ") %> de hoy.
+        Se puede cambiar después.
+      </p>
+    </header>
+
+    <% if @baristas.empty? %>
+      <p class="bpick-empty">No hay baristas dados de alta. Un admin los agrega en Ajustes.</p>
+    <% else %>
+      <div class="bpick-grid">
+        <% @baristas.each do |b| %>
+          <%= button_to procesos_responsable_path(@checklist), params: { barista_id: b.id }, method: :post,
+                class: "bpick-btn#{' bpick-btn--current' if @lead&.barista_id == b.id}",
+                form: { class: "bpick-form" } do %>
+            <span class="bpick-initial" aria-hidden="true"><%= b.name.first.upcase %></span>
+            <span class="bpick-name"><%= b.name %></span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if @lead %>
+      <%= link_to "Dejar a #{@lead.barista.name}", procesos_cafeteria_path(@checklist), class: "bpick-back" %>
+    <% else %>
+      <%= link_to "Volver", main_path, class: "bpick-back" %>
+    <% end %>
+  </section>
+</div>

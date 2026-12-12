@@ -15,6 +15,7 @@ Rails.application.routes.draw do
 
   get "main" => "main#index", as: :main
   get "baristas" => "main#baristas", as: :baristas
+  post "baristas/elegir" => "main#choose_barista", as: :choose_barista
 
   get "catalogo/:kind" => "catalogo#show", as: :catalogo, constraints: { kind: /bebida|comida|postre/ }
 
@@ -34,6 +35,21 @@ Rails.application.routes.draw do
   post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
   post "pedidos-app/:id/cambio"   => "app_orders#offer_swap", as: :app_order_offer_swap
   post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
+
+  # Procesos: checklists de cafetería por turno; compras y almacén aún por definir.
+  checklists = /abrir_manana|cerrar_manana|abrir_tarde|cerrar_tarde/
+  get   "procesos/cafeteria(/:checklist)"           => "procesos#cafeteria", as: :procesos_cafeteria, constraints: { checklist: checklists }
+  post  "procesos/cafeteria/:checklist/responsable" => "procesos#set_lead",  as: :procesos_responsable, constraints: { checklist: checklists }
+  post  "procesos/tareas/:id/hecho"                 => "procesos#toggle",    as: :proceso_hecho
+  patch "procesos/tareas/:id/nota"                  => "procesos#note",      as: :proceso_nota
+  get   "procesos/compras" => "procesos#proximamente", as: :procesos_compras, defaults: { kind: "compras" }
+  get   "procesos/almacen" => "procesos#proximamente", as: :procesos_almacen, defaults: { kind: "almacen" }
+  get   "procesos/historial" => "procesos#historial", as: :procesos_historial
+  get   "procesos/editar"            => "process_tasks#index",  as: :procesos_tareas
+  post  "procesos/editar"            => "process_tasks#create"
+  patch "procesos/editar/:id"        => "process_tasks#update", as: :procesos_tarea
+  post  "procesos/editar/:id/mover"  => "process_tasks#move",   as: :procesos_tarea_mover
+  post  "procesos/editar/:id/quitar" => "process_tasks#toggle", as: :procesos_tarea_quitar
 
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
@@ -95,6 +111,8 @@ Rails.application.routes.draw do
 
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
+  post  "ajustes/baristas" => "barista_names#create", as: :ajustes_baristas
+  patch "ajustes/baristas/:id/activa" => "barista_names#toggle", as: :ajustes_barista_toggle
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
   post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 

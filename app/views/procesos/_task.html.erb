@@ -1,0 +1,29 @@
+<% check = state.check_for(task) %>
+<% done = check&.done? %>
+<li class="proc-task<%= ' proc-task--done' if done %>" id="ptask-<%= task.id %>">
+  <%= button_to proceso_hecho_path(task), method: :post, disabled: readonly,
+        class: "proc-task-btn", form: { class: "proc-task-form" },
+        aria: { pressed: done ? "true" : "false", label: "#{task.title} — #{done ? 'hecho' : 'pendiente'}" } do %>
+    <span class="proc-check" aria-hidden="true">
+      <svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="proc-task-num"><%= index + 1 %></span>
+    <span class="proc-task-text">
+      <span class="proc-task-title"><%= task.title %></span>
+      <% if done %><span class="proc-task-time">Hecho <%= check.done_at.strftime("%-l:%M %p").downcase %></span><% end %>
+      <% if check&.note.present? %><span class="proc-task-note"><%= check.note %></span><% end %>
+    </span>
+  <% end %>
+
+  <% unless readonly %>
+    <details class="proc-note">
+      <summary class="proc-note-toggle" aria-label="Observación">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </summary>
+      <%= form_with url: proceso_nota_path(task), method: :patch, class: "proc-note-form" do %>
+        <textarea name="note" rows="2" placeholder="Observación (opcional)"><%= check&.note %></textarea>
+        <button type="submit" class="proc-note-save">Guardar</button>
+      <% end %>
+    </details>
+  <% end %>
+</li>

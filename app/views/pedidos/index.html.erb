@@ -30,7 +30,7 @@
               <strong><%= item.product.name %></strong>
               <span class="ped-card-kind ped-card-kind--<%= item.product.kind %>"><%= item.product.kind %></span>
             </div>
-            <div class="ped-card-price">$<%= format("%.2f", item.line_total) %></div>
+            <div class="ped-card-price<%= ' cart-item-courtesy' if item.staff_courtesy? %>"><%= item.staff_courtesy? ? "Cortesía" : "$#{format("%.2f", item.line_total)}" %></div>
           </header>
 
           <% mods = item.modifier_lines %>
@@ -73,6 +73,11 @@
         usd_rate = Setting.get(:usd_rate) || BigDecimal("18")
       %>
       <div class="ped-foot-pay">
+        <% if @staff && @order.total.to_d.zero? %>
+        <%= button_to "☕ Registrar cortesía", checkout_cart_path(payment_method: "cortesía"),
+              method: :post, class: "cart-pay-btn cart-pay-btn--cash cart-pay-btn--lg",
+              form: { data: { turbo_confirm: "¿Registrar como cortesía de #{@order.barista&.name}?" } } %>
+        <% else %>
         <button type="button" class="cart-pay-btn cart-pay-btn--cash cart-pay-btn--lg"
                 onclick="document.getElementById('cash-pay').showModal()">💵 Efectivo</button>
         <%= button_to "💳 Tarjeta#{clip_on ? ' (Clip)' : ''}", clip_path,
@@ -96,6 +101,7 @@
               <button type="button" class="appc-btn appc-btn--ghost" data-action="qr-scanner#close">Cancelar</button>
             </dialog>
           </div>
+        <% end %>
         <% end %>
       </div>
     </footer>

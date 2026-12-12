@@ -25,7 +25,17 @@ class CartsController < ApplicationController
 
   def add_item
     product = Product.find(params[:product_id])
-    Orders::AddItem.call(order: @order, product: product, params: params, notes: params[:notes].to_s.strip.presence)
+    notes = params[:notes].to_s.strip.presence
+    qty = [ params[:quantity].to_i, 1 ].max
+    free_left = Orders::StaffAllowance.remaining_for(@order)
+    # Barista que pide más de lo que le queda gratis: una línea gratis y otra al costo.
+    if free_left.positive? && qty > free_left && Orders::StaffAllowance.eligible?(product)
+      Orders::AddItem.call(order: @order, product: product, params: params.merge(quantity: free_left), notes: notes)
+      Orders::AddItem.call(order: @order, product: product, params: params.merge(quantity: qty - free_left), notes: notes)
+    else
+      Orders::AddItem.call(order: @order, product: product, params: params, notes: notes)
+    end
+    Orders::StaffAllowance.apply!(@order)
     redirect_to main_path, notice: "#{product.name} agregado."
   rescue Orders::AddItem::Invalid => e
     redirect_back fallback_location: main_path, alert: e.message
@@ -43,6 +53,7 @@ class CartsController < ApplicationController
       item.recalc_line_total!
     end
     @order.recalc_total!
+    Orders::StaffAllowance.apply!(@order)
     redirect_to main_path
   end
 
@@ -56,6 +67,7 @@ class CartsController < ApplicationController
 
     item.destroy
     @order.recalc_total!
+    Orders::StaffAllowance.apply!(@order)
     redirect_back fallback_location: main_path, notice: "Artículo quitado."
   end
 
@@ -65,7 +77,23 @@ class CartsController < ApplicationController
       return
     end
 
+    if @order.staff?
+      if @order.barista.nil?
+        redirect_to baristas_path, alert: "Elige quién eres antes de cobrar." and return
+      end
+      # Otra barista pudo haber cobrado mientras tanto: recalcula lo gratis.
+      before = @order.total.to_d
+      Orders::StaffAllowance.apply!(@order)
+      if @order.total.to_d != before
+        redirect_to pedido_path, alert: "Cambió lo que te queda gratis hoy. Revisa el total: $#{format('%.2f', @order.total)}." and return
+      end
+    end
+
     method = params[:payment_method].to_s
+    if @order.staff? && @order.total.to_d.zero?
+      @order.complete!(payment_method: "cortesía")
+      redirect_to baristas_path, notice: "Cortesía registrada para #{@order.barista.name}." and return
+    end
     if method == "transferencia"
       redirect_to pedido_path, alert: "Ya no se aceptan transferencias. Cobra con otro método." and return
     end
@@ -147,6 +175,7 @@ class CartsController < ApplicationController
       item.recalc_line_total!
       @order.recalc_total!
     end
+    Orders::StaffAllowance.apply!(@order)
   end
 
   def set_order

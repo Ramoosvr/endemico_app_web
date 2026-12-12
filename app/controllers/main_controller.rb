@@ -6,7 +6,7 @@ class MainController < ApplicationController
   def index
     @order = current_order
     # An empty barista order goes back to a normal one when leaving Baristas.
-    @order.update!(staff: false) if @order.staff? && @order.order_items.empty?
+    @order.update!(staff: false, barista: nil) if @order.staff? && @order.order_items.empty?
     render_pos
   end
 
@@ -20,7 +20,31 @@ class MainController < ApplicationController
       end
       @order.update!(staff: true)
     end
+
+    # Antes de pedir, cada barista elige quién es (2 cortesías al día por barista).
+    if @order.barista.nil? || params[:cambiar].present?
+      @baristas = Barista.active.ordered.to_a
+      @used = @baristas.index_with { |b| Orders::StaffAllowance.used_today(b) }
+      render :elegir_barista
+      return
+    end
+
+    @free_left = Orders::StaffAllowance.remaining_for(@order)
     render_pos
+  end
+
+  def choose_barista
+    @order = current_order
+    unless @order.staff?
+      redirect_to baristas_path and return
+    end
+    barista = Barista.active.find_by(id: params[:barista_id])
+    if barista.nil?
+      redirect_to baristas_path, alert: "Elige tu nombre." and return
+    end
+    @order.update!(barista: barista, customer_name: barista.name)
+    Orders::StaffAllowance.apply!(@order)
+    redirect_to baristas_path
   end
 
   private
