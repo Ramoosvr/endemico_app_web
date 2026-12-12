@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_070000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -295,6 +295,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
     t.text "notes"
     t.string "inventory_status"
     t.string "reward"
+    t.bigint "app_item_id"
     t.boolean "staff_courtesy", default: false, null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
@@ -338,7 +339,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
     t.boolean "loyalty_by_qr", default: false, null: false
     t.json "loyalty_snapshot"
     t.string "loyalty_status"
+    t.json "app_swap"
+    t.datetime "app_swap_deadline"
     t.integer "barista_id"
+    t.string "app_customer_language"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"

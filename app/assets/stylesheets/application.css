@@ -6022,6 +6022,47 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .met-row--sin_datos td { color: var(--ink-mute); }
 .met-block .stock-filters { position: static; margin-bottom: 12px; }
 
+/* ===== Pedidos de la app: botón arriba en Main y tarjetas en Pendientes ===== */
+.pos-app-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; border-color: var(--terracotta); color: var(--terracotta-dark); }
+.pos-app-btn-badge {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: var(--terracotta); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+}
+.pos-app-btn-badge[hidden] { display: none; }
+.pos-app-btn.appo-waiting { background: var(--terracotta); color: var(--cream); }
+.pos-app-btn.appo-waiting .pos-app-btn-badge { background: var(--cream); color: var(--terracotta-dark); }
+.pos-app-btn.pos-nav-link--ping { animation: appo-ping 1.2s ease-in-out 3; }
+
+.appo-card--pend { border: 2px solid var(--terracotta); background: #FFF6EC; box-shadow: 0 0 0 4px rgba(180, 81, 44, .08); }
+.appo-card--pend .pend-card-id { color: var(--terracotta-dark); }
+.appo-tag {
+  margin: 0; align-self: flex-start; padding: 4px 10px; border-radius: 999px;
+  background: var(--terracotta); color: var(--cream);
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.appo-card--pend.appo-card--received .appo-tag { animation: appo-ping 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .appo-card--pend.appo-card--received .appo-tag, .pos-app-btn.pos-nav-link--ping { animation: none; } }
+.pend-app-count { margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--terracotta); color: var(--cream); font-size: 13px; font-weight: 600; }
+.appo-card--pend .pend-card-id { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+
+/* "No se puede preparar": ofrecer un cambio o devolver el dinero */
+.appo-cant-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 20px 0; }
+.appo-cant-mode { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid rgba(43, 26, 16, .15); border-radius: 12px; cursor: pointer; background: var(--paper); }
+.appo-cant-mode span { display: grid; gap: 2px; }
+.appo-cant-mode small { color: var(--ink-mute); font-size: 12px; }
+.appo-cant-mode:has(input:checked) { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(180, 81, 44, .12); }
+.appo-cant:has(.appo-cant-swap):not([data-mode="refund"]) .appo-cant-refund { display: none; }
+.appo-cant[data-mode="refund"] .appo-cant-swap { display: none; }
+.appo-swap-wait { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 14px; }
+.appo-swap-wait small { color: var(--ink-mute); }
+.appo-card--swap_offered { border-style: dashed; }
+
+/* "¿Qué falta?" en el cambio de pedidos de la app */
+.appo-missing-line { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line, #e6dccb); border-radius: 12px; }
+.appo-missing-line label { display: flex; gap: 10px; align-items: center; font-size: 15px; text-transform: none; letter-spacing: normal; font-family: inherit; color: var(--ink, inherit); }
+.appo-missing-line strong { font-size: 15px; text-transform: none; letter-spacing: normal; }
+.appo-missing-line small { color: var(--ink-mute); }
+
 /* ─── Menú ☰: grupos desplegables (Baristas, Procesos) ─── */
 .fnav-group-summary { list-style: none; justify-content: space-between; }
 .fnav-group-summary::-webkit-details-marker { display: none; }
@@ -6196,3 +6237,32 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 @media (prefers-reduced-motion: reduce) {
   .proc-bar-fill, .proc-check, .proc-seg-btn { transition: none; }
 }
+
+/* "No se puede preparar": el diálogo cabe en la pantalla, el cuerpo se desplaza
+   y los botones de abajo siempre se ven (Mac y iPad, horizontal y vertical). */
+.cmz.appo-cant {
+  width: min(560px, 94vw);
+  top: 50%; bottom: auto; left: 50%; right: auto;
+  transform: translate(-50%, -50%);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  display: none; flex-direction: column;
+}
+.cmz.appo-cant[open] { display: flex; }
+.cmz.appo-cant::backdrop { background: rgba(20, 10, 4, .45); }
+.appo-cant > .cmz-head, .appo-cant > .appo-cant-modes { flex: 0 0 auto; }
+.appo-cant > form { flex: 1 1 auto; min-height: 0; max-height: none; height: auto; display: flex; flex-direction: column; }
+.appo-cant > form > .cmz-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.appo-cant > form > .cmz-foot {
+  flex: 0 0 auto; display: flex; gap: 10px; justify-content: flex-end; align-items: center;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(43, 26, 16, .1); background: var(--paper);
+}
+.appo-cant .cname-submit:disabled { opacity: .45; cursor: not-allowed; }
+.appo-cant-cancel {
+  padding: 12px 18px; border-radius: 999px; border: 1.5px solid rgba(43, 26, 16, .2);
+  background: transparent; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+}
+.appo-cant .cmz-foot .auth-button { margin-top: 0; width: auto; }
+.appo-lang { margin-left: 6px; font-size: 16px; }
+.appo-lang-hint { display: block; margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 13px; text-transform: none; letter-spacing: normal; font-weight: 600; }

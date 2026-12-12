@@ -54,6 +54,21 @@ module AppLink
       end
     end
 
+    # Al revés: una opción elegida en el POS ("Leche: Avena") → ids de la app ["milk", "oat"].
+    # Para "falta solo esa opción" en un cambio. nil si la app no la conoce.
+    def app_option_for(chosen)
+      group = chosen.option_choice&.option_group
+      return nil unless group
+      GROUPS.each do |app_group, (group_names, choice_names)|
+        next unless group_names.any? { |n| norm(n) == norm(group.name) }
+        required = REQUIRED_ONLY[app_group]
+        next unless required.nil? || group.required == required
+        app_choice = choice_names.find { |_, names| names.any? { |n| norm(n) == norm(chosen.choice_name) } }&.first
+        return [ app_group, app_choice ] if app_choice
+      end
+      nil
+    end
+
     def find_choice(group, names)
       wanted = Array(names).map { |n| norm(n) }
       group.option_choices.find { |c| wanted.include?(norm(c.name)) }

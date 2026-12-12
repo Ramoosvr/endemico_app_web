@@ -17,6 +17,13 @@
     <% end %>
 
     <div class="pos-top-actions">
+      <% if AppLink::Client.configured? %>
+        <%# Aviso de pedidos de la app: suena y parpadea cuando llega uno (app_orders_alert_controller). %>
+        <%= link_to app_orders_path, class: "pos-pruebas-btn pos-app-btn", data: { app_orders_alert_target: "link" } do %>
+          📱 Pedidos app
+          <span class="pos-app-btn-badge" data-app-orders-alert-target="badge" <%= "hidden" unless app_orders_count.positive? %>><%= app_orders_count %></span>
+        <% end %>
+      <% end %>
       <%= link_to pruebas_path, class: "pos-pruebas-btn" do %>
         ☕ Pruebas y cortesías
       <% end %>

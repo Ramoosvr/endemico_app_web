@@ -1,14 +1,18 @@
 <% content_for :title, "Pendientes · Endémico" %>
 <div class="pos" data-controller="auto-refresh" data-auto-refresh-interval-value="10">
   <%= render "shared/header", heading: "Pendientes", active: :pendientes, zone: :frontoffice %>
+  <% total_pend = @orders.size + @app_orders.size %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="pend-head">
     <div>
-      <strong class="pend-count"><%= @orders.size %></strong>
-      <span class="pend-count-label"><%= @orders.size == 1 ? "pedido por hacer" : "pedidos por hacer" %></span>
+      <strong class="pend-count"><%= total_pend %></strong>
+      <span class="pend-count-label"><%= total_pend == 1 ? "pedido por hacer" : "pedidos por hacer" %></span>
+      <% if @app_orders.any? %>
+        <span class="pend-app-count">📱 <%= @app_orders.size %> de la app</span>
+      <% end %>
     </div>
     <div class="pend-head-right">
       <span class="pend-refresh">La página se actualiza sola cada 10s (no mientras devuelves un pedido)</span>
@@ -21,8 +25,11 @@
     </div>
   </div>
 
-  <% if @orders.any? %>
+  <% if total_pend.positive? %>
     <section class="pend-grid">
+      <% @app_orders.each do |o| %>
+        <%= render "app_orders/card", o: o, in_pendientes: true %>
+      <% end %>
       <% @orders.each do |o| %>
         <article class="pend-card">
           <header class="pend-card-head">
@@ -174,6 +181,9 @@
           </footer>
         <% end %>
       </dialog>
+    <% end %>
+    <% @app_orders.reject { |o| o.app_status == "ready" }.each do |o| %>
+      <%= render "app_orders/refund_dialog", o: o %>
     <% end %>
   <% else %>
     <div class="pend-empty">

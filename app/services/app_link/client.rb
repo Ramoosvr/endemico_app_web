@@ -33,6 +33,8 @@ module AppLink
       request = Net::HTTP::Post.new(uri)
       request["Content-Type"] = "application/json"
       request["x-pos-secret"] = secret
+      # POS de prueba (APP_TEST_POS=1): mientras la app no se lance, solo él recibe pedidos de la app.
+      request["x-pos-test"] = "1" if ENV["APP_TEST_POS"] == "1"
       request.body = JSON.generate(params.merge(action: action))
 
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
