@@ -64,10 +64,13 @@ class ChecadasController < ApplicationController
   def enroll_options
     barista = Attendance::QrToken.barista_for_enroll(params[:t])
     return render(json: { error: "Este QR de alta ya caducó. Pide uno nuevo." }, status: :unprocessable_entity) if barista.nil?
+    return render(json: { error: already_enrolled_msg(barista) }, status: :unprocessable_entity) if barista.passkeys.exists?
 
+    # Se excluyen los Face ID de TODAS las baristas: un celular que ya tiene el de alguien
+    # no puede registrar otro, así nadie guarda en su teléfono el Face ID de una compañera.
     options = relying_party.options_for_registration(
       user: { id: barista.webauthn_handle!, name: barista.name, display_name: "#{barista.name} · Endémico" },
-      exclude: barista.passkeys.pluck(:external_id),
+      exclude: BaristaPasskey.pluck(:external_id),
       authenticator_selection: { resident_key: "required", user_verification: "required" }
     )
     session[:enroll_challenge] = options.challenge
@@ -77,6 +80,7 @@ class ChecadasController < ApplicationController
   def enroll_create
     barista = Attendance::QrToken.barista_for_enroll(params[:t])
     return render(json: { error: "Este QR de alta ya caducó. Pide uno nuevo." }, status: :unprocessable_entity) if barista.nil?
+    return render(json: { error: already_enrolled_msg(barista) }, status: :unprocessable_entity) if barista.passkeys.exists?
 
     challenge = session.delete(:enroll_challenge)
     credential = relying_party.verify_registration(
@@ -97,6 +101,10 @@ class ChecadasController < ApplicationController
   private
 
   def expired_msg = "El QR ya cambió. Vuelve a escanear el del iPad."
+
+  def already_enrolled_msg(barista)
+    "#{barista.name} ya tiene Face ID dado de alta. Si cambió de celular, un admin debe quitar el anterior primero."
+  end
 
   def device_label
     ua = request.user_agent.to_s

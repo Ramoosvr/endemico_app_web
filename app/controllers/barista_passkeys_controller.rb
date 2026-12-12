@@ -4,8 +4,9 @@ class BaristaPasskeysController < ApplicationController
   before_action :load_barista
 
   def show
-    @svg = Attendance::QrToken.svg(alta_faceid_url(t: Attendance::QrToken.enroll_token(@barista)))
     @passkeys = @barista.passkeys.order(:created_at).to_a
+    # Un solo Face ID por barista: el QR de alta solo aparece si todavía no tiene uno.
+    @svg = Attendance::QrToken.svg(alta_faceid_url(t: Attendance::QrToken.enroll_token(@barista))) if @passkeys.empty?
   end
 
   def destroy

@@ -26,7 +26,8 @@ export default class extends Controller {
       const data = await this.post(this.submitUrlValue, { t: this.tokenValue, credential: this.serialize(credential) })
       this.done(data)
     } catch (error) {
-      if (error.name === "NotAllowedError") this.fail("Se canceló o no se reconoció tu cara. Toca otra vez para intentar.")
+      if (error.name === "InvalidStateError") this.fail("Este celular ya tiene el Face ID de una barista. Cada quien da de alta el suyo en su propio celular.")
+      else if (error.name === "NotAllowedError") this.fail("Se canceló o no se reconoció tu cara. Toca otra vez para intentar.")
       else this.fail(error.message || "Algo salió mal. Intenta otra vez.")
       this.buttonTarget.disabled = false
     }

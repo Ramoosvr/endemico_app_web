@@ -7,12 +7,20 @@
 
   <section class="chk chk--enroll">
     <div class="chk-qr-card">
-      <div class="chk-qr"><%= raw @svg %></div>
-      <div class="chk-help">
-        <h2 class="chk-title">Face ID de <%= @barista.name %></h2>
-        <p class="chk-sub"><%= @barista.name %> escanea este QR con la cámara de <strong>su</strong> celular y toca "Dar de alta mi Face ID". Vale 15 minutos.</p>
-        <p class="chk-note">Si cambia de celular, vuelve a darlo de alta y quita el anterior.</p>
-      </div>
+      <% if @svg %>
+        <div class="chk-qr"><%= raw @svg %></div>
+        <div class="chk-help">
+          <h2 class="chk-title">Face ID de <%= @barista.name %></h2>
+          <p class="chk-sub"><%= @barista.name %> escanea este QR con la cámara de <strong>su</strong> celular, frente a ti, y toca "Dar de alta mi Face ID". Vale 15 minutos.</p>
+          <p class="chk-note">Un celular que ya tiene el Face ID de otra barista no puede dar de alta otro.</p>
+        </div>
+      <% else %>
+        <div class="chk-help">
+          <h2 class="chk-title">Face ID de <%= @barista.name %> ✓</h2>
+          <p class="chk-sub">Ya está dado de alta. Cada barista tiene un solo Face ID.</p>
+          <p class="chk-note">Si cambió de celular, quita el anterior y aquí aparecerá un QR nuevo.</p>
+        </div>
+      <% end %>
     </div>
 
     <div class="chk-today">
