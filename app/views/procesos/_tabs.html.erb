@@ -1,0 +1,19 @@
+<%# Barra de turnos: 1er turno (abrir/cerrar mañana) y 2º turno (abrir/cerrar tarde). %>
+<nav class="proc-tabs" id="proc-tabs" aria-label="Checklists por turno">
+  <% ProcessTask::SHIFTS.each do |shift, shift_label| %>
+    <div class="proc-shift">
+      <span class="proc-shift-label"><%= shift_label %></span>
+      <div class="proc-seg">
+        <% ProcessTask.checklists_for(shift).each do |key| %>
+          <% s = summary[key] %>
+          <%= link_to procesos_cafeteria_path(key, dia: (readonly ? day.iso8601 : nil)),
+                class: "proc-seg-btn#{' proc-seg-btn--active' if key == current}#{' proc-seg-btn--done' if s[:total].positive? && s[:done] == s[:total]}",
+                aria: (key == current ? { current: "page" } : {}) do %>
+            <span class="proc-seg-name"><%= ProcessTask.label_for(key) %></span>
+            <span class="proc-seg-pct"><%= s[:percent] %>%</span>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</nav>
