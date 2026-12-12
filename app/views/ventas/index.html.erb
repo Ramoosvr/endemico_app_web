@@ -32,10 +32,13 @@
       <span class="rep-summary-label">Total vendido</span>
       <strong class="rep-summary-value"><%= money.(@summary[:total]) %></strong>
       <small><%= @summary[:orders] %> <%= @summary[:orders] == 1 ? "pedido" : "pedidos" %><%= " · #{@courtesies} cortesías" if @courtesies.positive? %></small>
+      <% if @staff_courtesies.any? %>
+        <small>Baristas: <%= @staff_courtesies.map { |b, n| "#{b.name} #{n}" }.join(" · ") %></small>
+      <% end %>
     </div>
     <% VentasController::METHODS.each do |m| %>
       <% amount = @summary[:by_method][m] %>
-      <% next if m == "transferencia" && amount.zero? %>
+      <% next if %w[transferencia app].include?(m) && amount.zero? %>
       <div class="rep-summary-card">
         <span class="rep-summary-label"><%= VentasController::METHOD_LABELS[m] %></span>
         <% if m == "dolares" %>
@@ -108,7 +111,7 @@
                   <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %></div>
                 <% end %>
               </td>
-              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span><% if o.staff? %> <span class="ven-method ven-method--staff">Barista · costo</span><% end %></td>
+              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span><% if o.staff? %> <span class="ven-method ven-method--staff">Barista · <%= o.barista&.name || "costo" %></span><% end %></td>
               <td><%= o.user&.name || "—" %></td>
               <td class="rep-right rep-total"><%= o.payment_method == "cortesía" ? "—" : "$#{number_with_delimiter(format("%.2f", o.total))}" %></td>
             </tr>
@@ -128,6 +131,7 @@
           <th class="rep-right">Efectivo</th>
           <th class="rep-right">Tarjeta</th>
           <th class="rep-right">Dólares (US$)</th>
+          <th class="rep-right">App</th>
           <% if @show_transfer_column %><th class="rep-right">Transferencia</th><% end %>
           <th class="rep-right">Total</th>
         </tr>

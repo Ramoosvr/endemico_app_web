@@ -29,12 +29,22 @@ class RefundsController < ApplicationController
 
     prepared = ActiveModel::Type::Boolean.new.cast(params[:prepared])
     order = Order.completed.find(params[:order_id])
-    order.refund!(reason: params[:reason], user: current_user, prepared: prepared)
+    if order.from_app?
+      # Pagado en la app: primero se le devuelve el dinero al cliente.
+      AppLink::Orders.refund!(order, reason: params[:reason], prepared: prepared, user: current_user)
+    elsif order.payment_method == "app"
+      # Cobrada en caja con el saldo de la app: primero regresa el saldo (y quita sus sellos).
+      AppLink::Wallet.refund!(order)
+      order.refund!(reason: params[:reason], user: current_user, prepared: prepared)
+    else
+      order.refund!(reason: params[:reason], user: current_user, prepared: prepared)
+      AppLink::Loyalty.after_refund(order)
+    end
     detail = prepared ? "Los insumos se registraron como merma." : "Los insumos regresaron al stock."
     redirect_back_or_to(pendientes_path, allow_other_host: false, notice: "Pedido ##{order.id} devuelto. #{detail}")
   rescue ActiveRecord::RecordNotFound
     redirect_back_or_to(pendientes_path, allow_other_host: false, alert: "El pedido no existe o ya fue devuelto.")
-  rescue ArgumentError, ActiveRecord::RecordInvalid => e
+  rescue AppLink::Orders::Error, AppLink::Wallet::Error, ArgumentError, ActiveRecord::RecordInvalid => e
     redirect_back_or_to(pendientes_path, allow_other_host: false, alert: "No se pudo devolver: #{e.message}")
   end
 

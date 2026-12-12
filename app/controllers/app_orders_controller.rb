@@ -1,0 +1,74 @@
+# "Pedidos de la app": los pedidos pagados en la app de clientes. Entran solos
+# (ya cobrados) y la barra los marca Preparando → Listo → Entregado.
+class AppOrdersController < ApplicationController
+  def index
+    @errors = AppLink::Importer.run.errors.presence || Rails.cache.read("app_link:errors") || []
+    @orders = Order.app_in_progress
+                   .includes(order_items: [ :product, :removed_ingredients, :extras, :chosen_options ])
+                   .order(:completed_at)
+    @connected = AppLink::Client.configured?
+    @open = Setting.get(:app_orders_open)
+  end
+
+  # Lo llama cada pantalla del POS cada 5 segundos: trae pedidos nuevos y
+  # devuelve cuántos hay para el aviso con sonido.
+  def poll
+    result = AppLink::Importer.run
+    waiting = Order.app_in_progress.where(app_status: "received")
+    render json: {
+      waiting: waiting.count,
+      in_progress: Order.app_in_progress.count,
+      newest: waiting.maximum(:id),
+      errors: result.errors.first(3)
+    }
+  end
+
+  def advance
+    order = Order.from_app.find(params[:id])
+    to = AppLink::Orders::NEXT[order.app_status]
+    if to.nil?
+      redirect_to app_orders_path and return
+    end
+    AppLink::Orders.advance!(order, to: to)
+    redirect_to app_orders_path, notice: "#{label_for(order)}: #{STATUS_LABELS[to]}."
+  rescue AppLink::Orders::Error, ActiveRecord::RecordNotFound => e
+    redirect_to app_orders_path, alert: e.message
+  end
+
+  def refund
+    unless admin? || valid_pin?(params[:pin])
+      redirect_to app_orders_path, alert: "PIN inválido. Pide al admin el código de autorización." and return
+    end
+    if params[:prepared].blank?
+      redirect_to app_orders_path, alert: "Indica si el pedido ya se preparó." and return
+    end
+
+    order = Order.from_app.completed.find(params[:id])
+    prepared = ActiveModel::Type::Boolean.new.cast(params[:prepared])
+    AppLink::Orders.refund!(order, reason: params[:reason], prepared: prepared, user: current_user)
+    detail = prepared ? "Los insumos se registraron como merma." : "Los insumos regresaron al stock."
+    redirect_to app_orders_path, notice: "#{label_for(order)} devuelto: el cliente recibe su dinero. #{detail}"
+  rescue ActiveRecord::RecordNotFound
+    redirect_to app_orders_path, alert: "El pedido no existe o ya fue devuelto."
+  rescue AppLink::Orders::Error, ArgumentError, ActiveRecord::RecordInvalid => e
+    redirect_to app_orders_path, alert: "No se pudo devolver: #{e.message}"
+  end
+
+  # Abrir o cerrar los pedidos de la app (mucha fila, se acabó algo, cierre).
+  def store
+    open = ActiveModel::Type::Boolean.new.cast(params[:open])
+    AppLink::Client.orders("store", open: open)
+    Setting.set(:app_orders_open, open)
+    redirect_to app_orders_path, notice: open ? "La app ya recibe pedidos." : "Pedidos de la app cerrados: los clientes ven \"cerrado por ahora\"."
+  rescue AppLink::Client::Error => e
+    redirect_to app_orders_path, alert: "No se pudo cambiar: #{e.message}"
+  end
+
+  STATUS_LABELS = { "preparing" => "preparando", "ready" => "listo para recoger", "completed" => "entregado" }.freeze
+
+  private
+
+  def label_for(order)
+    "Pedido de la app ##{order.app_order_number}"
+  end
+end

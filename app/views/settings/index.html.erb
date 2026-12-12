@@ -221,6 +221,25 @@
 
   <% end %>
 
+  <section class="ajustes-group" id="baristas">
+    <header class="ajustes-head">
+      <h2 class="ajustes-title">Baristas</h2>
+      <p class="ajustes-hint">Aparecen en "¿Quién eres?" al pedir cortesías (<%= Orders::StaffAllowance::DAILY %> gratis al día cada una). Se desactivan en vez de borrarse para no perder su historial.</p>
+    </header>
+    <ul class="bnames">
+      <% @baristas.each do |b| %>
+        <li class="bnames-row<%= ' bnames-row--off' unless b.active %>">
+          <span><%= b.name %></span>
+          <%= button_to (b.active ? "Desactivar" : "Activar"), ajustes_barista_toggle_path(b), method: :patch, class: "bnames-toggle" %>
+        </li>
+      <% end %>
+    </ul>
+    <%= form_with url: ajustes_baristas_path, method: :post, local: true, class: "bnames-add" do |f| %>
+      <%= f.text_field :name, placeholder: "Nombre", required: true, maxlength: 40, autocomplete: "off" %>
+      <%= f.submit "Agregar", class: "ajustes-submit" %>
+    <% end %>
+  </section>
+
   <div class="ajustes-actions-row">
     <div class="ajustes-actions">
       <small>Slack: manda un mensaje de prueba con los insumos que ya están bajo el mínimo.</small>

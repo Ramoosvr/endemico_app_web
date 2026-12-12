@@ -4,20 +4,26 @@
 class VentasController < ApplicationController
   before_action :require_admin!
 
-  METHODS = %w[efectivo tarjeta dolares transferencia].freeze
+  METHODS = %w[efectivo tarjeta dolares app transferencia].freeze
   METHOD_LABELS = { "efectivo" => "Efectivo", "tarjeta" => "Tarjeta",
-                    "dolares" => "Dólares", "transferencia" => "Transferencia" }.freeze
+                    "dolares" => "Dólares", "app" => "App", "transferencia" => "Transferencia" }.freeze
   HISTORY_DAYS = 14
   RANK_SIZE = 5
 
   def index
     @day = parse_day(params[:dia]) || Time.zone.today
-    orders = completed_in(@day.all_day).includes(:user, order_items: :product).to_a
+    orders = completed_in(@day.all_day).includes(:user, :barista, order_items: :product).to_a
     @orders = orders.sort_by(&:completed_at).reverse
     paid = orders.reject { |o| o.payment_method == "cortesía" }
 
     @summary = summarize(paid)
     @courtesies = orders.count { |o| o.payment_method == "cortesía" }
+    # Cortesías de baristas del día: cuántos productos gratis tomó cada una.
+    @staff_courtesies = orders.select { |o| o.staff? && o.barista }
+                              .group_by(&:barista)
+                              .transform_values { |os| os.sum { |o| o.order_items.select(&:staff_courtesy?).sum(&:quantity) } }
+                              .select { |_, n| n.positive? }
+                              .sort_by { |b, _| b.name }
 
     @shifts = CashCount::SHIFTS.map do |shift|
       list = paid.select { |o| shift_of(o) == shift }

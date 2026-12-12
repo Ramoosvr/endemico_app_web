@@ -1,0 +1,47 @@
+<%# Cliente de la app: QR (sellos + canjes) o teléfono (solo sellos). %>
+<% snap = order.loyalty_snapshot || {} %>
+<section class="appc" data-controller="qr-scanner">
+  <% if order.loyalty_code.present? %>
+    <div class="appc-chip">
+      <div class="appc-who">
+        <span class="appc-label">cliente de la app<%= order.loyalty_by_qr ? " · QR" : " · teléfono" %></span>
+        <strong><%= order.loyalty_name %></strong>
+        <span class="appc-meta">
+          <%= snap["stamps"].to_i %> de <%= snap["stamps_for_reward"].presence || 10 %> sellos
+          <% if order.loyalty_by_qr %>
+            <% free = snap["rewards_available"].to_i %>
+            <% gifts = Array(snap["gifts"]) %>
+            <% if free.positive? %> · ☕ <%= free %> gratis<% end %>
+            <% if gifts.any? %> · 🎁 <%= gifts.size %> regalo<%= "s" if gifts.size > 1 %>: <%= gifts.map { |g| g["name"].presence || "bebida" }.uniq.join(", ") %><% end %>
+          <% else %>
+            · para canjear premios escanea su QR
+          <% end %>
+        </span>
+      </div>
+      <% unless order.loyalty_by_qr %>
+        <button type="button" class="appc-btn" data-action="qr-scanner#open">📷 Escanear QR</button>
+      <% end %>
+      <%= button_to "Quitar", app_customer_cart_path, method: :delete, class: "appc-btn appc-btn--ghost",
+            form: { data: { turbo_confirm: "¿Quitar a #{order.loyalty_name} del pedido? Se quitan los premios." } } %>
+    </div>
+  <% else %>
+    <div class="appc-add">
+      <span class="appc-label">¿cliente de la app?</span>
+      <button type="button" class="appc-btn" data-action="qr-scanner#open">📷 Escanear QR</button>
+      <%= form_with url: app_customer_cart_path, method: :post, class: "appc-phone" do |f| %>
+        <%= f.telephone_field :code, placeholder: "o su teléfono", inputmode: "tel", autocomplete: "off", class: "appc-input", required: true %>
+        <%= f.submit "Buscar", class: "appc-btn appc-btn--ghost" %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <dialog class="appc-dialog" data-qr-scanner-target="dialog" data-action="close->qr-scanner#close">
+    <video class="appc-video" data-qr-scanner-target="video" muted playsinline></video>
+    <p class="appc-status" data-qr-scanner-target="status">Abriendo cámara…</p>
+    <%= form_with url: app_customer_cart_path, method: :post, data: { qr_scanner_target: "form" } do |f| %>
+      <%= f.hidden_field :code, data: { qr_scanner_target: "input" } %>
+    <% end %>
+    <button type="button" class="appc-btn appc-btn--ghost" data-action="qr-scanner#close">Cancelar</button>
+  </dialog>
+</section>
+<script src="/vendor/jsqr-1.4.0.js" defer></script>

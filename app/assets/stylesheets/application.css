@@ -5628,6 +5628,85 @@ html, body { overflow-x: hidden; }
 .mswitch--on .mswitch-track { background: #b5522e; }
 .mswitch--on .mswitch-knob { left: 19px; }
 
+/* ===== Pedidos de la app ===== */
+.appo-state {
+  font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 6px 12px; border-radius: 999px; font-weight: 600;
+}
+.appo-state--on  { background: #dfe8d2; color: #3f6630; }
+.appo-state--off { background: var(--danger-bg); color: var(--danger-text); }
+.appo-board {
+  display: grid; gap: 16px; align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) { .appo-board { grid-template-columns: 1fr; } }
+.appo-col { display: grid; gap: 12px; }
+.appo-col-title {
+  margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: 18px; color: var(--coffee);
+  display: flex; align-items: center; gap: 8px;
+}
+.appo-col-title span {
+  font-family: inherit; font-size: 13px; background: var(--cream-deep); color: var(--ink-soft);
+  border-radius: 999px; padding: 2px 9px;
+}
+.appo-col--received .appo-card { border-color: var(--terracotta); box-shadow: 0 0 0 2px rgba(180, 81, 44, .18); }
+.appo-mode {
+  margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+.appo-mode--togo { color: var(--terracotta-dark); }
+.appo-mode--here { color: #3f6630; }
+.appo-next--received { background: var(--terracotta); }
+.appo-next--received:hover { background: var(--terracotta-dark); }
+.appo-next--ready { background: var(--coffee); }
+.appo-next--ready:hover { background: var(--coffee-soft); }
+
+/* Aviso de pedidos de la app en el menú (con sonido) */
+.pos-nav-badge--app { background: var(--terracotta); color: var(--cream); }
+.pos-nav-link--ping { animation: appo-ping 1.2s ease-in-out 3; }
+@keyframes appo-ping {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(180, 81, 44, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(180, 81, 44, .35); }
+}
+@media (prefers-reduced-motion: reduce) { .pos-nav-link--ping { animation: none; } }
+.pos-nav-badge[hidden] { display: none; }
+
+/* ===== Cliente de la app en el pedido (sellos / canjes) ===== */
+.appc { margin-bottom: 20px; }
+.appc-add, .appc-chip {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 18px; background: var(--paper); border-radius: 14px;
+  border: 1px solid rgba(43, 26, 16, .06);
+}
+.appc-chip { border-color: var(--terracotta); }
+.appc-who { display: grid; gap: 2px; flex: 1; min-width: 220px; }
+.appc-who strong { font-size: 20px; color: var(--coffee); }
+.appc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--ink-mute); }
+.appc-add .appc-label { flex-basis: 100%; }
+.appc-meta { font-size: 14px; color: var(--ink-soft); }
+.appc-phone { display: flex; gap: 8px; flex: 1; min-width: 260px; }
+.appc-input {
+  flex: 1; min-height: 44px; padding: 10px 14px; font-size: 16px;
+  border-radius: 999px; border: 1px solid rgba(43, 26, 16, .15); background: white;
+}
+.appc-btn {
+  min-height: 44px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--terracotta);
+  background: var(--terracotta); color: white; font-size: 15px; font-weight: 600;
+  cursor: pointer; touch-action: manipulation;
+}
+.appc-btn--ghost { background: transparent; color: var(--coffee); border-color: rgba(43, 26, 16, .15); }
+.appc-dialog {
+  border: none; border-radius: 18px; padding: 18px; width: min(92vw, 520px);
+  background: var(--paper); box-shadow: var(--shadow-warm); text-align: center;
+}
+.appc-dialog::backdrop { background: rgba(43, 26, 16, .5); }
+.appc-video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--ink); }
+.appc-status { margin: 12px 0; color: var(--ink-soft); font-size: 15px; }
+.appc-reward { margin-right: auto; align-self: center; font-size: 14px; font-weight: 600; color: var(--terracotta-dark); }
+.ped-card-foot { gap: 8px; flex-wrap: wrap; }
+.ped-card-del--reward { border-color: var(--terracotta); color: var(--terracotta-dark); text-transform: none; letter-spacing: 0; }
+.appc-paywrap { grid-column: 1 / -1; display: grid; }
+.cart-pay-btn--app { background: var(--terracotta-dark); width: 100%; }
+.appc-paytotal { margin: 0 0 12px; font-size: 18px; color: var(--coffee); }
 /* --- Preparación (aderezos y sándwiches) --- */
 .prep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
 .prep-card { background: var(--paper); border-radius: 14px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
@@ -5801,6 +5880,10 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 }
 .fnav-burger-badge { position: absolute; top: 2px; right: 0; }
 .fnav-badge { margin-left: auto; }
+.fnav-burger-badge--app { top: auto; bottom: 2px; background: var(--coffee); }
+.fnav-burger-badge[hidden] { display: none; }
+.fnav-badge--app { background: var(--coffee); }
+.fnav-burger.pos-nav-link--ping { border-radius: 12px; }
 
 .fnav-overlay {
   position: fixed; inset: 0; z-index: 90;
@@ -5938,3 +6021,57 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .met-block [hidden] { display: none !important; }
 .met-row--sin_datos td { color: var(--ink-mute); }
 .met-block .stock-filters { position: static; margin-bottom: 12px; }
+
+/* ─── Menú ☰: grupos desplegables (Baristas, Procesos) ─── */
+.fnav-group-summary { list-style: none; justify-content: space-between; }
+.fnav-group-summary::-webkit-details-marker { display: none; }
+.fnav-group-summary::after {
+  content: ""; width: 7px; height: 7px; margin-right: 4px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; opacity: .6;
+}
+.fnav-group[open] > .fnav-group-summary::after { transform: rotate(-135deg) translateY(-1px); }
+.fnav-group-items { display: grid; gap: 2px; margin: 2px 0 4px 10px; padding-left: 8px; border-left: 1px solid rgba(43, 26, 16, .12); }
+.fnav-sublink { min-height: 36px; font-size: 13.5px; }
+
+/* ─── Baristas: elegir quién eres ─── */
+.bpick { max-width: 760px; margin: 8px auto 0; display: grid; gap: 20px; }
+.bpick-head { display: grid; gap: 6px; text-align: center; }
+.bpick-title { margin: 0; font-size: 28px; color: var(--coffee); letter-spacing: -.01em; }
+.bpick-sub { margin: 0 auto; max-width: 52ch; color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
+.bpick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.bpick-form { margin: 0; }
+.bpick-btn {
+  width: 100%; min-height: 150px; display: grid; justify-items: center; align-content: center; gap: 6px;
+  padding: 18px 12px; border-radius: 18px; border: 1px solid rgba(43, 26, 16, .1);
+  background: var(--paper); color: var(--coffee); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 0 rgba(43, 26, 16, .04);
+  transition: transform .12s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.bpick-btn:active { transform: scale(.97); }
+.bpick-btn--current { border-color: var(--terracotta); }
+.bpick-initial {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--terracotta); color: #fff; font-size: 22px; font-weight: 700;
+}
+.bpick-btn--none .bpick-initial { background: var(--ink-mute); }
+.bpick-name { font-size: 18px; font-weight: 600; }
+.bpick-left { font-size: 13px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+.bpick-empty { text-align: center; color: var(--ink-soft); }
+.bpick-back { justify-self: center; font-weight: 600; }
+
+/* Banner de barista: quién es y cuántas le quedan */
+.staff-banner-who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.staff-banner-left { font-size: 13px; font-weight: 600; color: #ffd2b0; font-variant-numeric: tabular-nums; }
+.staff-banner-left--none { color: #f6e3d3; opacity: .75; }
+.cart-item-courtesy { color: var(--terracotta); font-weight: 600; }
+
+/* Ajustes > Baristas */
+.bnames { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.bnames-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid rgba(43, 26, 16, .08); }
+.bnames-row--off span { color: var(--ink-mute); text-decoration: line-through; }
+.bnames-row form { margin: 0; }
+.bnames-toggle { border: 0; background: transparent; color: var(--terracotta); font: inherit; font-weight: 600; cursor: pointer; }
+.bnames-add { display: flex; gap: 8px; }
+.bnames-add input[type="text"] { flex: 1; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .15); font: inherit; }

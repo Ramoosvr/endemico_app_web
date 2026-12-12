@@ -67,7 +67,7 @@
               <% end %>
             </span>
             <div class="pend-card-foot-actions">
-              <% unless o.paid_with_clip? %>
+              <% unless o.payment_locked? %>
                 <button type="button" class="pend-refund-btn"
                         onclick="document.getElementById('pend-pay-<%= o.id %>').showModal()">
                   Editar pago
@@ -88,7 +88,7 @@
     </section>
 
     <% usd_rate = (Setting.get(:usd_rate) || 18).to_d %>
-    <% @orders.reject(&:paid_with_clip?).each do |o| %>
+    <% @orders.reject(&:payment_locked?).each do |o| %>
       <dialog id="pend-pay-<%= o.id %>" class="cmz cname-dialog">
         <%= form_with url: pendiente_pago_path(o), method: :post, local: true, class: "cmz-form cname-form",
               data: { controller: "pay-edit", action: "change->pay-edit#toggle" } do %>

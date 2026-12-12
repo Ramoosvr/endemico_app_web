@@ -15,6 +15,7 @@ Rails.application.routes.draw do
 
   get "main" => "main#index", as: :main
   get "baristas" => "main#baristas", as: :baristas
+  post "baristas/elegir" => "main#choose_barista", as: :choose_barista
 
   get "catalogo/:kind" => "catalogo#show", as: :catalogo, constraints: { kind: /bebida|comida|postre/ }
 
@@ -27,6 +28,12 @@ Rails.application.routes.draw do
   post "pendientes/:id/listo"  => "pendientes#mark_prepared",    as: :pendiente_listo
   post "pendientes/todos"      => "pendientes#mark_all_prepared", as: :pendientes_todos
   post "pendientes/:id/pago"   => "pendientes#update_payment",    as: :pendiente_pago
+
+  get  "pedidos-app"              => "app_orders#index",   as: :app_orders
+  get  "pedidos-app/estado"       => "app_orders#poll",    as: :app_orders_poll
+  post "pedidos-app/:id/avanzar"  => "app_orders#advance", as: :app_order_advance
+  post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
+  post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
 
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
@@ -88,6 +95,8 @@ Rails.application.routes.draw do
 
   get   "ajustes" => "settings#index", as: :ajustes
   patch "ajustes" => "settings#update"
+  post  "ajustes/baristas" => "barista_names#create", as: :ajustes_baristas
+  patch "ajustes/baristas/:id/activa" => "barista_names#toggle", as: :ajustes_barista_toggle
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
   post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 
@@ -111,6 +120,10 @@ Rails.application.routes.draw do
     delete "items/:id",     to: "carts#remove_item"
     post   "checkout",      to: "carts#checkout"
     patch  "name",          to: "carts#set_name",    as: :name
+    post   "cliente-app",   to: "app_customers#create",  as: :app_customer
+    delete "cliente-app",   to: "app_customers#destroy"
+    post   "saldo-app",     to: "app_customers#pay",     as: :app_wallet_pay
+    post   "items/:id/premio", to: "app_customers#reward", as: :item_reward
   end
 
   resource :clip_payment, only: [ :create, :show, :destroy ], controller: "clip_payments"
