@@ -3260,6 +3260,16 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   font: inherit;
   color: var(--coffee);
 }
+.insumo-field input:disabled,
+.insumo-field select:disabled {
+  background: rgba(59, 36, 21, .04);
+  color: var(--ink-mute);
+}
+.insumo-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-mute);
+}
 .insumo-field input:focus, .insumo-field select:focus {
   outline: 2px solid var(--terracotta);
   outline-offset: 1px;
