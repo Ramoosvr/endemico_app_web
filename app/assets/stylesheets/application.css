@@ -3319,6 +3319,7 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .ajustes-group--operacion { grid-column: span 5; }
 .ajustes-group--proveedor { grid-column: span 7; }
 .ajustes-group--agente    { grid-column: span 12; }
+.ajustes-group--turnos    { grid-column: span 12; }
 .ajustes-actions-row      { grid-column: span 12; }
 
 .ajustes-head {
@@ -3350,7 +3351,7 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 .ajustes-grid--2 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.ajustes-grid--3 { grid-template-columns: repeat(3, minmax(160px, 1fr)); }
+.ajustes-grid--3 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .ajustes-grid--prompt { grid-template-columns: 1fr; }
 
 .ajustes-field {
@@ -6329,3 +6330,7 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .appo-cant .cmz-foot .auth-button { margin-top: 0; width: auto; }
 .appo-lang { margin-left: 6px; font-size: 16px; }
 .appo-lang-hint { display: block; margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 13px; text-transform: none; letter-spacing: normal; font-weight: 600; }
+/* Ajustes > Turnos: los input de hora en Safari no deben salirse de su columna. */
+.ajustes-group--turnos input[type="time"] { width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; text-align: left; }
+.ajustes-grid--turnos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .ajustes-grid--turnos { grid-template-columns: 1fr 1fr; } }
