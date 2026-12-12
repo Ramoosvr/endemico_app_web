@@ -71,10 +71,10 @@ class Ingredient < ApplicationRecord
   end
 
   # Secciones que existen en la hoja Inventario de Matriz, en su orden.
-  # Solo cuentan los insumos que vinieron de la hoja (los "POS-.." no).
+  # Solo cuentan los insumos que vinieron de la hoja (no los creados en el POS).
   def self.matriz_sections
     active.where.not(section: [ nil, "" ])
-          .where("external_id IS NOT NULL AND external_id NOT LIKE 'POS-%'")
+          .where.not(external_id: nil).where(created_in_pos: false)
           .group(:section).order(Arel.sql("MIN(section_position)")).pluck(:section)
   end
 
@@ -87,8 +87,26 @@ class Ingredient < ApplicationRecord
     section.presence || category_label
   end
 
+  # Diego (11/12): un insumo creado en el POS recibe un código de su sección
+  # de Matriz, igual que los de la hoja (POLVOS… → POL-14). Nunca reusa un
+  # código, ni uno de un insumo archivado. Sin sección: siguiente "POS-".
   def assign_pos_code
-    update_columns(external_id: "POS-#{id}")
+    update_columns(external_id: self.class.next_code_for(section), created_in_pos: true)
+  end
+
+  # Prefijo: el que más usan los insumos de esa sección (JARABES → TES);
+  # si no hay, las 3 primeras letras de la sección, como el Apps Script de
+  # Matriz. Número: el siguiente libre, con dos dígitos.
+  def self.next_code_for(section)
+    prefix = section.blank? ? "POS" : where(section: section).where.not(external_id: nil)
+               .pluck(:external_id).filter_map { |c| c[/\A([A-Z]{3})-\d+\z/, 1] }
+               .tally.max_by { |_, n| n }&.first
+    prefix ||= I18n.transliterate(section.to_s).upcase.gsub(/[^A-Z]/, "")[0, 3].presence || "POS"
+
+    used = where("external_id LIKE ?", "#{prefix}-%").pluck(:external_id)
+             .filter_map { |c| c[/\A#{prefix}-(\d+)\z/, 1]&.to_i }
+    n = (used.max || 0) + 1
+    format("%s-%02d", prefix, n)
   end
 
   def free_name_from_archived
@@ -104,6 +122,14 @@ class Ingredient < ApplicationRecord
   def archived?
     archived_at.present?
   end
+
+  # Ya está en la hoja Inventario: nombre, marca, unidad, precios, tienda y
+  # sección se editan en Matriz; en el POS solo el stock y el mínimo.
+  def managed_by_matriz?
+    matriz_seen_at.present?
+  end
+
+  MATRIZ_FIELDS = %i[name section brand package_size package_price unit cost_per_unit supplier].freeze
 
   # Changes the stock by `delta` (negative = goes out) and records why.
   # Locks the row so two sales at once cannot overwrite each other.

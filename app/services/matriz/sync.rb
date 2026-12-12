@@ -34,7 +34,7 @@ module Matriz
     UNIT_MAP = {
       "gr" => "g", "g" => "g", "grs" => "g", "gramos" => "g",
       "kg" => "kg", "ml" => "ml", "l" => "l", "lt" => "l", "litro" => "l",
-      "pza" => "pza", "pieza" => "pza", "piezas" => "pza", "pzas" => "pza", "paquete" => "pza"
+      "pza" => "pza", "pz" => "pza", "pieza" => "pza", "piezas" => "pza", "pzas" => "pza", "paquete" => "pza"
     }.freeze
     # A sheet read that comes back with fewer rows than this is treated as
     # broken: nothing is archived.
@@ -50,18 +50,18 @@ module Matriz
       @notes = []
     end
 
-    # While the POS owns the stock (Ajustes → "Inventario desde Matriz" off),
-    # the sheet's insumos, stock, mínimos and conteos are ignored: only the
-    # recipes (when "Actualizar recetas" is pressed) still come from Matriz.
+    # Diego (11/12): Matriz manda el CATÁLOGO (insumos nuevos, nombre, marca,
+    # unidad, presentación, precio, tienda, sección) y el POS manda el STOCK.
+    # El stock de un insumo que ya existe nunca se toma de la hoja; solo los
+    # conteos escritos en la hoja se aplican si Ajustes → "Conteos desde
+    # Matriz" está prendido.
     def self.inventory_from_matriz?
       Setting.get("matriz_inventario")
     end
 
     def call
-      if self.class.inventory_from_matriz?
-        sync_inventory if @payload["inventario"].present?
-        apply_counts   if @payload["conteos"].present?
-      end
+      sync_inventory if @payload["inventario"].present?
+      apply_counts   if @payload["conteos"].present? && self.class.inventory_from_matriz?
       sync_recetario if @payload["recetario"].present?
       sync_recipes   if @payload["recetas"].present?
       sync_options   if @payload["opciones"].present?
@@ -95,9 +95,20 @@ module Matriz
 
     # ---------- Inventario ----------
 
+    # El COD manda: cada renglón de la hoja es el insumo con ese código.
+    # - Código nuevo: se crea el insumo con el STOCK escrito en la hoja (solo
+    #   esa primera vez; después el stock se maneja en el POS).
+    # - Código de un insumo activo: se actualiza su catálogo, nunca su stock.
+    # - Código de un insumo ARCHIVADO con el mismo nombre: se archivó a
+    #   propósito en el POS (Panqué de limón), se deja como está.
+    # - Código de un insumo ARCHIVADO con otro nombre: el código se reusó para
+    #   otro producto. El viejo se queda archivado con sus ventas y su
+    #   historial (su código pasa a "POL-03-ANT-129") y se crea uno nuevo.
     def sync_inventory
       rows = Array(@payload["inventario"]).map { |r| r.to_h }
       seen = []
+      updated = []
+      now = Time.current
       rows.each_with_index do |row, idx|
         cod  = row["cod"].to_s.strip
         name = row["articulo"].to_s.strip
@@ -107,24 +118,28 @@ module Matriz
           next
         end
 
-        ing = Ingredient.find_by(external_id: cod) ||
-              Ingredient.where(external_id: nil).find_by("LOWER(name) = ?", name.downcase) ||
-              Ingredient.archived.find_by("LOWER(name) = ?", name.downcase) ||
-              Ingredient.new(external_id: cod)
-        clash = Ingredient.where.not(id: ing.id).find_by("LOWER(name) = ?", name.downcase)
-        if clash && !clash.archived?
+        ing = Ingredient.find_by(external_id: cod)
+        if ing&.archived?
+          next if same_name?(ing.name, name)
+          set_aside!(ing)
+          ing = nil
+        end
+        ing ||= Ingredient.active.where(external_id: nil).find_by("LOWER(name) = ?", name.downcase) ||
+                Ingredient.new(external_id: cod)
+
+        clash = Ingredient.active.where.not(id: ing.id).find_by("LOWER(name) = ?", name.downcase)
+        if clash
           errors << "Inventario: el nombre \"#{name}\" está repetido (#{cod} y #{clash.external_id})."
           next
-        elsif clash
-          clash.update_columns(name: "#{clash.name} (archivado #{clash.id})")
         end
 
         first_time = ing.new_record? || !ing.inventory_movements.exists?
+        unit = unit_for(present_unit(row["stock_unidad"]) || row["unidad"])
         ing.assign_attributes(
           external_id: cod,
           name: name,
           brand: row["marca"].to_s.strip.presence,
-          unit: unit_for(row["stock_unidad"].presence || row["unidad"]),
+          unit: unit,
           package_size: number(row["cantidad"]),
           package_unit: row["unidad"].to_s.strip.presence,
           package_count: number(row["paquete"]),
@@ -135,10 +150,12 @@ module Matriz
           section: row["seccion"].to_s.strip.presence,
           section_position: row["seccion_pos"].to_i,
           position: row["pos"].presence&.to_i || idx,
-          archived_at: nil
+          archived_at: nil,
+          matriz_seen_at: now
         )
         ing.min_stock = number(row["minimo"]) if row.key?("minimo") && number(row["minimo"])
         ing.category ||= "otros"
+        changes = ing.new_record? ? [] : ing.changes_to_save.keys - %w[matriz_seen_at position section_position updated_at]
 
         Ingredient.transaction do
           ing.save!
@@ -147,26 +164,47 @@ module Matriz
             delta = initial - ing.stock.to_d
             ing.apply_movement!(delta, kind: "carga_inicial", user: @user,
                                 note: "Stock inicial tomado de Matriz: #{initial}")
+            notes << "Insumo nuevo de Matriz: #{cod} #{name} (#{format_qty(initial)} #{ing.unit})."
           end
         end
+        updated << cod if changes.any? && !first_time
         seen << ing.id
       rescue ActiveRecord::RecordInvalid => e
         errors << "Inventario: \"#{name}\": #{e.record.errors.full_messages.to_sentence}."
       end
 
-      archive_missing(seen) if rows.size >= MIN_ROWS_TO_ARCHIVE
+      notes << "Catálogo de Matriz actualizado en #{updated.size} insumo(s): #{updated.first(15).join(', ')}#{'…' if updated.size > 15}." if updated.any?
+      listed = rows.map { |r| r["cod"].to_s.strip }.reject(&:blank?)
+      archive_missing(seen, listed) if rows.size >= MIN_ROWS_TO_ARCHIVE
     end
 
-    # Ingredients that are not in the sheet: the old POS catalog. They are
-    # archived (hidden), never deleted. Ingredients created in the POS
-    # ("POS-..") are kept until the sheet adds them.
-    def archive_missing(seen_ids)
+    def same_name?(a, b)
+      I18n.transliterate(a.to_s).strip.downcase == I18n.transliterate(b.to_s).strip.downcase
+    end
+
+    # El insumo viejo conserva sus ventas y movimientos; solo suelta el código
+    # (y el nombre, si estorba) para que la hoja pueda usarlo.
+    def set_aside!(ing)
+      old_cod = ing.external_id
+      ing.update_columns(external_id: "#{old_cod}-ANT-#{ing.id}", updated_at: Time.current)
+      notes << "El código #{old_cod} era de \"#{ing.name}\" (archivado): se queda con sus ventas como #{ing.external_id}."
+    end
+
+    def format_qty(n)
+      n.to_d == n.to_d.to_i ? n.to_i.to_s : n.to_f.to_s
+    end
+
+    # Insumos que ya no están en la hoja se archivan (nunca se borran).
+    # Los creados en el POS que la hoja todavía no pega se respetan.
+    def archive_missing(seen_ids, listed_codes)
       scope = Ingredient.active.where.not(id: seen_ids)
-                        .where("external_id IS NULL OR external_id NOT LIKE 'POS-%'")
+                        .where("external_id IS NULL OR external_id NOT IN (?)", listed_codes.presence || [ "" ])
+                        .where.not(created_in_pos: true, matriz_seen_at: nil)
       count = scope.count
       return if count.zero?
+      names = scope.limit(10).pluck(:name)
       scope.update_all(archived_at: Time.current)
-      notes << "#{count} insumos viejos del POS quedaron archivados (no se borran)."
+      notes << "#{count} insumo(s) ya no están en Matriz y quedaron archivados (no se borran): #{names.join(', ')}."
     end
 
     def apply_counts
@@ -418,6 +456,11 @@ module Matriz
         Ingredient.active.find_by("LOWER(TRIM(name)) = ?", key.downcase)
     end
 
+    def present_unit(raw)
+      v = raw.to_s.strip
+      v.present? && !%w[- —].include?(v) ? v : nil
+    end
+
     def unit_for(raw)
       UNIT_MAP[raw.to_s.strip.downcase] || "pza"
     end
@@ -432,8 +475,9 @@ module Matriz
       nil
     end
 
+    # Creados en el POS: se mandan a la hoja hasta que aparecen en ella.
     def pos_only_ingredients
-      Ingredient.active.where("external_id LIKE 'POS-%'")
+      Ingredient.active.where(created_in_pos: true).where.not(external_id: nil)
     end
 
     # Insumos creados en el POS que la hoja todavía no tiene. Solo se mandan
