@@ -6264,3 +6264,5 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
   background: transparent; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
 }
 .appo-cant .cmz-foot .auth-button { margin-top: 0; width: auto; }
+.appo-lang { margin-left: 6px; font-size: 16px; }
+.appo-lang-hint { display: block; margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: #FBE9DA; color: var(--terracotta-dark); font-size: 13px; text-transform: none; letter-spacing: normal; font-weight: 600; }

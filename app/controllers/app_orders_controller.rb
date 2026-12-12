@@ -64,7 +64,7 @@ class AppOrdersController < ApplicationController
     option = OrderItemOptionChoice.joins(:order_item).where(order_items: { order_id: order.id }).find(id) if kind == "opt"
     item = option ? option.order_item : order.order_items.find(kind == "item" ? id : params[:item_id])
     AppLink::Swap.offer!(order, item: item, option: option, reason: params[:reason], user: current_user)
-    redirect_back_or_app notice: "#{label_for(order)}: se le ofreció un cambio a #{order.customer_name}. Tiene 5 minutos para elegir; si no, se le devuelve el dinero solo."
+    redirect_back_or_app notice: "#{label_for(order)}: se le ofreció un cambio a #{order.customer_name}. Tiene #{AppLink::Swap.minutes_left(order)} minutos para elegir; si no, se le devuelve el dinero solo."
   rescue ActiveRecord::RecordNotFound
     redirect_back_or_app alert: "El pedido o la bebida ya no existen."
   rescue AppLink::Swap::Error => e

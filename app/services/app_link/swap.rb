@@ -8,12 +8,14 @@ module AppLink
   #    la bebida, otra del menú. Entra como línea nueva al mismo precio (no se cobra ni
   #    se devuelve diferencia) y el pedido vuelve a "Nuevos" con timbre.
   # 3. Si dice que no, se le devuelve el dinero (a su saldo o a su tarjeta, él elige) y
-  #    la app le regala una bebida. Si no contesta en 5 minutos, solo se le devuelve.
+  #    la app le regala una bebida. Si no contesta a tiempo (la app da 10 minutos), solo se le devuelve.
   module Swap
     class Error < StandardError; end
 
     # Unos segundos de gracia por si el cliente eligió justo al final.
     GRACE = 30.seconds
+    # Por si la app no manda la hora límite (manda swap_deadline; hoy son 10 minutos).
+    DEFAULT_WAIT = 10.minutes
 
     module_function
 
@@ -55,7 +57,7 @@ module AppLink
         item.destroy!
         order.recalc_total!
         order.update!(app_status: Order::APP_SWAP_STATUS, app_status_pending: nil, app_swap: swap,
-                      app_swap_deadline: deadline || 5.minutes.from_now)
+                      app_swap_deadline: deadline || DEFAULT_WAIT.from_now)
       end
       order
     rescue Client::Error => e
@@ -65,6 +67,11 @@ module AppLink
     # Lo llama el Importer en cada vuelta con la bandeja de la app.
     def reconcile(order, remote)
       swap = order.app_swap || {}
+      # La hora límite manda la app (swap_deadline); el POS solo la copia.
+      remote_deadline = (Time.zone.parse(remote["swap_deadline"].to_s) rescue nil) if remote
+      if remote_deadline && remote_deadline != order.app_swap_deadline
+        order.update_columns(app_swap_deadline: remote_deadline)
+      end
       if remote && remote["status"] == "paid" && remote["swapped_at"].present?
         line = Array(remote["items"]).find { |it| it["id"].to_s == swap["remote_item_id"].to_s }
         return refund_without_swap(order, "no llegó la bebida elegida") unless line
@@ -74,6 +81,11 @@ module AppLink
       elsif order.app_swap_deadline && Time.current > order.app_swap_deadline + GRACE
         refund_without_swap(order, swap["reason"])
       end
+    end
+
+    def minutes_left(order)
+      return (DEFAULT_WAIT / 60).to_i unless order.app_swap_deadline
+      [ ((order.app_swap_deadline - Time.current) / 60).ceil, 0 ].max
     end
 
     def apply_swap(order, swap, line)
@@ -110,7 +122,7 @@ module AppLink
           to = refund_to == "wallet" ? "a su saldo de la app" : "a su tarjeta / Apple Pay"
           "No quiso el cambio (#{what}) · dinero #{to} · bebida de cortesía en la app"
         else
-          "No eligió en 5 min (#{what}) · se le devolvió el dinero"
+          "No eligió a tiempo (#{what}) · se le devolvió el dinero"
         end
       order.update!(app_swap: (order.app_swap || {}).merge("outcome" => detail))
       AppLink::Orders.refund!(order, reason: "Sin cambio: #{what}", local_reason: detail,

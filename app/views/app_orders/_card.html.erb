@@ -4,7 +4,9 @@
 <article class="pend-card appo-card appo-card--<%= status %><%= " appo-card--pend" if local_assigns[:in_pendientes] %>">
   <header class="pend-card-head">
     <div class="pend-card-id">APP #<%= o.app_order_number %></div>
-    <div class="pend-card-customer"><strong><%= o.customer_name %></strong></div>
+    <div class="pend-card-customer"><strong><%= o.customer_name %></strong>
+      <% if o.app_customer_language.present? %><span class="appo-lang" title="App del cliente en <%= o.app_customer_language == "en" ? "inglés" : "español" %>"><%= o.app_customer_language == "en" ? "🇺🇸" : "🇲🇽" %></span><% end %>
+    </div>
     <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
   </header>
   <% if local_assigns[:in_pendientes] %>

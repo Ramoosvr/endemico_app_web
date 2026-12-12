@@ -40,6 +40,8 @@ module AppLink
         if local
           # Ya está en el POS pero la app no se enteró (se cortó internet): avisarle otra vez.
           acknowledge(local, remote) if remote["pos_order_id"].blank?
+          lang = remote["customer_language"].presence
+          local.update_columns(app_customer_language: lang) if lang && lang != local.app_customer_language
           Swap.reconcile(local, remote) if local.app_status == Order::APP_SWAP_STATUS
           next
         end
@@ -98,6 +100,7 @@ module AppLink
           user: user, status: "open", total: 0, source: "app",
           app_order_id: remote["id"], app_order_number: remote["number"],
           app_service_mode: remote["service_mode"], app_status: "received",
+          app_customer_language: remote["customer_language"].presence,
           customer_name: remote["customer"].to_s.strip.presence || "Cliente app"
         )
         Array(remote["items"]).each { |line| add_item(order, line) }
