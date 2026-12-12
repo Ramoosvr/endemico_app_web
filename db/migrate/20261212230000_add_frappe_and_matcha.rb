@@ -2,8 +2,11 @@
 # - "Frappé" (16 oz, $140) en la sección nueva "Frappés". Sabor obligatorio:
 #   Original, Vainilla, Taro, Oreo, Caramelo o Chocolate; cada sabor descuenta
 #   su base (POL-08, 07, 02, 03, 04, 05) en la línea "Base Sabor" de la receta.
-# - "Iced matcha" e "Iced matcha latte" (16 oz, $125) en la sección nueva
+# - "Iced matcha" e "Iced matcha latte" (16 oz, $135) en la sección nueva
 #   "Tés y tisanas". El latte deja elegir la leche igual que el Iced latte.
+# - Los tres llevan "Proteína extra" (+$50) como el Iced latte.
+# - El costo de cada venta sale de lo que de verdad se descontó, así que cada
+#   sabor de frappé cuesta según su base (taro $0.75/g, oreo $0.30/g, etc.).
 # Las recetas vienen de Matriz (tarjetas "Frappe 16 oz", "Iced Matcha" e
 # "Iced Matcha Latte"); aquí se cargan también para que descuenten desde la
 # primera venta, y "Actualizar recetas" las vuelve a escribir igual.
@@ -32,10 +35,10 @@ class AddFrappeAndMatcha < ActiveRecord::Migration[8.1]
     { name: "Frappé", subkind: "frappes", price: 140, cost: 51.29,
       recipe: [ [ "CAF-01", 20, "Café" ], [ "AGU-03", 300, nil ], [ "POL-06", 5, nil ], [ "POL-08", 45, "Sabor" ],
                 [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "DES-08", 1, nil ] ] },
-    { name: "Iced matcha", subkind: "tes", price: 125, cost: 36.78,
+    { name: "Iced matcha", subkind: "tes", price: 135, cost: 36.78,
       recipe: [ [ "POL-01", 3.5, nil ], [ "AGU-03", 200, nil ],
                 [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "DES-08", 1, nil ] ] },
-    { name: "Iced matcha latte", subkind: "tes", price: 125, cost: 40.84,
+    { name: "Iced matcha latte", subkind: "tes", price: 135, cost: 40.84,
       recipe: [ [ "POL-01", 3.5, nil ], [ "LEC-01", 200, "Leche" ], [ "AGU-03", 200, nil ],
                 [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "DES-08", 1, nil ] ] }
   ].freeze
@@ -57,6 +60,7 @@ class AddFrappeAndMatcha < ActiveRecord::Migration[8.1]
       end
       group(pid, "Leche", 20, choices: MILKS) if spec[:name] == "Iced matcha latte"
       group(pid, "Endulzante", 30, choices: SWEETENERS.map { |n| [ n, 0, nil ] })
+      protein(pid)
 
       spec[:recipe].each_with_index do |(cod, qty, slot), i|
         iid = ingredient_id(cod) or next
@@ -77,6 +81,8 @@ class AddFrappeAndMatcha < ActiveRecord::Migration[8.1]
         else
           gids = select_values("SELECT id FROM option_groups WHERE product_id = #{pid}")
           if gids.any?
+            execute "DELETE FROM option_choice_ingredients WHERE option_choice_id IN " \
+                    "(SELECT id FROM option_choices WHERE option_group_id IN (#{gids.join(',')}))"
             execute "DELETE FROM option_choices WHERE option_group_id IN (#{gids.join(',')})"
             execute "DELETE FROM option_groups WHERE id IN (#{gids.join(',')})"
           end
@@ -99,6 +105,25 @@ class AddFrappeAndMatcha < ActiveRecord::Migration[8.1]
       execute <<~SQL
         INSERT INTO option_choices (option_group_id, name, extra_price, default_selected, position, ingredient_id, active, available, created_at, updated_at)
         VALUES (#{gid}, #{quote(cname)}, #{extra}, #{preselect && i.zero? ? 1 : 0}, #{i}, #{iid || 'NULL'}, 1, 1, #{now}, #{now})
+      SQL
+    end
+  end
+
+  # Igual que en el Iced latte: opcional, +$50, descuenta 33 g de proteína.
+  def protein(pid)
+    gid = insert(<<~SQL)
+      INSERT INTO option_groups (product_id, name, required, selection_mode, position, preselect_first, active, created_at, updated_at)
+      VALUES (#{pid}, 'Proteína extra', 0, 'single', 45, 0, 1, #{now}, #{now})
+    SQL
+    [ [ "Vainilla", "POL-12" ], [ "Chocolate", "POL-13" ] ].each_with_index do |(cname, cod), i|
+      cid = insert(<<~SQL)
+        INSERT INTO option_choices (option_group_id, name, extra_price, default_selected, position, active, available, created_at, updated_at)
+        VALUES (#{gid}, #{quote(cname)}, 50, 0, #{i}, 1, 1, #{now}, #{now})
+      SQL
+      iid = ingredient_id(cod) or next
+      execute <<~SQL
+        INSERT INTO option_choice_ingredients (option_choice_id, ingredient_id, quantity_per_unit, created_at, updated_at)
+        VALUES (#{cid}, #{iid}, 33, #{now}, #{now})
       SQL
     end
   end
