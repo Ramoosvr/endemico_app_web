@@ -38,24 +38,25 @@
               <% item.chosen_options.select { |c| AppLink::Menu.app_option_for(c) }.each do |c| %>
                 <label>
                   <input type="radio" name="target" value="opt:<%= c.id %>" required <%= "checked" if first %>><% first = false %>
-                  Solo <%= c.label %> <small>(elige otra <%= c.option_group_name.downcase %>)</small>
+                  Solo <%= c.label %> <small>(el cliente elige otra opción)</small>
                 </label>
               <% end %>
               <label>
                 <input type="radio" name="target" value="item:<%= item.id %>" required <%= "checked" if first %>><% first = false %>
-                La bebida completa <small>(elige otra del menú)</small>
+                La bebida completa <small>(el cliente elige otra bebida)</small>
               </label>
             </div>
           <% end %>
         </fieldset>
         <label class="cname-label">
           Motivo (obligatorio, lo ve el cliente)
-          <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
+          <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required oninput="this.form.querySelector('.cname-submit').disabled = this.value.trim().length < <%= Order::REFUND_REASON_MIN %>"></textarea>
         </label>
         <p style="margin:0; font-size:13px; color: var(--ink-mute);">Los insumos de esa bebida regresan al stock (no se preparó).</p>
       </div>
       <footer class="cmz-foot cname-foot">
-        <button type="submit" class="auth-button cname-submit">Avisarle al cliente</button>
+        <button type="button" class="appo-cant-cancel" onclick="this.closest('dialog').close()">Cancelar</button>
+        <button type="submit" class="auth-button cname-submit" disabled>Avisarle al cliente</button>
       </footer>
     <% end %>
   <% end %>
@@ -73,7 +74,7 @@
       <% end %>
       <label class="cname-label">
         Motivo (obligatorio, lo ve el cliente)
-        <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required><%= o.app_swap&.dig("reason") if o.app_status == Order::APP_SWAP_STATUS %></textarea>
+        <textarea name="reason" rows="2" placeholder="ej. se acabó la leche de avena" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required oninput="this.form.querySelector('.cname-submit').disabled = this.value.trim().length < <%= Order::REFUND_REASON_MIN %>"><%= o.app_swap&.dig("reason") if o.app_status == Order::APP_SWAP_STATUS %></textarea>
       </label>
       <% unless admin? %>
         <label class="cname-label">
@@ -84,7 +85,8 @@
       <% end %>
     </div>
     <footer class="cmz-foot cname-foot">
-      <button type="submit" class="auth-button cname-submit">Devolver el dinero</button>
+      <button type="button" class="appo-cant-cancel" onclick="this.closest('dialog').close()">Cancelar</button>
+        <button type="submit" class="auth-button cname-submit"<%= " disabled" unless o.app_status == Order::APP_SWAP_STATUS && o.app_swap&.dig("reason").to_s.strip.length >= Order::REFUND_REASON_MIN %>>Devolver el dinero</button>
     </footer>
   <% end %>
 </dialog>
