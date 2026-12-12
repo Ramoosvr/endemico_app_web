@@ -89,7 +89,7 @@
       <% if @stock_items.any? %>
         <section class="caja-sold-section caja-stock" data-controller="stock-count">
           <h3 class="caja-section-title">Conteo de stock</h3>
-          <p class="caja-stock-hint">Cuenta las piezas que hay ahorita. Tiene que coincidir con el sistema; si no, vuelve a contar o explica la diferencia en Notas.</p>
+          <p class="caja-stock-hint">Cuenta las piezas que hay ahorita. Tiene que coincidir con el sistema. Si no coincide, vuelve a contar.</p>
           <div class="caja-stock-grid">
             <% @stock_items.each do |ing| %>
               <% system = ing.stock.to_d %>
@@ -104,6 +104,16 @@
               </label>
             <% end %>
           </div>
+          <p class="caja-stock-alert" data-stock-count-target="alert" hidden>
+            ⚠️ El stock no cuadra. Vuelve a contar las piezas en rojo; si de verdad hay esa cantidad, escribe por qué y el sistema se corrige con lo que contaste.
+          </p>
+          <label class="caja-reparto-reason" data-stock-count-target="reasonBox" hidden>
+            <span class="caja-reparto-reason-label">✍️ ¿Por qué no cuadra el stock? <em>obligatorio para guardar así</em></span>
+            <%= f.text_area :stock_reason, rows: 2, minlength: 5,
+                  placeholder: "ej. se cobró Coca y se entregó Coca light; se regaló un agua a proveedor",
+                  class: "caja-reparto-reason-input",
+                  data: { stock_count_target: "reason" } %>
+          </label>
         </section>
       <% end %>
 

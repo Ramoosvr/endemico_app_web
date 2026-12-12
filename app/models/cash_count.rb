@@ -7,7 +7,10 @@ class CashCount < ApplicationRecord
   # Efectivo que se queda en caja al cierre; el resto de la venta va al sobre.
   FONDO = 1500.to_d
   # Piezas que se cuentan a mano en cada cierre (códigos de Matriz).
-  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 EMB-01 EMB-02].freeze
+  # POS-211 = Agua de coco embotellada (no "Agua de coco orgánica", ALI-36).
+  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 EMB-02].freeze
+  # Nota de los ajustes que deja un corte con diferencia en el stock.
+  STOCK_ADJUST_NOTE = "Conteo de stock en corte".freeze
 
   belongs_to :user
 
@@ -23,10 +26,15 @@ class CashCount < ApplicationRecord
   # Why the sobre doesn't match (e.g. "se dejó más en caja para un pago a
   # proveedor"). Required when it doesn't; saved at the top of the notes.
   attr_accessor :sobre_reason
+  # Por qué no cuadra el conteo de stock. Obligatorio si hay diferencia;
+  # queda al inicio de las notas y en el ajuste de cada pieza.
+  attr_accessor :stock_reason
 
   validate :reparto_cuadra, if: -> { kind == "cierre" }
   before_save :prepend_sobre_reason
+  before_save :prepend_stock_reason
   validate :stock_cuadra
+  after_create :adjust_stock_to_count
 
   # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
   def self.stock_count_items
@@ -156,9 +164,23 @@ class CashCount < ApplicationRecord
     end
     self.stock_counts = rows
     diffs = stock_mismatches
-    if diffs.any? && notes.to_s.strip.length < 5
-      detail = diffs.map { |r| "#{r['name']} (sistema #{r['system'].to_d.to_i}, contado #{r['counted']})" }.join(", ")
-      errors.add(:base, "El stock no coincide: #{detail}. Vuelve a contar o explica la diferencia en Notas")
+    if diffs.any? && stock_reason.to_s.strip.length < 5
+      errors.add(:base, "El stock no cuadra: #{stock_diff_detail}. Vuelve a contar, o escribe por qué no cuadra y guarda así")
+    end
+  end
+
+  # Lo contado manda: si no cuadró (y se explicó en Notas), el stock queda
+  # en lo contado con un "ajuste" por la diferencia, así el siguiente turno
+  # arranca del número real y la diferencia no se arrastra turno tras turno.
+  # Corre dentro de la misma transacción del corte.
+  def adjust_stock_to_count
+    stock_mismatches.each do |r|
+      ing = Ingredient.find_by(external_id: r["code"])
+      next unless ing
+      delta = r["counted"].to_d - ing.stock.to_d
+      next if delta.zero?
+      ing.apply_movement!(delta, kind: "ajuste", user: user,
+                          note: "#{STOCK_ADJUST_NOTE} #{code} (#{kind_label.downcase}): sistema #{r['system'].to_d.to_i}, contado #{r['counted']}. Motivo: #{stock_reason.to_s.strip.truncate(150)}")
     end
   end
 
@@ -196,6 +218,20 @@ class CashCount < ApplicationRecord
     return if reason.empty? || cash_difference.to_d.zero?
     que = cash_difference.positive? ? "sobran" : "faltan"
     line = "Sobre no cuadra (#{que} $#{format('%.2f', cash_difference.abs)}): #{reason}"
+    self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
+  end
+
+  def stock_diff_detail
+    stock_mismatches.map do |r|
+      delta = r["counted"].to_d - r["system"].to_d
+      "#{r['name']} #{delta.positive? ? 'sobran' : 'faltan'} #{delta.abs.to_i} (sistema #{r['system'].to_d.to_i}, contado #{r['counted']})"
+    end.join(", ")
+  end
+
+  def prepend_stock_reason
+    reason = stock_reason.to_s.strip
+    return if reason.empty? || stock_mismatches.empty?
+    line = "Stock no cuadra (#{stock_diff_detail}): #{reason}"
     self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
   end
 end
