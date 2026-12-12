@@ -1,0 +1,11 @@
+<% content_for :title, "#{@title} · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: @title, active: @active, zone: :frontoffice %>
+
+  <section class="proc-soon">
+    <h2 class="proc-soon-title"><%= @title %></h2>
+    <p class="proc-soon-text">Próximamente. Aquí va a estar el checklist en cuanto tengamos la lista de pasos.</p>
+    <%= link_to "Ir a Procesos cafetería", procesos_cafeteria_path, class: "bpick-back" %>
+  </section>
+</div>

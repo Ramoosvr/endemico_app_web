@@ -1,0 +1,48 @@
+<% content_for :title, "Tareas de procesos · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Procesos", active: :procesos, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="proc-hist">
+    <header class="proc-hist-head">
+      <div>
+        <h2 class="proc-hist-title">Editar tareas</h2>
+        <p class="proc-hist-sub">Los cambios se ven al momento en el checklist de las baristas. Quitar una tarea no borra lo que ya se marcó en días pasados.</p>
+      </div>
+      <%= link_to "Ver historial", procesos_historial_path, class: "proc-hist-edit" %>
+    </header>
+
+    <nav class="proc-seg proc-seg--edit" aria-label="Checklist">
+      <% ProcessTask::CHECKLISTS.each do |key, info| %>
+        <%= link_to info[:label], procesos_tareas_path(checklist: key),
+              class: "proc-seg-btn#{' proc-seg-btn--active' if key == @checklist}" %>
+      <% end %>
+    </nav>
+
+    <ol class="ptedit">
+      <% @tasks.each_with_index do |task, i| %>
+        <li class="ptedit-row<%= ' ptedit-row--off' unless task.active %>" id="tarea-<%= task.id %>">
+          <span class="ptedit-num"><%= i + 1 %></span>
+          <%= form_with url: procesos_tarea_path(task), method: :patch, class: "ptedit-form" do %>
+            <input type="text" name="title" value="<%= task.title %>" required aria-label="Tarea <%= i + 1 %>" <%= "disabled" unless task.active %>>
+            <% if task.active %><button type="submit" class="ptedit-btn">Guardar</button><% end %>
+          <% end %>
+          <div class="ptedit-actions">
+            <%= button_to "↑", procesos_tarea_mover_path(task, dir: "up"), class: "ptedit-btn ptedit-btn--icon", aria: { label: "Subir" }, disabled: i.zero? %>
+            <%= button_to "↓", procesos_tarea_mover_path(task, dir: "down"), class: "ptedit-btn ptedit-btn--icon", aria: { label: "Bajar" }, disabled: i == @tasks.size - 1 %>
+            <%= button_to (task.active ? "Quitar" : "Regresar"), procesos_tarea_quitar_path(task), class: "ptedit-btn ptedit-btn--text" %>
+          </div>
+        </li>
+      <% end %>
+    </ol>
+
+    <%= form_with url: procesos_tareas_path, method: :post, class: "ptedit-add" do %>
+      <input type="hidden" name="checklist" value="<%= @checklist %>">
+      <input type="text" name="title" required placeholder="Nueva tarea para <%= ProcessTask.label_for(@checklist) %>">
+      <button type="submit" class="ptedit-btn ptedit-btn--primary">Agregar</button>
+    <% end %>
+  </section>
+</div>

@@ -35,6 +35,21 @@ Rails.application.routes.draw do
   post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
   post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
 
+  # Procesos: checklists de cafetería por turno; compras y almacén aún por definir.
+  checklists = /abrir_manana|cerrar_manana|abrir_tarde|cerrar_tarde/
+  get   "procesos/cafeteria(/:checklist)"           => "procesos#cafeteria", as: :procesos_cafeteria, constraints: { checklist: checklists }
+  post  "procesos/cafeteria/:checklist/responsable" => "procesos#set_lead",  as: :procesos_responsable, constraints: { checklist: checklists }
+  post  "procesos/tareas/:id/hecho"                 => "procesos#toggle",    as: :proceso_hecho
+  patch "procesos/tareas/:id/nota"                  => "procesos#note",      as: :proceso_nota
+  get   "procesos/compras" => "procesos#proximamente", as: :procesos_compras, defaults: { kind: "compras" }
+  get   "procesos/almacen" => "procesos#proximamente", as: :procesos_almacen, defaults: { kind: "almacen" }
+  get   "procesos/historial" => "procesos#historial", as: :procesos_historial
+  get   "procesos/editar"            => "process_tasks#index",  as: :procesos_tareas
+  post  "procesos/editar"            => "process_tasks#create"
+  patch "procesos/editar/:id"        => "process_tasks#update", as: :procesos_tarea
+  post  "procesos/editar/:id/mover"  => "process_tasks#move",   as: :procesos_tarea_mover
+  post  "procesos/editar/:id/quitar" => "process_tasks#toggle", as: :procesos_tarea_quitar
+
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
 

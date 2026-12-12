@@ -1,0 +1,49 @@
+<% content_for :title, "Procesos · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Procesos", active: :procesos, zone: :backoffice %>
+
+  <section class="proc-hist">
+    <header class="proc-hist-head">
+      <div>
+        <h2 class="proc-hist-title">Procesos cafetería</h2>
+        <p class="proc-hist-sub">Avance de cada checklist en los últimos 14 días. Toca un porcentaje para ver el detalle.</p>
+      </div>
+      <%= link_to "Editar tareas", procesos_tareas_path, class: "proc-hist-edit" %>
+    </header>
+
+    <div class="proc-hist-scroll">
+      <table class="proc-hist-table">
+        <thead>
+          <tr>
+            <th rowspan="2">Día</th>
+            <% ProcessTask::SHIFTS.each_value do |label| %><th colspan="3" class="proc-hist-shift"><%= label %></th><% end %>
+          </tr>
+          <tr>
+            <% ProcessTask::SHIFTS.each_key do |shift| %>
+              <th>Responsable</th>
+              <% ProcessTask.checklists_for(shift).each do |key| %><th><%= ProcessTask.label_for(key).split.first %></th><% end %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @days.each do |day| %>
+            <tr>
+              <td class="proc-hist-day"><%= day == Date.current ? "Hoy" : fecha_corta(day).capitalize %></td>
+              <% ProcessTask::SHIFTS.each_key do |shift| %>
+                <td><%= @leads.dig(day, shift)&.barista&.name || "—" %></td>
+                <% ProcessTask.checklists_for(shift).each do |key| %>
+                  <% s = @summary[day][key] %>
+                  <td>
+                    <%= link_to "#{s[:percent]}%", procesos_cafeteria_path(key, dia: day.iso8601),
+                          class: "proc-hist-pct proc-hist-pct--#{s[:percent] == 100 ? 'full' : (s[:percent].zero? ? 'none' : 'part')}" %>
+                  </td>
+                <% end %>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

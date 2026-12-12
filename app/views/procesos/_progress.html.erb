@@ -1,0 +1,9 @@
+<div class="proc-progress<%= ' proc-progress--done' if state.complete? %>" id="proc-progress">
+  <div class="proc-progress-nums">
+    <span class="proc-progress-pct"><%= state.percent %>%</span>
+    <span class="proc-progress-count"><%= state.complete? ? "Completado" : "#{state.done_count} / #{state.total} tareas" %></span>
+  </div>
+  <div class="proc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= state.percent %>">
+    <span class="proc-bar-fill" style="width: <%= state.percent %>%"></span>
+  </div>
+</div>
