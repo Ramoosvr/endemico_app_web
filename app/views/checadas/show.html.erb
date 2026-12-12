@@ -1,0 +1,24 @@
+<% content_for :title, "Checar · Endémico" %>
+<% content_for :body_class, "phone-body" %>
+
+<main class="phone">
+  <div class="phone-mark"><%= render "shared/endemico_mark" %></div>
+  <% if @valid %>
+    <section class="phone-card" data-controller="passkey"
+             data-passkey-mode-value="get"
+             data-passkey-options-url-value="<%= checar_opciones_path %>"
+             data-passkey-submit-url-value="<%= checar_path %>"
+             data-passkey-token-value="<%= @token %>">
+      <div data-passkey-target="result" class="phone-ok" hidden></div>
+      <h1 class="phone-title">Checar entrada o salida</h1>
+      <p class="phone-sub">Confirma con tu Face ID. Si ya checaste entrada hoy, esta vez se registra tu salida.</p>
+      <button type="button" class="phone-btn" data-passkey-target="button" data-action="passkey#run">Checar con Face ID</button>
+      <p class="phone-status" data-passkey-target="status" role="status" aria-live="polite"></p>
+    </section>
+  <% else %>
+    <section class="phone-card">
+      <h1 class="phone-title">El QR ya cambió</h1>
+      <p class="phone-sub">Vuelve a escanear el QR del iPad (Procesos › Checador). Cambia cada 30 segundos.</p>
+    </section>
+  <% end %>
+</main>

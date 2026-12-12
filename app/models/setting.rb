@@ -27,7 +27,13 @@ class Setting < ApplicationRecord
     "daily_report_hour"        => "6",
     "afternoon_report_enabled" => "true",
     "afternoon_report_hour"    => "13",
-    "metribot_webhook_url"     => ""
+    "metribot_webhook_url"     => "",
+    "shift_cutoff_hour"        => "12",
+    "shift_morning_start"      => "06:00",
+    "shift_morning_end"        => "14:00",
+    "shift_afternoon_start"    => "13:00",
+    "shift_afternoon_end"      => "21:00",
+    "late_tolerance_minutes"   => "10"
   }.freeze
 
   TYPED_KEYS = {
@@ -41,7 +47,9 @@ class Setting < ApplicationRecord
     "daily_report_hour"       => :integer,
     "afternoon_report_enabled" => :boolean,
     "afternoon_report_hour"   => :integer,
-    "usd_rate"                => :decimal
+    "usd_rate"                => :decimal,
+    "shift_cutoff_hour"       => :integer,
+    "late_tolerance_minutes"  => :integer
   }.freeze
 
   def self.get(key)

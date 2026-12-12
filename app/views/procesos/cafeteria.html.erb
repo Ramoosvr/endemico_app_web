@@ -13,6 +13,13 @@
 
     <%= render "tabs", current: @checklist, summary: @summary, day: @day, readonly: @readonly %>
 
+    <% if @nobody_in %>
+      <div class="proc-nocheck">
+        <span>Nadie ha checado entrada en este turno.</span>
+        <%= link_to "Ir al checador", checador_path, class: "proc-exit-btn" %>
+      </div>
+    <% end %>
+
     <article class="proc-card">
       <header class="proc-head">
         <div class="proc-meta">
@@ -37,6 +44,13 @@
             <%= render "task", task: task, index: i, state: @state, readonly: @readonly %>
           <% end %>
         </ol>
+      <% end %>
+
+      <% if @checklist.start_with?("cerrar") && !@readonly %>
+        <footer class="proc-exit">
+          <span>Al terminar, cada barista checa su salida.</span>
+          <%= link_to "Checar salida", checador_path, class: "proc-exit-btn" %>
+        </footer>
       <% end %>
     </article>
   </section>

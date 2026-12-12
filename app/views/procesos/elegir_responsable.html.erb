@@ -11,7 +11,7 @@
       <h2 class="bpick-title">¿Quién es responsable del <%= ProcessTask::SHIFTS[shift] %>?</h2>
       <p class="bpick-sub">
         <%= ProcessTask.checklists_for(shift).map { |k| ProcessTask.label_for(k) }.join(" y ") %> de hoy.
-        Se puede cambiar después.
+        Quien cheque primero su entrada en el <%= link_to "Checador", checador_path %> queda como responsable sola; aquí se puede elegir o cambiar a mano.
       </p>
     </header>
 

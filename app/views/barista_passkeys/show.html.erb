@@ -1,0 +1,45 @@
+<% content_for :title, "Face ID de #{@barista.name} · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Ajustes", active: :ajustes, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+
+  <section class="chk chk--enroll">
+    <div class="chk-qr-card">
+      <% if @svg %>
+        <div class="chk-qr"><%= raw @svg %></div>
+        <div class="chk-help">
+          <h2 class="chk-title">Face ID de <%= @barista.name %></h2>
+          <p class="chk-sub"><%= @barista.name %> escanea este QR con la cámara de <strong>su</strong> celular, frente a ti, y toca "Dar de alta mi Face ID". Vale 15 minutos.</p>
+          <p class="chk-note">Un celular que ya tiene el Face ID de otra barista no puede dar de alta otro.</p>
+        </div>
+      <% else %>
+        <div class="chk-help">
+          <h2 class="chk-title">Face ID de <%= @barista.name %> ✓</h2>
+          <p class="chk-sub">Ya está dado de alta. Cada barista tiene un solo Face ID.</p>
+          <p class="chk-note">Si cambió de celular, quita el anterior y aquí aparecerá un QR nuevo.</p>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="chk-today">
+      <h3 class="chk-today-title">Celulares dados de alta</h3>
+      <% if @passkeys.empty? %>
+        <p class="chk-empty">Todavía ninguno.</p>
+      <% else %>
+        <ul class="chk-list">
+          <% @passkeys.each do |pk| %>
+            <li class="chk-row">
+              <span class="chk-name"><%= pk.device_label || "Celular" %></span>
+              <span class="chk-kind">Alta <%= fecha_corta(pk.created_at.to_date) %><%= " · último uso #{fecha_corta(pk.last_used_at.to_date)}" if pk.last_used_at %></span>
+              <%= button_to "Quitar", barista_faceid_quitar_path(@barista, pk), method: :delete, class: "bnames-toggle",
+                    data: { turbo_confirm: "¿Quitar este Face ID? Ese celular ya no podrá checar." } %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+      <%= link_to "← Volver a Ajustes", ajustes_path(anchor: "baristas"), class: "proc-hist-edit" %>
+    </div>
+  </section>
+</div>
