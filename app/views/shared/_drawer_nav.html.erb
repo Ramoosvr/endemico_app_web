@@ -17,16 +17,17 @@
     [ "Pendientes",   pendientes_path,     :pendientes ],
     ([ "App", app_orders_path, :app_orders ] if app_on),
     [ "Caja",         new_cash_count_path, :caja ],
+    { group: "Procesos", key: :procesos_group, items: [
+      [ "Checador",           checador_path,           :checador ],
+      [ "Procesos cafetería", procesos_cafeteria_path, :procesos_cafeteria ],
+      [ "Proceso de compras", procesos_compras_path,   :procesos_compras ],
+      [ "Proceso de almacén", procesos_almacen_path,   :procesos_almacen ]
+    ] },
     [ "Pruebas",      pruebas_path,        :pruebas ],
     [ "Merma",        merma_path,          :merma ],
     [ "Entradas",     entradas_path,       :entradas ],
     [ "Preparación",  produccion_path,     :produccion ],
-    [ "Proveedores",  proveedores_path,    :proveedores ],
-    { group: "Procesos", key: :procesos_group, items: [
-      [ "Procesos cafetería", procesos_cafeteria_path, :procesos_cafeteria ],
-      [ "Proceso de compras", procesos_compras_path,   :procesos_compras ],
-      [ "Proceso de almacén", procesos_almacen_path,   :procesos_almacen ]
-    ] }
+    [ "Proveedores",  proveedores_path,    :proveedores ]
   ].compact
   links << [ "Corte", corte_path,   :corte ]   if admin?
   links << [ "Stock", insumos_path, :insumos ] if admin?

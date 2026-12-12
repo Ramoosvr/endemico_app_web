@@ -1,0 +1,61 @@
+<% content_for :title, "Asistencia · Endémico" %>
+<% fmt = ->(t) { t ? t.strftime("%-l:%M %p").downcase : "—" } %>
+<% hrs = ->(h) { h ? format("%d:%02d", h.floor, ((h % 1) * 60).round) : "—" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Asistencia", active: :asistencia, zone: :backoffice %>
+
+  <section class="proc-hist">
+    <header class="proc-hist-head">
+      <div>
+        <h2 class="proc-hist-title">Semana del <%= @days.first.day %><%= " de #{ProcesosHelper::MESES[@days.first.month - 1]}" if @days.first.month != @days.last.month %> al <%= @days.last.day %> de <%= ProcesosHelper::MESES[@days.last.month - 1] %></h2>
+        <p class="proc-hist-sub">Entradas y salidas checadas con Face ID. Retardo = después de la hora de entrada + <%= Setting.get(:late_tolerance_minutes) %> min.</p>
+      </div>
+      <nav class="asis-nav">
+        <%= link_to "← Anterior", asistencia_path(semana: (@week_start - 7).iso8601), class: "proc-hist-edit" %>
+        <% if @week_start < Date.current.beginning_of_week(:monday) %>
+          <%= link_to "Siguiente →", asistencia_path(semana: (@week_start + 7).iso8601), class: "proc-hist-edit" %>
+        <% end %>
+      </nav>
+    </header>
+
+    <div class="asis-totals">
+      <% @report.baristas.each do |b| %>
+        <div class="asis-total">
+          <span class="asis-total-name"><%= b.name %></span>
+          <span class="asis-total-hours"><%= hrs.call(@report.total_hours(b)) %> h</span>
+          <% miss = @report.missing_exits(b) %>
+          <% if miss.positive? %><span class="asis-flag"><%= miss %> sin salida</span><% end %>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="proc-hist-scroll">
+      <table class="proc-hist-table asis-table">
+        <thead>
+          <tr><th>Día</th><th>Barista</th><th>Turno</th><th>Entrada</th><th>Salida</th><th>Horas</th></tr>
+        </thead>
+        <tbody>
+          <% any = false %>
+          <% @days.reverse_each do |day| %>
+            <% @report.baristas.each do |b| %>
+              <% @report.stints(b, day).each do |s| %>
+                <% any = true %>
+                <% late = AttendancePunch.late_minutes(s.shift, s.entrada) %>
+                <tr>
+                  <td class="proc-hist-day"><%= day == Date.current ? "Hoy" : fecha_corta(day).capitalize %></td>
+                  <td><%= b.name %></td>
+                  <td><%= ProcessTask::SHIFTS[s.shift] %></td>
+                  <td><%= fmt.call(s.entrada) %><% if late.positive? %> <span class="asis-flag">+<%= late %> min</span><% end %></td>
+                  <td><%= s.salida ? fmt.call(s.salida) : content_tag(:span, "sin salida", class: "asis-flag") %></td>
+                  <td><%= hrs.call(s.hours) %></td>
+                </tr>
+              <% end %>
+            <% end %>
+          <% end %>
+          <% unless any %><tr><td colspan="6" class="proc-empty">Nadie ha checado esta semana.</td></tr><% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

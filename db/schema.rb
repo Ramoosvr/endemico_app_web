@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_060000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -61,13 +61,42 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
   end
 
+  create_table "attendance_punches", force: :cascade do |t|
+    t.integer "barista_id", null: false
+    t.integer "barista_passkey_id"
+    t.string "kind", null: false
+    t.string "shift", null: false
+    t.date "day", null: false
+    t.datetime "punched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["barista_id"], name: "index_attendance_punches_on_barista_id"
+    t.index ["barista_passkey_id"], name: "index_attendance_punches_on_barista_passkey_id"
+    t.index ["day", "barista_id"], name: "index_attendance_punches_on_day_and_barista_id"
+  end
+
+  create_table "barista_passkeys", force: :cascade do |t|
+    t.integer "barista_id", null: false
+    t.string "external_id", null: false
+    t.text "public_key", null: false
+    t.bigint "sign_count", default: 0, null: false
+    t.string "device_label"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["barista_id"], name: "index_barista_passkeys_on_barista_id"
+    t.index ["external_id"], name: "index_barista_passkeys_on_external_id", unique: true
+  end
+
   create_table "baristas", force: :cascade do |t|
     t.string "name", null: false
     t.boolean "active", default: true, null: false
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "webauthn_id"
     t.index ["name"], name: "index_baristas_on_name", unique: true
+    t.index ["webauthn_id"], name: "index_baristas_on_webauthn_id", unique: true
   end
 
   create_table "cash_counts", force: :cascade do |t|
@@ -513,6 +542,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_050000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "agent_messages", "users"
+  add_foreign_key "attendance_punches", "barista_passkeys"
+  add_foreign_key "attendance_punches", "baristas"
+  add_foreign_key "barista_passkeys", "baristas"
   add_foreign_key "cash_counts", "users"
   add_foreign_key "cash_deposits", "users"
   add_foreign_key "cash_deposits", "users", column: "annulled_by_user_id"

@@ -9,7 +9,11 @@ class ProcesosController < ApplicationController
     @readonly = @day != Date.current
     @lead = ShiftLead.includes(:barista).find_by(day: @day, shift: ProcessTask.shift_for(@checklist))
 
-    # Al entrar a un turno sin responsable, primero se elige quién es.
+    # Checar es responsabilidad de cada barista: nunca bloquea; solo se avisa.
+    # La primera entrada del turno queda como responsable (Attendance::Punch).
+    @nobody_in = !@readonly && !AttendancePunch.exists?(day: @day, shift: ProcessTask.shift_for(@checklist), kind: "entrada")
+
+    # Sin responsable (nadie ha checado) o "Cambiar": se elige a mano.
     if !@readonly && (@lead.nil? || params[:cambiar].present?)
       @baristas = Barista.active.ordered.to_a
       return render :elegir_responsable

@@ -59,3 +59,7 @@ group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"
 end
+
+# Checador de baristas: Face ID / huella del celular (passkeys) y QR en el iPad.
+gem "webauthn", "~> 3.5"
+gem "rqrcode", "~> 3.2"

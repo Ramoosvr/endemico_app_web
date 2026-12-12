@@ -4,6 +4,8 @@ class Barista < ApplicationRecord
   self.table_name = "baristas"
 
   has_many :orders, dependent: :restrict_with_error
+  has_many :passkeys, class_name: "BaristaPasskey", dependent: :destroy
+  has_many :attendance_punches, dependent: :restrict_with_error
 
   normalizes :name, with: ->(name) { name.to_s.squish }
 
@@ -11,4 +13,10 @@ class Barista < ApplicationRecord
 
   scope :active,  -> { where(active: true) }
   scope :ordered, -> { order(:position, :name) }
+
+  # Identificador para WebAuthn: aleatorio y estable, nunca el id de la tabla.
+  def webauthn_handle!
+    update!(webauthn_id: WebAuthn.generate_user_id) if webauthn_id.blank?
+    webauthn_id
+  end
 end

@@ -3,7 +3,7 @@ class SettingsController < ApplicationController
 
   def index
     @settings = Setting.all_with_defaults
-    @baristas = Barista.ordered.to_a
+    @baristas = Barista.ordered.includes(:passkeys).to_a
   end
 
   def update

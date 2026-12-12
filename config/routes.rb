@@ -44,6 +44,18 @@ Rails.application.routes.draw do
   get   "procesos/compras" => "procesos#proximamente", as: :procesos_compras, defaults: { kind: "compras" }
   get   "procesos/almacen" => "procesos#proximamente", as: :procesos_almacen, defaults: { kind: "almacen" }
   get   "procesos/historial" => "procesos#historial", as: :procesos_historial
+  get   "procesos/checador"        => "checador#show",    as: :checador
+  get   "procesos/checador/estado" => "checador#poll",    as: :checador_poll
+  get   "procesos/asistencia"      => "asistencia#index", as: :asistencia
+  # Celular de la barista (sin sesión): checar con Face ID y dar de alta su Face ID.
+  get   "checar"                => "checadas#show",           as: :checar
+  post  "checar/opciones"       => "checadas#punch_options",  as: :checar_opciones
+  post  "checar"                => "checadas#punch"
+  get   "alta-faceid"           => "checadas#enroll",         as: :alta_faceid
+  post  "alta-faceid/opciones"  => "checadas#enroll_options", as: :alta_faceid_opciones
+  post  "alta-faceid"           => "checadas#enroll_create"
+  get    "ajustes/baristas/:id/faceid"                => "barista_passkeys#show",    as: :barista_faceid
+  delete "ajustes/baristas/:id/faceid/:passkey_id"    => "barista_passkeys#destroy", as: :barista_faceid_quitar
   get   "procesos/editar"            => "process_tasks#index",  as: :procesos_tareas
   post  "procesos/editar"            => "process_tasks#create"
   patch "procesos/editar/:id"        => "process_tasks#update", as: :procesos_tarea

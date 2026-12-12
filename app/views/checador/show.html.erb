@@ -1,0 +1,21 @@
+<% content_for :title, "Checador · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Checador", active: :checador, zone: :frontoffice %>
+
+  <section class="chk" data-controller="checador" data-checador-url-value="<%= checador_poll_path %>">
+    <div class="chk-qr-card">
+      <div class="chk-qr" data-checador-target="qr" aria-label="QR para checar"><%= raw @svg %></div>
+      <div class="chk-help">
+        <h2 class="chk-title">Escanea con tu celular</h2>
+        <p class="chk-sub">Abre la cámara, escanea y confirma con tu Face ID. La primera vez del día es tu entrada; la siguiente, tu salida.</p>
+        <p class="chk-note">El código cambia cada 30 segundos.</p>
+      </div>
+    </div>
+
+    <div class="chk-today">
+      <h3 class="chk-today-title">Hoy · <%= fecha_larga(Date.current) %></h3>
+      <div data-checador-target="list"><%= render "checador/list", punches: @punches %></div>
+    </div>
+  </section>
+</div>
