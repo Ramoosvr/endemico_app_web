@@ -27,16 +27,15 @@ module ChecadorBot
     turno = ProcessTask::SHIFTS[p.shift]
     hora = clock(p.punched_at)
     if p.kind == "entrada"
-      late = AttendancePunch.late_minutes(p.shift, p.punched_at)
-      extra = []
-      extra << "⏱️ #{duration(late)} tarde" if late.positive?
+      icon, label = punctuality(p.shift, p.punched_at)
+      extra = [ label ]
       extra << "responsable del turno" if result.lead_assigned
-      "🟢 #{name} entró · #{turno} · #{hora}#{extra.any? ? " · #{extra.join(' · ')}" : ''}"
+      "#{icon} #{name} entró · #{turno} · #{hora}#{extra.any? ? " · #{extra.join(' · ')}" : ''}"
     else
       entrada = AttendancePunch.where(barista_id: p.barista_id, day: p.day, kind: "entrada")
                                .where(punched_at: ...p.punched_at).order(:punched_at).last
       worked = entrada ? " · trabajó #{duration(((p.punched_at - entrada.punched_at) / 60).floor)}" : ""
-      "🔴 #{name} salió · #{turno} · #{hora}#{worked}"
+      "👋 #{name} salió · #{turno} · #{hora}#{worked}"
     end
   end
 
@@ -121,8 +120,8 @@ module ChecadorBot
       lines << "⚠️ Nadie ha checado entrada todavía (#{clock(at)})."
     else
       entradas.each do |p|
-        late = AttendancePunch.late_minutes(shift, p.punched_at)
-        lines << (late.positive? ? "🟡 #{p.barista.name} · #{clock(p.punched_at)} · #{duration(late)} tarde" : "🟢 #{p.barista.name} · #{clock(p.punched_at)} · a tiempo")
+        icon, label = punctuality(shift, p.punched_at)
+        lines << "#{icon} #{p.barista.name} · #{clock(p.punched_at)} · #{label}"
       end
     end
     abrir = Processes::DayChecklist.new(REPORTS.dig(shift, :abrir), day)
@@ -137,7 +136,7 @@ module ChecadorBot
     if punches.any?
       lines << "\n*Checadas de hoy*"
       punches.each do |p|
-        lines << "#{p.kind == 'entrada' ? '🟢' : '🔴'} #{p.barista.name} · #{p.kind} · #{ProcessTask::SHIFTS[p.shift]} · #{clock(p.punched_at)}"
+        lines << "#{p.kind == 'entrada' ? punctuality(p.shift, p.punched_at)[0] : '👋'} #{p.barista.name} · #{p.kind} · #{ProcessTask::SHIFTS[p.shift]} · #{clock(p.punched_at)}"
       end
     else
       lines << "\nHoy nadie ha checado todavía."
@@ -149,6 +148,16 @@ module ChecadorBot
       lines << "#{st[:percent] == 100 ? '✅' : '◻️'} #{v[:label]}: #{st[:done]} de #{st[:total]}"
     end
     lines.join("\n")
+  end
+
+  # Antes de la hora de entrada: a tiempo. Dentro de la tolerancia (6:00-6:10): en tolerancia.
+  # Después: tarde, contando desde la hora de entrada.
+  def punctuality(shift, at)
+    secs = at - AttendancePunch.scheduled_start(shift, at.to_date)
+    return [ "🟢", "a tiempo" ] if secs.negative?
+    mins = [ (secs / 60).floor, 1 ].max
+    return [ "🟡", "en tolerancia (#{duration(mins)})" ] if mins <= Setting.get(:late_tolerance_minutes).to_i
+    [ "🔴", "#{duration(mins)} tarde" ]
   end
 
   def clock(time) = time.in_time_zone.strftime("%-l:%M %p").sub("AM", "am").sub("PM", "pm")

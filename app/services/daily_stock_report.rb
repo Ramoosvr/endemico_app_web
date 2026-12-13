@@ -127,10 +127,17 @@ module DailyStockReport
 
   # One check of the scheduler: sends each report of today that is due.
   def tick(now: Time.zone.now)
-    Roz.tick(now: now)
-    ChecadorBot.tick(now: now)
+    # Cada bot por separado: si uno falla, los demás siguen.
+    safely("roz") { Roz.tick(now: now) }
+    safely("vision") { ChecadorBot.tick(now: now) }
     return if SlackNotifier.chef_url.blank?
-    SHIFTS.each_key { |shift| tick_shift(shift, now) }
+    SHIFTS.each_key { |shift| safely("remy #{shift}") { tick_shift(shift, now) } }
+  end
+
+  def safely(name)
+    yield
+  rescue StandardError => e
+    Rails.logger.error("[metribot] #{name}: #{e.class}: #{e.message}")
   end
 
   def tick_shift(shift, now)
