@@ -12,6 +12,35 @@ class OptionChoice < ApplicationRecord
 
   scope :ordered, -> { order(:position, :id) }
 
+  # Diego (12/12): cuando se acaba un insumo, la opción que lo usa se ve como
+  # "agotado" y no se puede elegir, igual que si la desmarcaran a mano
+  # (Leche: Coco sin leche de coco, Vainilla sin jarabe de vainilla).
+  # "available" ya junta las dos cosas; la casilla "hay" del Backoffice sigue
+  # siendo solo la de a mano (manually_available?).
+  # No aplica a productos que se preparan antes (Sandwich): su pan y aderezo
+  # ya se descontaron al prepararlos.
+  def available
+    self[:available] && !OptionChoice.sold_out_ids.include?(id)
+  end
+  alias_method :available?, :available
+
+  def manually_available? = self[:available]
+
+  # Agotada por stock: su insumo (o uno de los que descuenta) está en 0 o menos.
+  # Una sola consulta por petición.
+  def self.sold_out_ids
+    Current.sold_out_choice_ids ||= connection.select_values(<<~SQL).to_set
+      SELECT oc.id FROM option_choices oc
+      JOIN option_groups og ON og.id = oc.option_group_id
+      JOIN products p ON p.id = og.product_id
+      WHERE oc.active = 1 AND COALESCE(p.batch_production, 0) = 0
+        AND (EXISTS (SELECT 1 FROM ingredients i
+                     WHERE i.id = oc.ingredient_id AND i.archived_at IS NULL AND i.stock <= 0)
+          OR EXISTS (SELECT 1 FROM option_choice_ingredients oci JOIN ingredients i ON i.id = oci.ingredient_id
+                     WHERE oci.option_choice_id = oc.id AND i.archived_at IS NULL AND i.stock <= 0))
+    SQL
+  end
+
   # Choice name for an insumo picked into a group. In an Aderezo group the
   # word in front goes ("Aderezo de ajo" -> "Ajo"); otherwise the insumo name
   # stays ("Pan de caja" in "Pan" stays "Pan de caja").

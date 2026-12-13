@@ -115,6 +115,8 @@ module AppLink
           count = count.to_i
           next if count <= 0
           choice = group && find_choice(group, choice_names[app_choice.to_s] || [])
+          # Agotada (se acabó su insumo): va como "falta" para que el barista ofrezca otra.
+          choice = nil if choice && !choice.available
           if choice
             picked << [ choice, group.counter? ? count.clamp(1, 10) : 1 ]
           else
