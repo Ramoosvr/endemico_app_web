@@ -36,16 +36,16 @@
         <h3>📦 ROZ <small>· confirma compras</small></h3>
         <span class="slack-status<%= ' slack-status--on' if roz_own %>"><%= roz_own ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Cuando registran <b>Llegó mercancía</b>, manda qué se pidió y cuánto llegó. Si lo que pidió Edna no llega, avisa y etiqueta a quien compra.</p>
+      <p class="slack-card-text">Cuando Edna avisa, manda la lista <b>Por pedir</b> con casillas. Si no las marcan, pregunta "¿Ya se pidió?" y etiqueta. Cuando registran <b>Llegó mercancía</b>, manda qué se pidió y cuánto llegó.</p>
       <div class="slack-times">
         <label class="slack-time">
-          <span>Avisar si a las</span>
+          <span>Preguntar a las</span>
           <select name="settings[roz_reminder_hours]" aria-label="Horas para recordar">
             <% [ 1, 2, 3, 4, 6, 8 ].each do |h| %>
               <option value="<%= h %>" <%= "selected" if @settings["roz_reminder_hours"].to_i == h %>><%= h %> <%= h == 1 ? "hora" : "horas" %></option>
             <% end %>
           </select>
-          <span>no ha llegado</span>
+          <span>si no lo marcan</span>
         </label>
       </div>
       <label class="ajustes-field">
@@ -56,6 +56,11 @@
       <label class="ajustes-field">
         <span>Link del webhook de ROZ</span>
         <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <label class="ajustes-field">
+        <span>Signing Secret de ROZ (para las casillas)</span>
+        <input type="password" name="settings[roz_signing_secret]" value="<%= @settings["roz_signing_secret"] %>" placeholder="Basic Information → App Credentials → Signing Secret" autocomplete="off">
+        <small>En la app ROZ: <b>Interactivity &amp; Shortcuts</b> → Request URL <code><%= request.base_url %>/api/v1/slack/interactions</code></small>
       </label>
       <button type="submit" name="probar" value="roz" class="slack-try">Guardar y probar</button>
     </article>

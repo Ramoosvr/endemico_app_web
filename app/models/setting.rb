@@ -31,6 +31,7 @@ class Setting < ApplicationRecord
     "chef_webhook_url"         => "",
     "roz_mentions"             => "<@U0CNW4WELMU> <@U0CH147GKAP>",
     "roz_reminder_hours"       => "2",
+    "roz_signing_secret"       => "",
     "shift_cutoff_hour"        => "12",
     "shift_morning_start"      => "06:00",
     "shift_morning_end"        => "14:00",
