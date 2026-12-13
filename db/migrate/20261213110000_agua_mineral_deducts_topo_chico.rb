@@ -3,6 +3,7 @@
 # Topo Chico. Este cambio:
 # - pasa la receta del producto "Agua mineral" de EMB-02 a AGU-04 (1 pza)
 #   y su costo al precio unitario de la Topo Chico;
+# - renombra EMB-02 a "San Pellegrino" para distinguirla en corte y alertas;
 # - deja San Pellegrino en 0 (conteo de Diego) con un movimiento "ajuste".
 # No toca ventas ni borra nada. Si ya corrió, no hace nada.
 class AguaMineralDeductsTopoChico < ActiveRecord::Migration[8.1]
@@ -27,6 +28,12 @@ class AguaMineralDeductsTopoChico < ActiveRecord::Migration[8.1]
       say "Agua mineral (##{product.id}): #{changed} línea(s) → Topo Chico, costo #{cost.to_f}"
     else
       say "No hay producto Agua mineral activo"
+    end
+
+    if pelle && pelle.name != "San Pellegrino"
+      old_name = pelle.name
+      pelle.update_columns(name: "San Pellegrino", updated_at: Time.current)
+      say "EMB-02: nombre #{old_name} → San Pellegrino"
     end
 
     if pelle && !InventoryMovement.where(note: NOTE).exists? && pelle.stock.to_d.positive?
