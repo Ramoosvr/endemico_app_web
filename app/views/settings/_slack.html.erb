@@ -153,7 +153,15 @@
         <span>Link del webhook de Vision</span>
         <input type="url" name="settings[checador_webhook_url]" value="<%= @settings["checador_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
-      <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
+      <label class="ajustes-field">
+        <span>Link para #procesos (opcional)</span>
+        <input type="url" name="settings[procesos_webhook_url]" value="<%= @settings["procesos_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+        <small>Checklists completos y revisión de abrir. Vacío: llegan a #checador.</small>
+      </label>
+      <div class="slack-tries">
+        <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
+        <button type="submit" name="probar" value="procesos" class="slack-try slack-try--ghost">Probar #procesos</button>
+      </div>
     </article>
   </div>
   <p class="slack-card-text">Mientras ROZ o Remy no tengan su link, sus mensajes llegan por el de Edna. Paco, por el de ROZ.</p>
