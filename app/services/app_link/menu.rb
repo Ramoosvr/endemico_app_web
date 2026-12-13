@@ -15,7 +15,7 @@ module AppLink
       } ],
       "shot" => [ [ "Shot extra de espresso", "Shot extra" ], { "extraShot" => [ "Shot extra de espresso", "Shot extra" ] } ],
       "syrup" => [ [ "Pump de jarabe extra", "Pump extra" ], {
-        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ],
+        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ], "vanillaFrench" => [ "Vainilla francesa" ],
         "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
         "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
       } ],
@@ -24,7 +24,7 @@ module AppLink
         "almond" => [ "Almendra" ], "coconut" => [ "Coco" ], "oat" => [ "Avena" ], "soy" => [ "Soya" ]
       } ],
       "flavor" => [ [ "Sabor" ], {
-        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ],
+        "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ], "vanillaFrench" => [ "Vainilla francesa" ],
         "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
         "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
       } ],
