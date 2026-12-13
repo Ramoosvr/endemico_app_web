@@ -30,6 +30,8 @@ class Setting < ApplicationRecord
     "metribot_webhook_url"     => "",
     "chef_webhook_url"         => "",
     "checador_webhook_url"     => "",
+    "vision_morning_report"    => "06:30",
+    "vision_afternoon_report"  => "13:30",
     "roz_mentions"             => "<@U0CNW4WELMU> <@U0CH147GKAP>",
     "roz_reminder_hours"       => "2",
     "roz_signing_secret"       => "",

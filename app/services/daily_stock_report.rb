@@ -128,6 +128,7 @@ module DailyStockReport
   # One check of the scheduler: sends each report of today that is due.
   def tick(now: Time.zone.now)
     Roz.tick(now: now)
+    ChecadorBot.tick(now: now)
     return if SlackNotifier.chef_url.blank?
     SHIFTS.each_key { |shift| tick_shift(shift, now) }
   end
