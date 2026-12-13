@@ -21,6 +21,7 @@ class SettingsController < ApplicationController
       when "minimos" then send_slack_test
       when "roz" then send_roz_test
       when "checador" then send_checador_test
+      when "procesos" then send_procesos_test
       when "paco" then send_paco_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
@@ -88,6 +89,12 @@ class SettingsController < ApplicationController
   def send_checador_test
     return [ "falta pegar el link del webhook de Vision", nil ] unless ChecadorBot.configured?
     [ SlackNotifier.post(ChecadorBot.test_text, url: ChecadorBot.url), "Prueba de Vision enviada a Slack: revisa el canal." ]
+  end
+
+  def send_procesos_test
+    url = ChecadorBot.procesos_own_url
+    return [ "falta pegar el link del webhook para #procesos", nil ] if url.nil?
+    [ SlackNotifier.post(ChecadorBot.procesos_test_text, url: url), "Prueba de Vision enviada a #procesos: revisa el canal." ]
   end
 
   def send_daily_report_test(tarde)
