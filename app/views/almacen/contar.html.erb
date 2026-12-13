@@ -1,0 +1,27 @@
+<% content_for :title, "#{@count.label} · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: @count.label, active: :procesos_almacen, zone: :frontoffice %>
+  <% if flash[:alert] %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="alm alm--count">
+    <%= render "progress", count: @count %>
+
+    <%= render "tabs", count: @count, groups: @groups, group: @group %>
+
+    <div class="alm-cards">
+      <% @items.each do |ing| %>
+        <%= render "card", ing: ing, line: @count.lines_by_ingredient[ing.id], familia: @group, open: false, warning: nil %>
+      <% end %>
+    </div>
+
+    <% idx = @groups.index { |name, _| slug(name) == @group } %>
+    <% nxt = idx && @groups[idx + 1] %>
+    <footer class="alm-foot">
+      <% if nxt %>
+        <%= link_to "Siguiente: #{nxt.first.to_s.capitalize} →", almacen_contar_path(familia: slug(nxt.first)), class: "alm-next" %>
+      <% end %>
+      <%= link_to "Revisar y guardar", almacen_revisar_path, class: "alm-next alm-next--primary", id: "alm-review-link" %>
+    </footer>
+  </section>
+</div>

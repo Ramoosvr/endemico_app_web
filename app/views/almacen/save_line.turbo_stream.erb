@@ -1,0 +1,9 @@
+<%= turbo_stream.replace "alm-card-#{@ing.id}" do %>
+  <%= render "card", ing: @ing, line: @count.lines_by_ingredient[@ing.id], familia: params[:familia], open: @open, warning: @warning, saved: !@open %>
+<% end %>
+<%= turbo_stream.replace "alm-progress" do %>
+  <%= render "progress", count: @count %>
+<% end %>
+<%= turbo_stream.replace "alm-tabs" do %>
+  <%= render "tabs", count: @count, groups: Almacen::Counting.groups(@count), group: params[:familia] %>
+<% end %>

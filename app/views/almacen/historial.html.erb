@@ -1,0 +1,28 @@
+<% content_for :title, "Historial de conteos · Endémico" %>
+<div class="pos">
+  <%= render "shared/header", heading: "Historial de conteos", active: :procesos_almacen, zone: :frontoffice %>
+  <section class="alm alm--list">
+    <p class="alm-list-sub"><%= link_to "Volver", almacen_path %></p>
+    <% if @counts.empty? %>
+      <p class="proc-empty">Todavía no hay conteos.</p>
+    <% else %>
+      <div class="proc-hist-scroll">
+        <table class="alm-table">
+          <thead><tr><th>Día</th><th>Conteo</th><th>Contó</th><th>Insumos</th><th>Merma</th><th></th></tr></thead>
+          <tbody>
+            <% @counts.each do |k| %>
+              <tr>
+                <td><%= fecha_larga(k.day).capitalize %></td>
+                <td><%= k.label %></td>
+                <td><%= k.barista&.name || k.user&.name %></td>
+                <td class="num"><%= k.closed? ? k.items_total : "#{k.counted_count} de #{k.total}" %></td>
+                <td class="num"><%= k.closed? ? "$#{number_with_delimiter(k.merma_value.round)}" : "sin cerrar" %></td>
+                <td><%= link_to "Ver", almacen_detalle_path(k) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+</div>

@@ -1,0 +1,21 @@
+<% content_for :title, "Proceso de almacén · Endémico" %>
+<div class="pos">
+  <%= render "shared/header", heading: "Proceso de almacén", active: :procesos_almacen, zone: :frontoffice %>
+  <% if flash[:alert] %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+  <section class="bpick">
+    <header class="bpick-head">
+      <h2 class="bpick-title">¿Quién va a contar?</h2>
+      <p class="bpick-sub">Queda guardado en el conteo de hoy.</p>
+    </header>
+    <div class="bpick-grid">
+      <% @baristas.each do |b| %>
+        <%= button_to almacen_quien_path, params: { barista_id: b.id }, method: :post,
+              class: "bpick-btn#{' bpick-btn--current' if current_barista&.id == b.id}", form: { class: "bpick-form" } do %>
+          <span class="bpick-initial" aria-hidden="true"><%= b.name.first.upcase %></span>
+          <span class="bpick-name"><%= b.name %></span>
+        <% end %>
+      <% end %>
+    </div>
+    <%= link_to "Volver", almacen_path, class: "bpick-back" %>
+  </section>
+</div>

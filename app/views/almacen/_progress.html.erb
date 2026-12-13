@@ -1,0 +1,9 @@
+<div class="alm-progress<%= ' alm-progress--done' if count.complete? %>" id="alm-progress">
+  <div class="alm-progress-nums">
+    <span class="alm-progress-count"><%= count.counted_count %> de <%= count.total %></span>
+    <span class="alm-progress-who"><%= current_barista&.name %></span>
+  </div>
+  <div class="proc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= count.percent %>">
+    <span class="proc-bar-fill" style="width: <%= count.percent %>%"></span>
+  </div>
+</div>
