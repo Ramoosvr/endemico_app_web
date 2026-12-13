@@ -17,10 +17,14 @@ class SettingsController < ApplicationController
 
   # Sends a test message plus the insumos already below their mínimo.
   def slack_test
-    list = StockAlert.list_message
-    text = ":white_check_mark: Endémico POS conectado. Aquí llegarán los avisos de stock."
-    text += list ? "\n\n#{list}" : "\n\nAhorita ningún insumo está en su mínimo."
-    error = SlackNotifier.post(text)
+    intro = ":white_check_mark: Endémico POS conectado. Aquí llegarán los avisos de stock."
+    payload = StockAlert.list_payload(intro: intro)
+    error =
+      if payload
+        SlackNotifier.post_with_fallback(payload[:text], blocks: payload[:blocks])
+      else
+        SlackNotifier.post("#{intro}\n\nAhorita ningún insumo está en su mínimo.")
+      end
     if error
       redirect_to ajustes_path(anchor: "slack"), alert: "No se pudo mandar a Slack: #{error}"
     else

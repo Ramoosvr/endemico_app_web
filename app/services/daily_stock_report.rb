@@ -4,8 +4,7 @@
 #   últimas 4 semanas de ese mismo día) + el mínimo.
 # At 13:00 (by default) a second one covers the tarde shift: the same metric
 # counting only what is used from 14:00 on, against the stock left by then.
-# First "Reponer hoy" (one card each: what is missing, where to buy it),
-# then a short list of what is covered.
+# "Reponer hoy" goes as one table (Insumo | Tienda | Hay | Falta); what is covered is only counted.
 #
 # Sent by a small in-process scheduler (no job server needed): each minute it
 # checks whether it is past the hour in Ajustes and today's report was not
@@ -23,7 +22,6 @@ module DailyStockReport
   DIAS = %w[domingo lunes martes miércoles jueves viernes sábado].freeze
   MESES = %w[_ ene feb mar abr may jun jul ago sep oct nov dic].freeze
   MAX_SHORT = 20
-  MAX_OK = 15
 
   module_function
 
@@ -32,7 +30,9 @@ module DailyStockReport
     hours = SHIFTS.fetch(shift)[:hours]
     tramo = hours ? " de #{hours.first}:00 en adelante" : ""
     usage = Inventory::Usage.weekday(date.wday, hours: hours)
-    basis = "lo que se usa los #{DIAS[date.wday]}#{tramo} (últimas 4 semanas)"
+    dia = DIAS[date.wday]
+    dia += "s" unless dia.end_with?("s")
+    basis = "lo que se usa los #{dia}#{tramo} (últimas 4 semanas)"
     if usage.empty?
       usage = Inventory::Usage.daily(hours: hours)
       basis = "el promedio diario#{tramo} de las últimas 4 semanas"
@@ -48,64 +48,62 @@ module DailyStockReport
     [ short, ok, basis ]
   end
 
-  # { text:, blocks: } for Slack.
+  # { text:, blocks: } for Slack: one table with what is missing
+  # (Insumo | Tienda | Hay | Falta), what is bought first by tienda, then what
+  # is made in Preparación. What is covered is only counted, not listed, so
+  # the message stays short.
   def payload(date: Time.zone.today, shift: :manana)
     cfg = SHIFTS.fetch(shift)
     short, ok, basis = rows_for(date, shift: shift)
     day = "#{DIAS[date.wday].capitalize} #{date.day} #{MESES[date.month]}"
     icon = shift == :tarde ? "🌇" : "📦"
-    cuando = cfg[:when]
-    blocks = [
-      { type: "header", text: { type: "plain_text", text: "#{icon} #{cfg[:title]} · #{day}", emoji: true } },
-      { type: "context", elements: [ { type: "mrkdwn", text: "*metribot* · Debe haber = #{basis} + el mínimo" } ] }
-    ]
+    title = "#{icon} #{cfg[:title]} · #{day}"
+    blocks = [ { type: "header", text: { type: "plain_text", text: title, emoji: true } } ]
 
     if short.empty? && ok.empty?
       blocks << section("Todavía no hay insumos con consumo ni mínimo para estimar.")
-      return { text: "#{cfg[:title]} · #{day}", blocks: blocks }
+      return { text: title, blocks: blocks }
     end
 
-    blocks << { type: "divider" }
-    if short.any?
-      blocks << section(":clipboard: *#{shift == :tarde ? 'Hace falta para la tarde' : 'Reponer hoy'}* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}")
-      prep_ids = preparation_ids
-      preparar, comprar = short.partition { |r| prep_ids.include?(r[:ing].id) }
-      room = MAX_SHORT
-      [ [ comprar, ":shopping_trolley: *Comprar*", true ], [ preparar, ":stew: *Preparar* (en Preparación)", false ] ].each do |list, title, store|
-        next if list.empty?
-        blocks << { type: "divider" }
-        blocks << section("#{title} · #{list.size}")
-        list.first(room).each do |r|
-          i = r[:ing]
-          tienda = store ? "   🏪 #{i.supplier.present? ? i.supplier.strip : '_sin tienda_'}" : ""
-          blocks << section(
-            "*#{i.name}*#{tienda}\n" \
-            "Faltan *#{qty(r[:need] - r[:stock], i)}*  ·  hay #{qty(r[:stock], i)} de #{qty(r[:need], i)}  ·  #{cuando} se usan ~#{qty(r[:today], i)}"
-          )
-        end
-        blocks << context("…y #{list.size - room} más. Velos en Métricas.") if list.size > room
-        room = [ room - list.size, 5 ].max
-      end
-    else
-      blocks << section(":white_check_mark: *Todo alcanza para #{shift == :tarde ? 'la tarde' : 'hoy'}.*")
-    end
-
-    used = ok.select { |r| r[:today].positive? }
-    if used.any?
-      blocks << { type: "divider" }
-      lines = used.first(MAX_OK).map do |r|
-        i = r[:ing]
-        "✓  #{i.name}  —  hay #{qty(r[:stock], i)}  ·  #{cuando} ~#{qty(r[:today], i)}"
-      end
-      blocks << section(":white_check_mark: *Alcanza* · #{ok.size}\n#{lines.join("\n")}")
-      blocks << context("…y #{used.size - MAX_OK} más.") if used.size > MAX_OK
+    alcanza = shift == :tarde ? "Todo alcanza para la tarde" : "Todo alcanza para hoy"
+    if short.empty?
+      blocks << section(":white_check_mark: *#{alcanza}* (#{ok.size} insumos).")
+      blocks << context("Debe haber = #{basis} + el mínimo")
+      return { text: "#{title} — #{alcanza}", blocks: blocks }
     end
 
     falta = shift == :tarde ? "Hace falta para la tarde" : "Reponer hoy"
-    alcanza = shift == :tarde ? "Todo alcanza para la tarde" : "Todo alcanza para hoy"
-    preview = short.any? ? "#{falta}: #{short.first(3).map { |r| r[:ing].name }.join(', ')}#{short.size > 3 ? '…' : ''}" : alcanza
-    { text: "#{icon} #{cfg[:title]} · #{day} — #{preview}", blocks: blocks }
+    prep_ids = preparation_ids
+    preparar, comprar = short.partition { |r| prep_ids.include?(r[:ing].id) }
+    comprar = comprar.sort_by { |r| [ StockAlert.tienda(r[:ing]) ? 0 : 1, tienda_de(r[:ing]).downcase, r[:ing].name.downcase ] }
+    rows = (comprar.map { |r| [ r, tienda_de(r[:ing]) ] } + preparar.map { |r| [ r, "Preparar" ] }).first(MAX_SHORT)
+
+    blocks << section(":clipboard: *#{falta}* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}" \
+                      "   ·   :white_check_mark: alcanzan #{ok.size}")
+    header = %w[Insumo Tienda Hay Falta].map { |h| StockAlert.bold_cell(h) }
+    table = [ header ] + rows.map do |r, tienda|
+      i = r[:ing]
+      [ StockAlert.name_cell(i.name), StockAlert.text_cell(tienda),
+        StockAlert.text_cell(qty(r[:stock], i)), StockAlert.text_cell(falta(r)) ]
+    end
+    blocks << { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true }, { align: "right" }, { align: "right" } ],
+                rows: table }
+    notes = [ "Debe haber = #{basis} + el mínimo" ]
+    notes << "…y #{short.size - MAX_SHORT} más en Métricas" if short.size > MAX_SHORT
+    blocks << context(notes.join("  ·  "))
+
+    lines = rows.map { |r, tienda| "- #{r[:ing].name} (#{tienda}): faltan #{falta(r)}" }
+    { text: ([ "#{title} — #{falta}" ] + lines).join("\n"), blocks: blocks }
   end
+
+  # What is missing; pieces are whole ("2.6 pza" -> "3 pza").
+  def falta(r)
+    n = r[:need] - r[:stock]
+    n = n.ceil if r[:ing].unit == "pza"
+    qty(n, r[:ing])
+  end
+
+  def tienda_de(ing) = StockAlert.tienda(ing) || "Sin tienda"
 
   # What is made in-house (only the aderezos): ADEREZOS section, a recipe in
   # Preparación, or "Preparacion" as the store. Everything else is bought.
@@ -132,14 +130,13 @@ module DailyStockReport
 
   # Plain text version (for logs / tools).
   def message(date: Time.zone.today, shift: :manana)
-    p = payload(date: date, shift: shift)
-    p[:blocks].filter_map { |b| b.dig(:text, :text) || b.dig(:elements, 0, :text) }.join("\n")
+    payload(date: date, shift: shift)[:text]
   end
 
   # Sends it now. Returns nil when it worked, or the error text.
   def deliver(date: Time.zone.today, shift: :manana)
     p = payload(date: date, shift: shift)
-    SlackNotifier.post(p[:text], blocks: p[:blocks], url: SlackNotifier.metribot_url)
+    SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: SlackNotifier.metribot_url)
   end
 
   def enabled?(shift = :manana) = Setting.get(SHIFTS.fetch(shift)[:enabled_key])
