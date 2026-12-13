@@ -11,16 +11,19 @@ class AttendancePunch < ApplicationRecord
 
   scope :chronological, -> { order(:punched_at) }
 
-  # Turno según la hora de entrada: antes de la hora de corte (Ajustes) es mañana.
   # Horario de cada turno según Ajustes: { start: "06:00", end: "14:00" }.
-  def self.schedule(shift)
-    prefix = shift == "manana" ? "shift_morning" : "shift_afternoon"
+  # El domingo hay un solo turno (Ajustes: 10:00 a 18:00), sea cual sea el turno guardado.
+  def self.schedule(shift, day = nil)
+    prefix = if day&.sunday? then "shift_sunday"
+    elsif shift == "manana" then "shift_morning"
+    else "shift_afternoon"
+    end
     { start: Setting.get("#{prefix}_start"), end: Setting.get("#{prefix}_end") }
   end
 
   # Hora oficial de entrada del turno ese día (Time en zona de Mazatlán).
   def self.scheduled_start(shift, day)
-    h, m = schedule(shift)[:start].to_s.split(":").map(&:to_i)
+    h, m = schedule(shift, day)[:start].to_s.split(":").map(&:to_i)
     Time.zone.local(day.year, day.month, day.day, h.to_i, m.to_i)
   end
 
@@ -31,7 +34,10 @@ class AttendancePunch < ApplicationRecord
     late > Setting.get(:late_tolerance_minutes).to_i ? late : 0
   end
 
+  # Turno según la hora de entrada: antes de la hora de corte (Ajustes) es mañana.
+  # El domingo todo es un solo turno (se guarda como "manana").
   def self.shift_for(time)
+    return "manana" if time.to_date.sunday?
     time.hour < Setting.get(:shift_cutoff_hour).to_i ? "manana" : "tarde"
   end
 end

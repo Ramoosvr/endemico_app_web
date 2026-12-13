@@ -7,11 +7,11 @@ class ProcesosController < ApplicationController
   def cafeteria
     @day = viewing_day
     @readonly = @day != Date.current
-    @lead = ShiftLead.includes(:barista).find_by(day: @day, shift: ProcessTask.shift_for(@checklist))
+    @lead = ShiftLead.includes(:barista).find_by(day: @day, shift: ProcessTask.shift_for(@checklist, @day))
 
     # Checar es responsabilidad de cada barista: nunca bloquea; solo se avisa.
     # La primera entrada del turno queda como responsable (Attendance::Punch).
-    @nobody_in = !@readonly && !AttendancePunch.exists?(day: @day, shift: ProcessTask.shift_for(@checklist), kind: "entrada")
+    @nobody_in = !@readonly && !AttendancePunch.exists?(day: @day, shift: ProcessTask.shift_for(@checklist, @day), kind: "entrada")
 
     # Sin responsable (nadie ha checado) o "Cambiar": se elige a mano.
     if !@readonly && (@lead.nil? || params[:cambiar].present?)

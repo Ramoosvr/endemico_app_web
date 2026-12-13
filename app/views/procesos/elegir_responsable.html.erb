@@ -1,5 +1,5 @@
 <% content_for :title, "Procesos cafetería · Endémico" %>
-<% shift = ProcessTask.shift_for(@checklist) %>
+<% shift = ProcessTask.shift_for(@checklist, Date.current) %>
 
 <div class="pos">
   <%= render "shared/header", heading: "Procesos cafetería", active: :procesos_cafeteria, zone: :frontoffice %>
@@ -8,9 +8,9 @@
 
   <section class="bpick">
     <header class="bpick-head">
-      <h2 class="bpick-title">¿Quién es responsable del <%= ProcessTask::SHIFTS[shift] %>?</h2>
+      <h2 class="bpick-title">¿Quién es responsable del <%= ProcessTask.shift_name(shift, Date.current).downcase %>?</h2>
       <p class="bpick-sub">
-        <%= ProcessTask.checklists_for(shift).map { |k| ProcessTask.label_for(k) }.join(" y ") %> de hoy.
+        <%= (Date.current.sunday? ? ProcessTask::CHECKLISTS.keys : ProcessTask.checklists_for(shift)).map { |k| ProcessTask.label_for(k) }.join(" y ") %> de hoy.
         Quien cheque primero su entrada en el <%= link_to "Checador", checador_path %> queda como responsable sola; aquí se puede elegir o cambiar a mano.
       </p>
     </header>

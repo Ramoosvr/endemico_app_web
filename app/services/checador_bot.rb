@@ -24,7 +24,7 @@ module ChecadorBot
   def punch_text(result)
     p = result.punch
     name = "*#{p.barista.name}*"
-    turno = ProcessTask::SHIFTS[p.shift]
+    turno = ProcessTask.shift_name(p.shift, p.day)
     hora = clock(p.punched_at)
     if p.kind == "entrada"
       icon, label = punctuality(p.shift, p.punched_at)
@@ -79,11 +79,18 @@ module ChecadorBot
     "manana" => { time_key: "vision_morning_report", sent_key: "vision_manana_sent_on", abrir: "abrir_manana" },
     "tarde"  => { time_key: "vision_afternoon_report", sent_key: "vision_tarde_sent_on", abrir: "abrir_tarde" }
   }.freeze
+  SUNDAY_REPORT_KEY = "vision_sunday_report".freeze
   # Si el POS estuvo apagado a la hora, aún manda dentro de esta ventana; después ya no.
   REPORT_WINDOW = 3.hours
 
+  # El domingo hay un solo turno: un solo resumen (Ajustes, 10:30) y nada en la tarde.
   def report_time(shift, day)
-    h, m = Setting.get(REPORTS.fetch(shift)[:time_key]).to_s.split(":").map(&:to_i)
+    key = REPORTS.fetch(shift)[:time_key]
+    if day.sunday?
+      return nil if shift == "tarde"
+      key = SUNDAY_REPORT_KEY
+    end
+    h, m = Setting.get(key).to_s.split(":").map(&:to_i)
     return nil if h.nil?
     Time.zone.local(day.year, day.month, day.day, h, m.to_i)
   end
@@ -111,7 +118,7 @@ module ChecadorBot
   end
 
   def arrivals_text(shift, day, at = Time.zone.now)
-    turno = ProcessTask::SHIFTS[shift]
+    turno = ProcessTask.shift_name(shift, day)
     start = AttendancePunch.scheduled_start(shift, day)
     entradas = AttendancePunch.includes(:barista).where(day: day, shift: shift, kind: "entrada")
                               .chronological.to_a.uniq(&:barista_id)
@@ -136,7 +143,7 @@ module ChecadorBot
     if punches.any?
       lines << "\n*Checadas de hoy*"
       punches.each do |p|
-        lines << "#{p.kind == 'entrada' ? punctuality(p.shift, p.punched_at)[0] : '👋'} #{p.barista.name} · #{p.kind} · #{ProcessTask::SHIFTS[p.shift]} · #{clock(p.punched_at)}"
+        lines << "#{p.kind == 'entrada' ? punctuality(p.shift, p.punched_at)[0] : '👋'} #{p.barista.name} · #{p.kind} · #{ProcessTask.shift_name(p.shift, p.day)} · #{clock(p.punched_at)}"
       end
     else
       lines << "\nHoy nadie ha checado todavía."

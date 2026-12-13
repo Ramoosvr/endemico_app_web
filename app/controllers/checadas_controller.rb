@@ -44,7 +44,7 @@ class ChecadasController < ApplicationController
       name: passkey.barista.name,
       kind: rec.kind,
       time: rec.punched_at.strftime("%-l:%M %p").downcase,
-      shift: ProcessTask::SHIFTS[rec.shift],
+      shift: ProcessTask.shift_name(rec.shift, rec.day),
       lead: result.lead_assigned
     }
   rescue Attendance::Punch::TooSoon

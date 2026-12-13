@@ -45,7 +45,7 @@
                 <tr>
                   <td class="proc-hist-day"><%= day == Date.current ? "Hoy" : fecha_corta(day).capitalize %></td>
                   <td><%= b.name %></td>
-                  <td><%= ProcessTask::SHIFTS[s.shift] %></td>
+                  <td><%= ProcessTask.shift_name(s.shift, day) %></td>
                   <td><%= fmt.call(s.entrada) %><% if late.positive? %> <span class="asis-flag">+<%= late %> min</span><% end %></td>
                   <td><%= s.salida ? fmt.call(s.salida) : content_tag(:span, "sin salida", class: "asis-flag") %></td>
                   <td><%= hrs.call(s.hours) %></td>
