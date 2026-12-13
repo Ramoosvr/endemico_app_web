@@ -22,6 +22,21 @@ class OrderItem < ApplicationRecord
     update!(modifiers_price: mods, line_total: total)
   end
 
+  # Pendientes: el pan va junto al nombre ("Sandwich baguette", "Sandwich masa madre")
+  # para que el barista lo vea de un vistazo. Pedido de Diego, 12/12.
+  def kitchen_name
+    bread = bread_choice&.choice_name.to_s.strip.sub(/\Apan de /i, "")
+    bread.present? ? "#{product.name} #{bread.downcase}" : product.name
+  end
+
+  # Igual que modifier_lines, pero sin el pan (ya va en kitchen_name).
+  def kitchen_modifier_lines
+    bread = bread_choice
+    return modifier_lines unless bread
+
+    modifier_lines - [ bread.label ]
+  end
+
   def modifier_lines
     lines = []
     removed_ingredients.each { |r| lines << "sin #{r.ingredient_name}" }
@@ -32,5 +47,11 @@ class OrderItem < ApplicationRecord
       lines << c.label
     end
     lines
+  end
+
+  private
+
+  def bread_choice
+    chosen_options.find { |c| c.option_group_name.to_s.strip.casecmp?("Pan") }
   end
 end

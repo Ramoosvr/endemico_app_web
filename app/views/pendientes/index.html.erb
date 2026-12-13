@@ -49,9 +49,9 @@
               <li class="pend-item">
                 <div class="pend-item-head">
                   <strong class="pend-item-qty"><%= item.quantity %>×</strong>
-                  <span class="pend-item-name"><%= item.product.name %></span>
+                  <span class="pend-item-name"><%= item.kitchen_name %></span>
                 </div>
-                <% mods = item.modifier_lines %>
+                <% mods = item.kitchen_modifier_lines %>
                 <% if mods.any? %>
                   <ul class="pend-item-mods">
                     <% mods.each do |m| %>

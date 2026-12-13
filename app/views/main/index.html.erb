@@ -1,7 +1,7 @@
 <% content_for :title, "Endémico POS" %>
 
 <div class="pos pos--main"
-     data-controller="name-prompt"
+     data-controller="name-prompt fit-names"
      data-name-prompt-needed-value="<%= @order.customer_name.blank? && @order_items.empty? %>"
      data-name-prompt-open-value="<%= params[:abrir].to_i %>">
   <% content_for :header_extra do %>

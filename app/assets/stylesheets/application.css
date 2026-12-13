@@ -5855,6 +5855,18 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
   .pos--main .pcard .pcard-price { font-size: 12px !important; }
 }
 
+/* ---------- Main: los nombres solo bajan de renglón entre palabras ----------
+   Nunca "Smoothi/e" ni "Refreshe/r". fit_names_controller.js ensancha el botón
+   (pcard--wide, 1.5×) o baja un poco la letra si la palabra más larga no cabe. */
+.pos--main .pcard .pcard-name,
+.pos--main .pcard.pcard--noimg .pcard-name {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
+.pos--main .pos-grid .pcard--wide { grid-column: span 3; }
+
 /* ---------- Frontoffice: menú escondido (hamburguesa) ---------- */
 .fnav-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .pos-top--compact {
