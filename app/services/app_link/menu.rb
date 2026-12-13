@@ -30,12 +30,27 @@ module AppLink
       } ],
       "protein" => [ [ "Proteína extra", "Proteína" ], { "vanilla" => [ "Vainilla" ], "chocolate" => [ "Chocolate" ] } ],
       "chaiFlavor" => [ [ "Sabor" ], { "vanilla" => [ "Vainilla" ], "spices" => [ "Especias" ] } ],
+      "frappeFlavor" => [ [ "Sabor" ], {
+        "original" => [ "Original" ], "vanilla" => [ "Vainilla" ], "taro" => [ "Taro" ],
+        "oreo" => [ "Oreo" ], "caramel" => [ "Caramelo" ], "chocolate" => [ "Chocolate" ]
+      } ],
+      "teaFlavor" => [ [ "Sabor" ], {
+        "mandarinGinger" => [ "Mandarina y Jengibre" ], "blackCherry" => [ "Black Cherry" ],
+        "redBerries" => [ "Frutos Rojos" ], "blueButterfly" => [ "Blue Butterfly" ],
+        "sweetCranberry" => [ "Dulce Arándano" ], "lychee" => [ "Litchi" ], "amaretto" => [ "Amaretto" ],
+        "strawberryKiwi" => [ "Fresa Kiwi" ], "passionFruit" => [ "Maracuyá" ]
+      } ],
+      "pastry" => [ [ "Pan" ], {
+        "concha" => [ "Concha" ], "oreja" => [ "Oreja" ], "strudel" => [ "Strudel" ],
+        "chocolatin" => [ "Chocolatín" ], "muffin" => [ "Muffin" ]
+      } ],
       "bread" => [ [ "Pan" ], { "baguette" => [ "Baguette" ], "bagel" => [ "Bagel" ], "sourdough" => [ "Pan de masa madre", "Masa madre" ] } ],
       "dressing" => [ [ "Aderezo" ], { "creamCheese" => [ "Filadelfia", "Queso crema" ], "pesto" => [ "Pesto" ], "chipotle" => [ "Chipotle" ] } ]
     }.freeze
 
-    # "Sabor" es el jarabe opcional en lattes y el sabor obligatorio del chai.
-    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false }.freeze
+    # "Sabor" es el jarabe opcional en lattes y el sabor obligatorio del chai,
+    # del frappé y de tisanas/refreshers. "Pan" es el del sándwich y el del pan dulce.
+    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false, "frappeFlavor" => true, "teaFlavor" => true }.freeze
 
     SIZE_GROUP = "tamano".freeze
     COFFEE_GROUP = "cafe".freeze
@@ -59,14 +74,20 @@ module AppLink
     def app_option_for(chosen)
       group = chosen.option_choice&.option_group
       return nil unless group
-      GROUPS.each do |app_group, (group_names, choice_names)|
+      pos_names = group.option_choices.map { |c| norm(c.name) }
+      # Varios grupos de la app se llaman igual en el POS ("Sabor", "Pan"): gana el que
+      # conoce más opciones de ese grupo (Vainilla del frappé no es Vainilla del chai).
+      candidates = GROUPS.filter_map do |app_group, (group_names, choice_names)|
         next unless group_names.any? { |n| norm(n) == norm(group.name) }
         required = REQUIRED_ONLY[app_group]
         next unless required.nil? || group.required == required
         app_choice = choice_names.find { |_, names| names.any? { |n| norm(n) == norm(chosen.choice_name) } }&.first
-        return [ app_group, app_choice ] if app_choice
+        next unless app_choice
+        known = choice_names.values.flatten.map { |n| norm(n) }
+        [ (pos_names & known).size, app_group, app_choice ]
       end
-      nil
+      best = candidates.max_by(&:first)
+      best && best.drop(1)
     end
 
     def find_choice(group, names)
