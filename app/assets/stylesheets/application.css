@@ -2183,7 +2183,10 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   gap: 10px;
   border-radius: 999px;
 }
-.cmz-list--row { flex-wrap: nowrap; gap: 6px; }
+/* Opciones obligatorias (Sabor, Endulzante, Leche…): llenan el renglón y, si no caben,
+   bajan a otro renglón para que todas se vean (antes se salían por la derecha). */
+.cmz-list--row { flex-wrap: wrap; gap: 8px; }
+.cmz-body > * { min-width: 0; }
 .cmz-list--chips.cmz-list--row .cmz-item { flex: 1 1 auto; min-width: 0; }
 .cmz-list--chips.cmz-list--row .cmz-check { padding: 12px 10px; gap: 6px; justify-content: center; }
 .cmz-list--chips.cmz-list--row .cmz-item-name { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
