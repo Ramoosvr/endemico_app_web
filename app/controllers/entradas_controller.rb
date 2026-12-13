@@ -43,9 +43,27 @@ class EntradasController < ApplicationController
     detail = by_package ? "#{fmt(amount)} paq. de #{fmt(size)} #{ingredient.unit}" : "#{fmt(amount)} #{ingredient.unit}"
     note = [ "Llegó mercancía: #{detail}", params[:note].to_s.strip.presence ].compact.join(" · ")
 
-    ingredient.apply_movement!(total, kind: "compra", user: current_user, note: note.truncate(250))
+    # Pan dulce (se renueva cada N días): lo que quedaba del pan anterior va a
+    # merma si el barista lo dice. Se pregunta siempre que quede algo.
+    leftover = ingredient.stock.to_d
+    if ingredient.renews? && leftover.positive?
+      unless %w[merma sigue].include?(params[:leftover])
+        return redirect_to entradas_path(seccion: ingredient.section_label),
+                           alert: "Di qué pasa con #{fmt(leftover)} #{ingredient.unit} de #{ingredient.name} que quedaban."
+      end
+    end
+
+    merma_note = nil
+    Ingredient.transaction do
+      if ingredient.renews? && leftover.positive? && params[:leftover] == "merma"
+        Merma.create!(ingredient: ingredient, user: current_user, amount: leftover,
+                      reason: "Pan anterior (llegó nuevo, se renueva cada #{ingredient.renew_every_days} días)")
+        merma_note = " #{fmt(leftover)} #{ingredient.unit} del anterior a merma."
+      end
+      ingredient.apply_movement!(total, kind: "compra", user: current_user, note: note.truncate(250))
+    end
     redirect_to entradas_path(seccion: ingredient.section_label),
-                notice: "Listo: +#{fmt(total)} #{ingredient.unit} de #{ingredient.name}. Stock: #{fmt(ingredient.reload.stock)} #{ingredient.unit}."
+                notice: "Listo: +#{fmt(total)} #{ingredient.unit} de #{ingredient.name}.#{merma_note} Stock: #{fmt(ingredient.reload.stock)} #{ingredient.unit}."
   end
 
   # Admin only. Never deletes: adds the same amount back out, signed by the
@@ -75,7 +93,8 @@ class EntradasController < ApplicationController
         section: section,
         items: items.map do |i|
           { id: i.id, name: i.name, brand: brand_of(i), unit: i.unit,
-            stock: i.stock.to_f.round(3), package: package_size(i)&.to_f }
+            stock: i.stock.to_f.round(3), package: package_size(i)&.to_f,
+            renew: i.renew_every_days }
         end
       }
     end

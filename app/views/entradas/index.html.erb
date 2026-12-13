@@ -69,6 +69,11 @@
             <button type="button" class="cmz-close" data-action="entrada#close" aria-label="Cerrar">×</button>
           </header>
           <div class="cmz-body cname-body entrada-confirm" data-entrada-target="summary"></div>
+          <fieldset class="cmz-body entrada-leftover" data-entrada-target="leftover" hidden disabled>
+            <legend data-entrada-target="leftoverText"></legend>
+            <label><input type="radio" name="leftover" value="merma" required> Va a merma (ya no se vende)</label>
+            <label><input type="radio" name="leftover" value="sigue" required> Se sigue vendiendo</label>
+          </fieldset>
           <footer class="cmz-foot cname-foot entrada-confirm-foot">
             <button type="button" class="insumo-btn" data-action="entrada#close">Cambiar algo</button>
             <button type="submit" class="auth-button cname-submit" data-turbo-submits-with="Guardando…">Sí, sumar al stock</button>

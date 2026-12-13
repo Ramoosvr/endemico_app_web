@@ -123,13 +123,14 @@ class Ingredient < ApplicationRecord
     archived_at.present?
   end
 
-  # Ya está en la hoja Inventario: nombre, marca, unidad, precios, tienda y
-  # sección se editan en Matriz; en el POS solo el stock y el mínimo.
+  # Ya está en la hoja Inventario: nombre, marca, unidad, precios, tienda,
+  # sección y mínimo (columna MINIMO EN STOCK) se editan en Matriz; en el POS
+  # solo el stock.
   def managed_by_matriz?
     matriz_seen_at.present?
   end
 
-  MATRIZ_FIELDS = %i[name section brand package_size package_price unit cost_per_unit supplier].freeze
+  MATRIZ_FIELDS = %i[name section brand package_size package_price unit cost_per_unit supplier min_stock].freeze
 
   # Changes the stock by `delta` (negative = goes out) and records why.
   # Locks the row so two sales at once cannot overwrite each other.
@@ -153,5 +154,25 @@ class Ingredient < ApplicationRecord
 
   def below_min?
     stock.to_d < min_stock.to_d
+  end
+
+  # Diego (12/12): el pan dulce se renueva mínimo cada 3 días.
+  def renews?
+    renew_every_days.to_i.positive?
+  end
+
+  # Last time more came in: "Llegó mercancía", or a count/first load that
+  # went up (before Llegó mercancía the pan was captured as a count).
+  ARRIVAL_KINDS = %w[compra ajuste carga_inicial].freeze
+  def last_arrival_at
+    inventory_movements.where(kind: ARRIVAL_KINDS).where("quantity > 0").maximum(:created_at)
+  end
+
+  # Nothing new arrived in `renew_every_days` days: it has to be renewed,
+  # even if there are pieces left.
+  def needs_renewal?(now = Time.current)
+    return false unless renews?
+    last = last_arrival_at
+    last.nil? || last <= now - renew_every_days.days
   end
 end
