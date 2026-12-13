@@ -18,9 +18,14 @@ module SalesReport
     def enabled? = Setting.get("sales_report_enabled")
     def fallback_hour = Setting.get("sales_report_fallback_hour").to_i.clamp(0, 23)
 
+    # Cierres antes de esta hora no cuentan como "el de la noche": a mediodía
+    # a veces se guarda el cierre de la mañana como "tarde" (después de las 14:00).
+    NIGHT_FROM_HOUR = 17
+
     # Lo llama CashCount al guardar un cierre.
     def after_cierre(cash_count)
-      return unless enabled? && cash_count.kind == "cierre" && cash_count.shift == "tarde"
+      return unless enabled? && cash_count.kind == "cierre"
+      return if cash_count.created_at.in_time_zone.hour < NIGHT_FROM_HOUR
       run_async { deliver_once(cash_count.created_at.in_time_zone.to_date, reason: "corte #{cash_count.code}") }
     end
 
