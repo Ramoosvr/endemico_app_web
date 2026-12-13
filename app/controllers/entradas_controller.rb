@@ -99,6 +99,7 @@ class EntradasController < ApplicationController
 
     # La foto del ticket es obligatoria (se toma con la cámara del iPad).
     return back_with("Di si el ticket es con factura o sin factura.") unless %w[si no].include?(params[:invoice])
+    return back_with("Escribe una nota del ticket (ej. llegó todo bien).") if params[:note].to_s.strip.blank?
     extra = params[:extra_cost].present? ? number(params[:extra_cost]) : 0
     return back_with("Revisa el monto de otros cargos.") if extra.nil? || extra.negative?
     ticket = current_user.arrival_tickets.new(supplier: supplier, note: params[:note].to_s.strip.truncate(120).presence,
