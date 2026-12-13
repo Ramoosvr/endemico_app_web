@@ -1,4 +1,4 @@
-# Preparación: aderezos (Pesto, Chipotle) y sándwiches. Cualquier usuario la
+# Preparación: aderezos (Pesto, Chipotle), cold brew y sándwiches. Cualquier usuario la
 # registra; anular solo el admin. Todos los campos son obligatorios.
 class ProduccionesController < ApplicationController
   before_action :require_admin!, only: :anular
@@ -50,8 +50,9 @@ class ProduccionesController < ApplicationController
 
   def success_text(p)
     if p.aderezo?
-      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{p.leftover_grams.to_d.round(1).to_s.sub(/\.0\z/, '')} g." : ""
-      "Listo: #{p.output_ingredient.name} queda en #{p.grams.to_d.round(1).to_s.sub(/\.0\z/, '')} g.#{left}"
+      unit = Production.unit_for(p.output_ingredient)
+      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{p.leftover_grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{unit}." : ""
+      "Listo: #{p.output_ingredient.name} queda en #{p.grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{unit}.#{left}"
     else
       "Listo: #{p.label}. Preparados ahora: #{p.product.reload.stock}."
     end

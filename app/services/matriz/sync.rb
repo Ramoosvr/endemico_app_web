@@ -234,7 +234,7 @@ module Matriz
       sync_recipes if parser.recipes.any?
       sync_options if parser.options.any?
       apply_total_costs(parser.costs) if parser.costs.any?
-      sync_preparations(parser.preparations) if parser.preparations.any?
+      sync_preparations(parser.preparations, parser.preparation_steps) if parser.preparations.any?
       Setting.find_by(key: REQUEST_KEY)&.destroy
       Setting.set(RESULT_KEY, {
         at: Time.current.iso8601,
@@ -280,9 +280,9 @@ module Matriz
 
     # ---------- Preparaciones (aderezos) ----------
 
-    # Each prepared aderezo gets its per-gram recipe; one with a problem keeps
-    # the one it had.
-    def sync_preparations(rows)
+    # Each prepared insumo (aderezo, cold brew) gets its per-gram/ml recipe and
+    # the steps from its card; one with a problem keeps the one it had.
+    def sync_preparations(rows, steps = {})
       done = []
       rows.group_by { |r| r["salida"].to_s.strip.downcase }.each_value do |lines|
         label = lines.first["salida"].to_s.strip
@@ -304,6 +304,8 @@ module Matriz
         PreparationLine.transaction do
           PreparationLine.where(output_ingredient_id: output.id).delete_all
           built.each { |attrs| PreparationLine.create!(attrs.merge(output_ingredient_id: output.id)) }
+          text = steps.find { |salida, _| salida.to_s.strip.casecmp?(label) }&.last.to_s.strip.presence
+          output.update_columns(preparation_steps: text) if output.preparation_steps != text
         end
         done << "#{output.name} (#{built.size} insumos)"
       end

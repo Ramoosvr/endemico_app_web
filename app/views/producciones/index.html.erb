@@ -13,11 +13,11 @@
   <div class="pruebas-wrap">
     <div class="prep-grid">
       <section class="prep-card">
-        <h2>Aderezos</h2>
-        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en los gramos que salieron.</p>
+        <h2>Aderezos y cold brew</h2>
+        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en lo que salió.</p>
 
         <% if @aderezos.empty? %>
-          <p class="pos-empty">No hay aderezos. Agrégalos desde Productos → Sándwich → grupo Aderezo, o con receta en Matriz (“Actualizar recetas”).</p>
+          <p class="pos-empty">No hay nada para preparar. Agrégalo desde Productos → Sándwich → grupo Aderezo, o con su tarjeta en Matriz (“Actualizar recetas”).</p>
         <% else %>
           <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
             <%= hidden_field_tag :kind, "aderezo" %>
@@ -28,27 +28,39 @@
                   <label class="prov-method-option">
                     <%= radio_button_tag :ingredient_id, ing.id, false, required: true %>
                     <%= OptionChoice.name_from_insumo(ing.name, "Aderezo") %>
-                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g<%= " · sin receta" unless Production.has_recipe?(ing) %></small>
+                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> <%= Production.unit_for(ing) %><%= " · sin receta" unless Production.has_recipe?(ing) %></small>
                   </label>
                 <% end %>
               </div>
             </fieldset>
 
+            <% with_steps = @aderezos.select { |ing| ing.preparation_steps.present? } %>
+            <% with_steps.each do |ing| %>
+              <details class="prep-steps">
+                <summary>Cómo se prepara: <%= ing.name %></summary>
+                <ol>
+                  <% ing.preparation_steps.to_s.split("\n").map(&:strip).reject(&:blank?).each do |step| %>
+                    <li><%= step.sub(/\A\d+[.)-]?\s*/, "") %></li>
+                  <% end %>
+                </ol>
+              </details>
+            <% end %>
+
             <div class="insumo-field-row">
               <label class="insumo-field">
-                <span>¿Cuánto sobró del anterior? (g)</span>
+                <span>¿Cuánto sobró del anterior? (g o ml)</span>
                 <%= number_field_tag :leftover_grams, nil, min: 0, max: Production::MAX_GRAMS, step: "any", required: true,
                       inputmode: "decimal", placeholder: "si no sobró, pon 0" %>
               </label>
               <label class="insumo-field">
-                <span>¿Cuántos gramos salieron?</span>
+                <span>¿Cuánto salió? (g o ml)</span>
                 <%= number_field_tag :grams, nil, min: 1, max: Production::MAX_GRAMS, step: "any", required: true,
-                      inputmode: "decimal", placeholder: "ej. 435" %>
+                      inputmode: "decimal", placeholder: "ej. 435 g de pesto o 2000 ml de cold brew" %>
               </label>
             </div>
 
             <div class="insumo-form-actions">
-              <%= submit_tag "Registrar aderezo", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+              <%= submit_tag "Registrar preparación", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
             </div>
           <% end %>
         <% end %>
@@ -146,7 +158,8 @@
                 <td><%= pr.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
                 <% if pr.aderezo? %>
                   <td><strong><%= pr.output_ingredient&.name %></strong></td>
-                  <td><%= fmt_g.(pr.grams) %> g · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> g</td>
+                  <% u = Production.unit_for(pr.output_ingredient) %>
+                  <td><%= fmt_g.(pr.grams) %> <%= u %> · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> <%= u %></td>
                 <% else %>
                   <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
                   <td><%= pr.quantity %><%= " · #{pr.detail_text}" if pr.detail_text.present? %></td>

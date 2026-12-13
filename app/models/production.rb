@@ -4,9 +4,10 @@
 #   sándwiches sin el aderezo (más el pan elegido) y suma 8 al contador de
 #   preparados del producto. Al venderlo solo se descuenta el aderezo que se
 #   eligió (Order#complete!).
-# - "aderezo": "Pesto, salieron 435 g, sobraron 40 g". El sobrante del lote
-#   anterior va a merma, se descuentan los insumos de la tarjeta de Matriz
-#   (por gramo) y el stock del aderezo queda en los gramos que salieron.
+# - "aderezo": "Pesto, salieron 435 g, sobraron 40 g" o "Cold Brew preparado,
+#   salieron 2000 ml". El sobrante del lote anterior va a merma, se descuentan
+#   los insumos de la tarjeta de Matriz (por gramo o ml) y el stock queda en lo
+#   que salió. Los campos se llaman grams pero van en la unidad del insumo.
 class Production < ApplicationRecord
   MAX_QUANTITY = 200
   MAX_GRAMS = 20_000
@@ -31,7 +32,7 @@ class Production < ApplicationRecord
   end
   with_options if: :aderezo? do
     validates :grams, numericality: { greater_than: 0, less_than_or_equal_to: MAX_GRAMS,
-                                      message: "Escribe cuántos gramos salieron" }
+                                      message: "Escribe cuánto salió" }
     validates :leftover_grams, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_GRAMS,
                                                message: "Escribe cuánto sobró del anterior (0 si no sobró nada)" }
     validate :aderezo_has_recipe, on: :create
@@ -57,6 +58,11 @@ class Production < ApplicationRecord
     groups = OptionGroup.where(active: true, product_id: Product.where(active: true, batch_production: true).select(:id))
                         .where("LOWER(TRIM(name)) LIKE 'aderezo%'")
     OptionChoice.where(active: true, option_group_id: groups.select(:id)).where.not(ingredient_id: nil).select(:ingredient_id)
+  end
+
+  # "g" or "ml": the unit the prepared insumo is counted in.
+  def self.unit_for(ingredient)
+    %w[ml l].include?(ingredient&.unit.to_s.strip.downcase) ? "ml" : "g"
   end
 
   def self.has_recipe?(ingredient)
@@ -189,7 +195,7 @@ class Production < ApplicationRecord
       detail = detail_text
       "#{product&.name} × #{quantity}#{" (#{detail})" if detail.present?}"
     else
-      "#{output_ingredient&.name} #{fmt(grams)} g"
+      "#{output_ingredient&.name} #{fmt(grams)} #{self.class.unit_for(output_ingredient)}"
     end
   end
 
@@ -261,7 +267,7 @@ class Production < ApplicationRecord
 
   def aderezo_has_recipe
     if output_ingredient.nil?
-      errors.add(:base, "Elige el aderezo")
+      errors.add(:base, "Elige qué preparaste")
     elsif !self.class.aderezos.exists?(output_ingredient.id)
       errors.add(:base, "#{output_ingredient.name} no es un aderezo para preparar: agrégalo al grupo Aderezo del sándwich en Productos")
     end
