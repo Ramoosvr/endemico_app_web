@@ -22,10 +22,10 @@ module Matriz
   #   opcion | Leche: Avena | Leche de avena
   #   producto | Coca | Coca | | | 1            (products without a card)
   #   opcion | Shot extra de espresso: Shot extra de espresso | Café en grano | | | 20
-  #   preparacion | Pesto | Pesto        (card of a prepared aderezo → its insumo;
-  #                                        quantities ÷ "Rendimiento" = per gram)
-  #   preparacion | Cold Brew Preparado | Cold brew preparado   (same, per ml;
-  #                                        its "Pasos" show in Preparación)
+  #   preparacion | Pesto | Pesto        (card of something the baristas prepare
+  #                                        (aderezo, cold brew) → its insumo;
+  #                                        quantities ÷ "Rendimiento" = per gram/ml;
+  #                                        the "Pasos" column = how to prepare it)
   class RecetarioParser
     SKIP = [ "no descontar", "no se descuenta", "-" ].freeze
     MAX_INGREDIENT_ROWS = 25
@@ -33,7 +33,7 @@ module Matriz
     Card = Struct.new(:name, :portions, :yield_amount, :ingredients, :total_cost, :steps, keyword_init: true)
     COST_ROWS = 60
 
-    attr_reader :errors, :notes, :recipes, :options, :costs, :preparations
+    attr_reader :errors, :notes, :recipes, :options, :costs, :preparations, :preparation_steps
 
     def initialize(grid, equivalencias)
       @grid = Array(grid).map { |row| Array(row).map { |v| v.to_s.strip } }
@@ -44,6 +44,7 @@ module Matriz
       @options = []
       @costs = []
       @preparations = []
+      @preparation_steps = {}
     end
 
     def call
@@ -88,8 +89,7 @@ module Matriz
       (header + 1..[ header + MAX_INGREDIENT_ROWS, @grid.size - 1 ].min).each do |i|
         row = @grid[i]
         break if row[c + 4].to_s.casecmp?("Costo Insumos")
-        # "Pasos" column: how to prepare it (shown in Preparación).
-        steps << row[c].to_s.strip if row[c].to_s.strip.present?
+        steps << row[c].to_s if row[c].present?
         ing = row[c + 1].to_s
         next if ing.blank?
         ingredients << { name: ing, quantity: row[c + 2], unit: row[c + 3] }
@@ -174,15 +174,16 @@ module Matriz
       end
     end
 
-    # A prepared insumo (Pesto, Cold brew): what goes into 1 gram (or ml) of
-    # it, plus the card's "Pasos" to show when preparing it.
+    # Something the baristas prepare (Pesto, Cold Brew): what goes into
+    # 1 gram / ml of it, and the steps written in its "Pasos" column.
     def add_preparation(card)
       output = @prepared[card.name.downcase]
       grams = card.yield_amount
       unless grams&.positive?
-        errors << "Recetario · #{card.name}: falta el \"Rendimiento\" en gramos."
+        errors << "Recetario · #{card.name}: falta el \"Rendimiento\" (los gramos o ml que salen)."
         return
       end
+      @preparation_steps[output] = card.steps.join("\n")
       card.ingredients.each do |ing|
         map = @insumos[ing[:name].downcase] || { insumo: ing[:name] }
         next if SKIP.include?(map[:insumo].to_s.downcase)
@@ -193,7 +194,7 @@ module Matriz
         end
         next unless qty.positive?
         @preparations << { "salida" => output, "insumo" => map[:insumo], "por_gramo" => (qty / grams).round(6),
-                           "tarjeta" => card.name, "pasos" => card.steps.to_a.join("\n") }
+                           "tarjeta" => card.name }
       end
     end
 

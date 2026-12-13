@@ -170,7 +170,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_060000) do
   create_table "ingredients", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
-    t.text "preparation_steps"
     t.datetime "updated_at", null: false
     t.string "unit", default: "pza", null: false
     t.decimal "stock", precision: 12, scale: 3, default: "0.0", null: false
@@ -192,6 +191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_060000) do
     t.decimal "initial_stock", precision: 12, scale: 3, default: "0.0", null: false
     t.boolean "created_in_pos", default: false, null: false
     t.datetime "matriz_seen_at"
+    t.text "preparation_steps"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["category"], name: "index_ingredients_on_category"
     t.index ["external_id"], name: "index_ingredients_on_external_id", unique: true
