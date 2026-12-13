@@ -7,6 +7,8 @@
 # send a single list. Only crossing alerts: an insumo already at its mínimo
 # does not trigger again until it is restocked above it and drops again.
 #
+# Lo que se prepara en la cafetería (aderezos y sándwiches preparados) no va
+# en esa lista: lo avisa Chef en su propio canal.
 # Batch products (Sandwich): when BATCH_LOW pieces are left, or none.
 module StockAlert
   BATCH_LOW = 2
@@ -23,6 +25,15 @@ module StockAlert
     ran_out = before.positive? && after <= 0
     return unless crossed_min || ran_out
 
+    if DailyStockReport.preparation_ids.include?(ing.id)
+      text = if after <= 0
+        ":rotating_light: Se acabó *#{ing.name}*. Hay que prepararlo."
+      else
+        ":stew: Hay que preparar *#{ing.name}*: quedan #{DailyStockReport.qty(after, ing)} (mínimo #{DailyStockReport.qty(min, ing)})."
+      end
+      return deliver(text, url: SlackNotifier.chef_url)
+    end
+
     (Thread.current[PENDING] ||= Set.new) << ing.id
     ActiveRecord.after_all_transactions_commit { flush }
   end
@@ -33,7 +44,9 @@ module StockAlert
     Thread.current[PENDING] = nil
     return if ids.empty?
     p = list_payload(new_ids: ids)
-    SlackNotifier.post_later(p[:text], blocks: p[:blocks]) if p
+    return unless p
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks])
+    Roz.track_alert(ids) # ROZ recuerda si no llegan en unas horas
   end
 
   # The insumos at their mínimo (plus any in new_ids that ran out without a
@@ -42,6 +55,8 @@ module StockAlert
     new_ids = new_ids.to_set
     items = Ingredient.active.where("min_stock > 0 AND stock <= min_stock").to_a
     items |= Ingredient.active.where(id: new_ids.to_a).where("stock <= 0").to_a
+    prep = DailyStockReport.preparation_ids
+    items.reject! { |i| prep.include?(i.id) }
     return nil if items.empty?
 
     daily = Inventory::Usage.daily(items.map(&:id))
@@ -139,11 +154,11 @@ module StockAlert
       elsif before > BATCH_LOW && after <= BATCH_LOW
         ":warning: Quedan #{after} *#{product.name}* preparados. Hay que preparar más."
       end
-    deliver(text) if text
+    deliver(text, url: SlackNotifier.chef_url) if text
   end
 
-  def deliver(text)
-    ActiveRecord.after_all_transactions_commit { SlackNotifier.post_later(text) }
+  def deliver(text, url: SlackNotifier.webhook_url)
+    ActiveRecord.after_all_transactions_commit { SlackNotifier.post_later(text, url: url) }
   end
 
   def fmt(n)

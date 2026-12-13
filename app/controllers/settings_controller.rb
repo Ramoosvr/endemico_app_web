@@ -15,7 +15,12 @@ class SettingsController < ApplicationController
     return redirect_to(ajustes_path, notice: "Ajustes guardados.") if params[:probar].blank?
 
     # "Guardar y probar": guarda y manda el aviso de prueba en un solo clic.
-    error, ok = params[:probar] == "minimos" ? send_slack_test : send_daily_report_test(params[:probar] == "tarde")
+    error, ok =
+      case params[:probar]
+      when "minimos" then send_slack_test
+      when "roz" then send_roz_test
+      else send_daily_report_test(params[:probar] == "tarde")
+      end
     if error
       redirect_to ajustes_path(anchor: "slack"), alert: "Guardado, pero no se pudo mandar a Slack: #{error}"
     else
@@ -50,8 +55,20 @@ class SettingsController < ApplicationController
     [ error, "Mensaje de prueba enviado a Slack: revisa el canal." ]
   end
 
+  # ROZ: lo que llegó hoy (Llegó mercancía), como lo manda después de cada vuelta.
+  def send_roz_test
+    intro = ":white_check_mark: ROZ conectado. Aquí confirmaré lo que llega y lo que falta comprar."
+    rows = InventoryMovement.where(kind: "compra", created_at: Time.zone.today.all_day).where("quantity > 0")
+                            .group(:ingredient_id).sum(:quantity)
+                            .map { |id, q| { "id" => id, "pedido" => "", "llego" => q.to_s } }
+    payload = Roz.arrivals_payload(rows, intro: intro)
+    url = SlackNotifier.roz_url
+    error = payload ? SlackNotifier.post_with_fallback(payload[:text], blocks: payload[:blocks], url: url) : SlackNotifier.post("#{intro}\n\nHoy todavía no llega mercancía.", url: url)
+    [ error, "Prueba de ROZ enviada a Slack: revisa el canal." ]
+  end
+
   def send_daily_report_test(tarde)
     error = DailyStockReport.deliver(shift: tarde ? :tarde : :manana)
-    [ error, "Estimado #{tarde ? 'de la tarde' : 'de hoy'} enviado a Slack: revisa el canal." ]
+    [ error, "Chef: qué preparar #{tarde ? 'en la tarde' : 'hoy'} enviado a Slack: revisa el canal." ]
   end
 end
