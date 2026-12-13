@@ -28,6 +28,7 @@ module SalesReport
       html << h1("Endémico · #{self.class.long_date(date).capitalize}")
       html << headline(n, prev, "el #{DAYS[(date - 7).wday]} pasado")
       html << status_line(checks)
+      html << h2("Resumen") << summary_table(n, prev, "#{DAYS[(date - 7).wday].capitalize} pasado")
       html << h2("Ventas")
       html << sales_table(n)
       html << h2("Utilidad")
@@ -53,14 +54,16 @@ module SalesReport
       n = Numbers.new(from, to).call
       prev = Numbers.new((monday - 7).in_time_zone.beginning_of_day, (sunday - 7).in_time_zone.end_of_day).call
       days = (monday..sunday).map { |d| [ d, Numbers.new(d.in_time_zone.beginning_of_day, d.in_time_zone.end_of_day).call ] }
+      prev_days = (monday - 7..sunday - 7).map { |d| Numbers.new(d.in_time_zone.beginning_of_day, d.in_time_zone.end_of_day).call[:revenue] }
       checks = Health.new(from, to).call
 
       html = +""
       html << h1("Endémico · Semana del #{monday.day} de #{MONTHS[monday.month - 1]} al #{sunday.day} de #{MONTHS[sunday.month - 1]}")
       html << headline(n, prev, "la semana pasada")
       html << status_line(checks)
+      html << h2("Resumen") << summary_table(n, prev, "Semana pasada")
       html << h2("Día por día")
-      html << days_table(days)
+      html << days_table(days, prev_days)
       html << h2("Ventas")
       html << sales_table(n)
       html << h2("Utilidad de la semana")
@@ -134,12 +137,41 @@ module SalesReport
       table([ "Hora", "Venta" ], hours.map { |hr, v| [ format("%02d:00", hr), money(v) ] })
     end
 
-    def days_table(days)
-      rows = days.map do |d, n|
-        [ "#{DAYS[d.wday].capitalize} #{d.day}", n[:orders], money(n[:revenue]), money(n[:ticket]), money(n[:profit]) ]
+    # Una fila por cosa, con la misma columna de comparación (para gráficas).
+    def summary_table(n, prev, prev_label)
+      rows = [
+        [ "Ventas", money(n[:revenue]), money(prev[:revenue]), change_cell(n[:revenue], prev[:revenue]) ],
+        [ "Utilidad bruta", money(n[:profit]), money(prev[:profit]), change_cell(n[:profit], prev[:profit]) ],
+        [ "Margen", pct(n[:margin]), pct(prev[:margin]), "" ],
+        [ "Tickets (pedidos)", n[:orders], prev[:orders], change_cell(n[:orders], prev[:orders]) ],
+        [ "Ticket promedio", money(n[:ticket]), money(prev[:ticket]), change_cell(n[:ticket], prev[:ticket]) ],
+        [ "Piezas", n[:items], prev[:items], change_cell(n[:items], prev[:items]) ],
+        [ "Cortesías (pza)", n[:courtesy_items], prev[:courtesy_items], "" ]
+      ]
+      table([ "Concepto", "Actual", prev_label, "Cambio" ], rows)
+    end
+
+    def change_cell(now, before)
+      c = pct_change(now, before)
+      return "" if c.nil?
+      "<span style=\"color:#{c >= 0 ? GREEN : RED}\">#{c >= 0 ? '+' : ''}#{c}%</span>"
+    end
+
+    def pct(v) = v.nil? ? "—" : "#{v}%"
+
+    def days_table(days, prev_days)
+      rows = days.each_with_index.map do |(d, n), i|
+        [ "#{DAYS[d.wday].capitalize} #{d.day}", n[:orders], money(n[:revenue]), money(n[:ticket]), money(n[:profit]), pct(n[:margin]),
+          money(prev_days[i]), change_cell(n[:revenue], prev_days[i]) ]
       end
+      tot = days.map(&:last)
+      revenue = tot.sum { |n| n[:revenue] }
+      profit = tot.sum { |n| n[:profit] }
+      orders = tot.sum { |n| n[:orders] }
+      rows << [ "<b>Total</b>", "<b>#{orders}</b>", "<b>#{money(revenue)}</b>", "", "<b>#{money(profit)}</b>",
+                revenue.positive? ? pct((profit / revenue * 100).round(1)) : "—", money(prev_days.sum), change_cell(revenue, prev_days.sum) ]
       best = days.max_by { |_, n| n[:revenue] }
-      out = table([ "Día", "Pedidos", "Venta", "Ticket", "Utilidad" ], rows)
+      out = table([ "Día", "Tickets", "Venta", "Ticket prom.", "Utilidad", "Margen", "Semana pasada", "Cambio" ], rows)
       out << note("Mejor día: #{DAYS[best[0].wday]} #{best[0].day} con #{money(best[1][:revenue])}.") if best && best[1][:revenue].positive?
       out
     end
