@@ -15,6 +15,8 @@ class SupplierPayment < ApplicationRecord
   has_one_attached :photo
   # Las entradas de "Llegó mercancía" que cubre este pago (bot Paco).
   has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
+  # Tickets pagados con este pago: sus otros cargos (envío…) también cuentan.
+  has_many :arrival_tickets, dependent: :nullify
 
   # Diferencia permitida para decir que cuadra (redondeos).
   TOLERANCE = 1
@@ -40,7 +42,11 @@ class SupplierPayment < ApplicationRecord
   end
 
   def entradas_total
-    entradas.sum { |e| e.cost.to_d }
+    entradas.sum { |e| e.cost.to_d } + extra_total
+  end
+
+  def extra_total
+    arrival_tickets.select { |t| t.annulled_at.nil? }.sum { |t| t.extra_cost.to_d }
   end
 
   # "4 pza Chocolatín, 6 pza Concha"
@@ -86,7 +92,7 @@ class SupplierPayment < ApplicationRecord
   # Pagos recientes que todavía no se completan (se pagó más de lo que ha
   # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
   def self.open_payments(since: 14.days.ago)
-    where(created_at: since..).recent.includes(:user, :entradas).select { |p| p.balance > TOLERANCE }
+    where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"

@@ -17,6 +17,7 @@ class InventoryMovement < ApplicationRecord
   belongs_to :order_item, optional: true
   # Llegó mercancía: el pago a proveedor que cubre esta entrada (bot Paco).
   belongs_to :supplier_payment, optional: true
+  belongs_to :arrival_ticket, optional: true
   belongs_to :price_reviewed_by, class_name: "User", optional: true
 
   PRICE_REVIEWS = { "una_vez" => "Fue de una vez", "actualizar_matriz" => "Actualizar Matriz" }.freeze

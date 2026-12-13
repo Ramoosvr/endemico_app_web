@@ -56,18 +56,26 @@ module PacoBot
   end
 
   # Llegó mercancía y el barista dijo que ya estaba pagada con ese pago.
-  def entrada_linked(entry)
-    return unless configured? && (payment = entry.supplier_payment)
-    text = "📦 Llegó lo que se pagó a *#{payment.supplier}*: #{entry.entrada_label} #{money(entry.cost)}" \
+  def entradas_linked(entries, payment, ticket: nil, base_url: nil)
+    return unless configured? && entries.any?
+    items = entries.map { |e| "#{e.entrada_label} #{money(e.cost)}" }
+    items << "#{ticket.extra_note} #{money(ticket.extra_cost)}" if ticket&.extra_cost.to_d.positive?
+    items = items.join(" · ")
+    text = "📦 Llegó lo que se pagó a *#{payment.supplier}*: #{items}" \
            " · pago de #{money(payment.amount)} de #{payment.user&.name || 'alguien'}\n#{cuadre(payment)}"
+    photo = blob_url(ticket&.photo, base_url)
+    text += "\n📷 <#{photo}|Ver foto del ticket>" if photo
     SlackNotifier.post_later(text, url: url)
   rescue StandardError => e
-    Rails.logger.error("[paco] entrada #{e.class}: #{e.message}")
+    Rails.logger.error("[paco] entradas #{e.class}: #{e.message}")
   end
 
   # "4 pza Chocolatín $320 · 6 pza Concha $180"
   def covers(payment)
-    payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| "#{e.entrada_label} #{money(e.cost)}" }.join(" · ")
+    items = payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| "#{e.entrada_label} #{money(e.cost)}" }
+    items += payment.arrival_tickets.select { |t| t.annulled_at.nil? && t.extra_cost.to_d.positive? }
+                    .map { |t| "#{t.extra_note.presence || 'otros cargos'} #{money(t.extra_cost)}" }
+    items.join(" · ")
   end
 
   def cuadre(payment)
@@ -80,9 +88,11 @@ module PacoBot
   end
 
   # Link permanente (id firmado, difícil de adivinar) que abre la foto directo.
-  def photo_url(payment, base_url)
-    return nil unless payment.photo.attached? && base_url.to_s.start_with?("http")
-    Rails.application.routes.url_helpers.rails_blob_url(payment.photo, disposition: "inline", host: base_url)
+  def photo_url(payment, base_url) = blob_url(payment.photo, base_url)
+
+  def blob_url(attachment, base_url)
+    return nil unless attachment&.attached? && base_url.to_s.start_with?("http")
+    Rails.application.routes.url_helpers.rails_blob_url(attachment, disposition: "inline", host: base_url)
   end
 
   # ── Conexión con ROZ ──

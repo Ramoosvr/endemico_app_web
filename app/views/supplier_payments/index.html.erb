@@ -7,73 +7,9 @@
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="pruebas-wrap">
-    <section class="pruebas-intro">
-      <h2>Registrar un pago</h2>
-      <p>Anota a qué proveedor, con qué se pagó, qué fue y cuánto. Queda registrado quién lo hizo y a qué hora. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
-      <ul class="prov-sources">
-        <li><strong>Dinero semanal (sobres):</strong> se descuenta de los sobres de la semana. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres; si no alcanza, se toma de la semana anterior (<strong>$<%= number_with_delimiter(format("%.2f", @week.previous.available)) %></strong>).</li>
-        <li><strong>Efectivo de caja:</strong> se descuenta de las ventas de hoy, en el cierre del turno.</li>
-      </ul>
-    </section>
-
-    <%= form_with model: @payment, url: proveedores_path, method: :post, local: true,
-                  multipart: true, class: "insumo-form prov-form",
-                  data: { controller: "pago", pago_unpaid_value: @unpaid.to_json,
-                          pago_selected_value: @selected_entradas.to_json } do |f| %>
-      <label class="insumo-field">
-        <span>Proveedor</span>
-        <%= f.text_field :supplier, required: true, maxlength: 80, list: "prov-suppliers", autocomplete: "off",
-              placeholder: "ej. Panadería La Espiga, Fresko, Hielo Polar",
-              data: { pago_target: "supplier", action: "input->pago#render change->pago#render" } %>
-        <datalist id="prov-suppliers">
-          <% @suppliers.each do |s| %><option value="<%= s %>"></option><% end %>
-        </datalist>
-      </label>
-
-      <fieldset class="insumo-field prov-entradas" data-pago-target="box" hidden>
-        <span>Qué llegó de este proveedor (sin pagar)</span>
-        <div class="prov-entradas-list" data-pago-target="list"></div>
-        <p class="prov-entradas-empty" data-pago-target="empty" hidden>No hay entradas sin pagar de este proveedor. Si la mercancía llega después, se liga sola a este pago.</p>
-      </fieldset>
-
-      <fieldset class="insumo-field prov-method">
-        <span>Se pagó con</span>
-        <div class="prov-method-options">
-          <% SupplierPayment::PAID_WITH.each do |key, label| %>
-            <label class="prov-method-option">
-              <%= f.radio_button :paid_with, key, required: true %>
-              <%= label %>
-            </label>
-          <% end %>
-        </div>
-      </fieldset>
-
-      <label class="insumo-field">
-        <span>Qué se pagó <small>(si marcaste entradas, se llena solo)</small></span>
-        <%= f.text_field :description, maxlength: 200,
-              placeholder: "ej. Pan de la panadería, 30 conchas" %>
-      </label>
-
-      <label class="insumo-field">
-        <span>Cantidad pagada ($)</span>
-        <%= f.number_field :amount, required: true, step: "0.01", min: "0.01", max: 100000,
-              inputmode: "decimal", placeholder: "0.00", data: { pago_target: "amount", action: "input->pago#total" } %>
-      </label>
-      <p class="prov-cuadre" data-pago-target="cuadre" hidden></p>
-
-      <label class="insumo-field">
-        <span>Foto del ticket (opcional)</span>
-        <%= f.file_field :photo, accept: "image/*", class: "prov-file" %>
-      </label>
-
-      <div class="insumo-form-actions">
-        <%= f.submit "Registrar pago", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
-      </div>
-    <% end %>
-
     <section>
       <div class="corte-section-head">
-        <h2>Pagos recientes</h2>
+        <h2>Historial de pagos</h2>
         <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %></p>
       </div>
       <% if @payments.empty? %>
@@ -112,5 +48,72 @@
         </table>
       <% end %>
     </section>
+
+    <details class="prov-new" <%= "open" if @payment.errors.any? || params[:nuevo].present? %>>
+      <summary class="insumo-btn">+ Pago sin mercancía (anticipo o pagar varias entregas juntas)</summary>
+    <section class="pruebas-intro">
+      <h2>Registrar un pago</h2>
+      <p>Lo normal es pagar en el mismo paso en <%= link_to "Llegó mercancía", entradas_path %>. Usa esta pantalla para pagos sin mercancía (anticipos), para pagar varias entregas juntas o para corregir. Anota a qué proveedor, con qué se pagó, qué fue y cuánto. Queda registrado quién lo hizo y a qué hora. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
+      <ul class="prov-sources">
+        <li><strong>Dinero semanal (sobres):</strong> se descuenta de los sobres de la semana. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres; si no alcanza, se toma de la semana anterior (<strong>$<%= number_with_delimiter(format("%.2f", @week.previous.available)) %></strong>).</li>
+        <li><strong>Efectivo de caja:</strong> se descuenta de las ventas de hoy, en el cierre del turno.</li>
+      </ul>
+    </section>
+
+    <%= form_with model: @payment, url: proveedores_path, method: :post, local: true,
+                  multipart: true, class: "insumo-form prov-form",
+                  data: { controller: "pago", pago_unpaid_value: @unpaid.to_json,
+                          pago_selected_value: @selected_entradas.to_json } do |f| %>
+      <label class="insumo-field">
+        <span>Proveedor</span>
+        <%= f.text_field :supplier, required: true, maxlength: 80, list: "prov-suppliers", autocomplete: "off",
+              placeholder: "ej. Panadería La Espiga, Fresko, Hielo Polar",
+              data: { pago_target: "supplier", action: "input->pago#render change->pago#render" } %>
+        <datalist id="prov-suppliers">
+          <% @suppliers.each do |s| %><option value="<%= s %>"></option><% end %>
+        </datalist>
+      </label>
+
+      <fieldset class="insumo-field prov-entradas" data-pago-target="box" hidden>
+        <span>Qué llegó de este proveedor (sin pagar)</span>
+        <div class="prov-entradas-list" data-pago-target="list"></div>
+        <p class="prov-entradas-empty" data-pago-target="empty" hidden>No hay entradas sin pagar de este proveedor. Cuando llegue la mercancía, en Llegó mercancía elijan "Ya estaba pagado" con este pago.</p>
+      </fieldset>
+
+      <fieldset class="insumo-field prov-method">
+        <span>Se pagó con</span>
+        <div class="prov-method-options">
+          <% SupplierPayment::PAID_WITH.each do |key, label| %>
+            <label class="prov-method-option">
+              <%= f.radio_button :paid_with, key, required: true %>
+              <%= label %>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+
+      <label class="insumo-field">
+        <span>Qué se pagó <small>(si marcaste entradas, se llena solo)</small></span>
+        <%= f.text_field :description, maxlength: 200,
+              placeholder: "ej. Pan de la panadería, 30 conchas" %>
+      </label>
+
+      <label class="insumo-field">
+        <span>Cantidad pagada ($)</span>
+        <%= f.number_field :amount, required: true, step: "0.01", min: "0.01", max: 100000,
+              inputmode: "decimal", placeholder: "0.00", data: { pago_target: "amount", action: "input->pago#total" } %>
+      </label>
+      <p class="prov-cuadre" data-pago-target="cuadre" hidden></p>
+
+      <label class="insumo-field">
+        <span>Foto del ticket (opcional)</span>
+        <%= f.file_field :photo, accept: "image/*", class: "prov-file" %>
+      </label>
+
+      <div class="insumo-form-actions">
+        <%= f.submit "Registrar pago", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+      </div>
+    <% end %>
+    </details>
   </div>
 </div>

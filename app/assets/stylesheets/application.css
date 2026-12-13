@@ -5648,6 +5648,9 @@ html, body { overflow-x: hidden; }
 .prov-cuadre--ok { color: #3a5b23; font-weight: 600; }
 .prov-cuadre--warn { color: #b03a1e; font-weight: 600; }
 .prov-link { font-size: 13px; font-weight: 600; color: var(--terracotta); }
+.prov-new { margin-top: 24px; }
+.prov-new > summary { display: inline-block; list-style: none; cursor: pointer; margin-bottom: 14px; }
+.prov-new > summary::-webkit-details-marker { display: none; }
 .prov-others summary { cursor: pointer; font-size: 14px; color: var(--ink-mute); margin: 8px 0; }
 /* Diferencias de precio vs Matriz (interno) */
 .dif-periods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -5658,6 +5661,41 @@ html, body { overflow-x: hidden; }
 .dif-summary span { font-size: 12px; color: var(--ink-mute); }
 .dif-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .dif-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Llegó mercancía: varios insumos por ticket + pago */
+.entrada-hint { font-size: 12px; color: var(--ink-mute); }
+.entrada-editor { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px dashed rgba(59,36,21,.2); border-radius: 14px; }
+.entrada-unit { margin: 0; font-size: 13px; color: var(--ink-mute); }
+.entrada-add { align-self: flex-start; }
+.entrada-list h3 { margin: 0 0 8px; font-size: 15px; }
+.entrada-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 6px; border: 1px solid rgba(59,36,21,.15); border-radius: 12px; background: #fff; }
+.entrada-row > div { flex: 1; }
+.entrada-row small { color: var(--ink-mute); }
+.entrada-row strong { font-variant-numeric: tabular-nums; }
+.entrada-total { margin: 6px 0 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.entrada-pay { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.entrada-pay-now { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.entrada-intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.entrada-form { max-width: 980px; }
+.entrada-new { align-self: flex-start; padding-left: 28px; padding-right: 28px; }
+.entrada-ticket { display: flex; flex-direction: column; gap: 16px; }
+.entrada-step { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-mute); }
+.entrada-lines { display: flex; flex-direction: column; gap: 8px; }
+.entrada-line { display: grid; grid-template-columns: 1.1fr 1.6fr 1fr .8fr 1fr 1fr 36px; gap: 6px; align-items: center; }
+.entrada-line select, .entrada-line input { min-width: 0; width: 100%; padding: 10px 8px; font-size: 15px; }
+.entrada-line--head span { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-mute); }
+.entrada-line-info { grid-column: 1 / -1; min-height: 0; font-size: 12px; color: var(--ink-mute); margin: -2px 0 6px; }
+.entrada-line-info:empty { display: none; }
+.entrada-line-info b { color: #b03a1e; }
+.entrada-extra { display: grid; grid-template-columns: 1fr 160px; gap: 6px; }
+.entrada-extra input { padding: 10px 8px; font-size: 15px; }
+.entrada-new-form { display: flex; flex-direction: column; gap: 12px; }
+.entrada-annul-ticket { margin-top: 4px; font-size: 12px; padding: 4px 10px; }
+.entrada-remove { width: 36px; height: 36px; border: 1px solid rgba(59,36,21,.15); border-radius: 999px; background: #fff; color: var(--coffee); font-size: 18px; cursor: pointer; }
+@media (max-width: 820px) {
+  .entrada-line { grid-template-columns: 1fr 1fr 36px; }
+  .entrada-line--head { display: none; }
+  .entrada-line [data-f="ingredient_id"] { grid-column: span 2; }
+}
 .prep-sub { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink-mute); margin-left: 6px; }
 
 .ven-orders { margin: 10px 0 22px; }
