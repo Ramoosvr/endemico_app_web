@@ -74,10 +74,6 @@
       </header>
       <p class="slack-card-text">Avisa cada pago a proveedores: quién pagó, a quién, cuánto, cómo, la foto del ticket, en qué se fue el dinero y si cuadra con lo que llegó. Trabaja con ROZ: cuando llega mercancía dice si ya se pagó y, si no, avisa que falta pagarla. Al guardar el cierre de caja recuerda lo que siga sin pago.</p>
       <label class="ajustes-field">
-        <span>Proveedores a crédito (no se recuerdan)</span>
-        <textarea name="settings[paco_credit_suppliers]" rows="2" placeholder="Uno por renglón o separados por coma, ej. Costco, Sigma"><%= @settings["paco_credit_suppliers"] %></textarea>
-      </label>
-      <label class="ajustes-field">
         <span>Link del webhook de Paco</span>
         <input type="url" name="settings[paco_webhook_url]" value="<%= @settings["paco_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>

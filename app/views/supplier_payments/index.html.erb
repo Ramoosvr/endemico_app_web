@@ -66,12 +66,9 @@
                           pago_selected_value: @selected_entradas.to_json } do |f| %>
       <label class="insumo-field">
         <span>Proveedor</span>
-        <%= f.text_field :supplier, required: true, maxlength: 80, list: "prov-suppliers", autocomplete: "off",
-              placeholder: "ej. Panadería La Espiga, Fresko, Hielo Polar",
-              data: { pago_target: "supplier", action: "input->pago#render change->pago#render" } %>
-        <datalist id="prov-suppliers">
-          <% @suppliers.each do |s| %><option value="<%= s %>"></option><% end %>
-        </datalist>
+        <% opts = @suppliers.dup; opts.unshift(f.object.supplier) if f.object.supplier.present? && opts.none? { |o| SupplierPayment.normalize(o) == SupplierPayment.normalize(f.object.supplier) } %>
+        <%= f.select :supplier, opts, { include_blank: "Elige el proveedor…" }, required: true,
+              data: { pago_target: "supplier", action: "change->pago#render" } %>
       </label>
 
       <fieldset class="insumo-field prov-entradas" data-pago-target="box" hidden>

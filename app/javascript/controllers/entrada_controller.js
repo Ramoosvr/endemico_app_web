@@ -6,9 +6,11 @@ import { Controller } from "@hotwired/stimulus"
 // foto del ticket (obligatoria, cámara del iPad). Antes de guardar, un
 // diálogo muestra todo y pregunta por el pan dulce que quedaba.
 export default class extends Controller {
-  static targets = ["start", "ticket", "supplier", "linesBox", "lines", "total", "template",
-                    "pay", "payOptions", "payNow", "payAmount", "payCuadre", "photoBox", "photo", "noteBox",
-                    "review", "dialog", "summary", "extraNote", "extraCost", "invoiceBox",
+  static targets = ["start", "ticket", "supplier", "supplierPick", "supplierOtherBox", "supplierOther",
+                    "linesBox", "lines", "rest", "total", "missing", "template",
+                    "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier",
+                    "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
+                    "review", "dialog", "summary", "extraBox", "extraNote", "extraCost", "invoiceBox",
                     "newDialog", "newForm", "newError"]
   static values = { catalog: Array, payments: Array, newUrl: String }
 
@@ -21,22 +23,55 @@ export default class extends Controller {
   start() {
     this.startTarget.hidden = true
     this.ticketTarget.hidden = false
-    this.supplierTarget.focus()
+    this.supplierPickTarget.focus()
     this.refresh()
   }
 
   cancel() {
     this.linesTarget.innerHTML = ""
-    this.supplierTarget.value = ""
-    this.photoTarget.value = ""
-    this.payAmountTarget.value = ""
+    this.element.querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = false })
+    ;[this.supplierPickTarget, this.supplierOtherTarget, this.photoTarget, this.payAmountTarget, this.paidWithTarget,
+      this.extraCostTarget, this.extraNoteTarget, this.noteTarget].forEach((el) => { el.value = "" })
     this.payAmountTarget.dataset.auto = "1"
-    this.extraCostTarget.value = ""
-    this.extraNoteTarget.value = ""
-    this.invoiceBoxTarget.querySelectorAll("input").forEach((r) => { r.checked = false })
-    this.paySig = null
+    this.clearPhoto()
     this.ticketTarget.hidden = true
     this.startTarget.hidden = false
+    this.startTarget.scrollIntoView({ block: "center" })
+  }
+
+  // Proveedor: de la lista, o "Otro proveedor…" con su nombre escrito.
+  pickSupplier() {
+    const other = this.supplierPickTarget.value === "__otro__"
+    this.supplierOtherBoxTarget.hidden = !other
+    if (other) this.supplierOtherTarget.focus()
+    this.refresh()
+  }
+
+  supplierName() {
+    const v = this.supplierPickTarget.value
+    return (v === "__otro__" ? this.supplierOtherTarget.value : v).trim()
+  }
+
+  photoPicked() {
+    const file = this.photoTarget.files[0]
+    if (this.photoUrl) URL.revokeObjectURL(this.photoUrl)
+    if (file) {
+      this.photoUrl = URL.createObjectURL(file)
+      this.photoPreviewTarget.src = this.photoUrl
+      this.photoPreviewTarget.hidden = false
+      this.photoTextTarget.innerHTML = "<strong>✓ Foto lista</strong><small>Toca para tomarla otra vez.</small>"
+      this.photoBoxTarget.classList.add("tk-photo--on")
+    } else {
+      this.clearPhoto()
+    }
+    this.refresh()
+  }
+
+  clearPhoto() {
+    this.photoPreviewTarget.hidden = true
+    this.photoPreviewTarget.removeAttribute("src")
+    this.photoTextTarget.innerHTML = "<strong>📷 Tomar foto del ticket</strong><small>Obligatoria. Que se lean el total y la fecha.</small>"
+    this.photoBoxTarget.classList.remove("tk-photo--on")
   }
 
   addLine() {
@@ -52,6 +87,7 @@ export default class extends Controller {
 
   removeLine(event) {
     event.target.closest("[data-line]").remove()
+    if (!this.lines().length) this.addLine()
     this.refresh()
   }
 
@@ -104,7 +140,10 @@ export default class extends Controller {
     const n = (f) => this.newFormTarget.querySelector(`[data-n="${f}"]`)
     this.newFormTarget.querySelectorAll("[data-n]").forEach((el) => { if (el.tagName !== "SELECT") el.value = "" })
     n("section").value = this.field(line, "section").value
-    n("supplier").value = this.supplierTarget.value.trim()
+    const sup = n("supplier")
+    const name = this.supplierName()
+    if (name && ![...sup.options].some((o) => o.value === name)) sup.add(new Option(name, name))
+    sup.value = name
     this.newErrorTarget.hidden = true
     this.newDialogTarget.showModal()
   }
@@ -168,7 +207,8 @@ export default class extends Controller {
   // ── Estado de todo el ticket ──
 
   refresh() {
-    const supplier = this.supplierTarget.value.trim()
+    const supplier = this.supplierName()
+    this.supplierTarget.value = supplier
     this.linesBoxTarget.hidden = !supplier
     if (supplier && !this.lines().length) { this.addLine(); return }
 
@@ -176,13 +216,15 @@ export default class extends Controller {
     let complete = 0
     const ids = new Set()
     let dup = false
-    this.lines().forEach((line) => {
+    this.lines().forEach((line, n) => {
+      line.querySelector("[data-num]").textContent = `Insumo ${n + 1}`
+      line.querySelector(".tk-remove").hidden = this.lines().length < 2
       const d = this.lineData(line)
       const info = line.querySelector("[data-info]")
       const item = this.itemOf(line)
       const diff = d && this.matrizDiff(d, true)
       info.innerHTML = d ? this.priceLine(d) + (diff ? ` · <b>${diff}</b>` : "")
-                         : (item ? `Stock actual: ${this.num(item.stock)} ${item.unit}` : "")
+                         : (item ? `Hay ${this.num(item.stock)} ${item.unit} en stock` : "")
       if (d) {
         total += d.cost
         complete++
@@ -193,69 +235,70 @@ export default class extends Controller {
         ids.add(d.id)
       }
     })
-    const extra = parseFloat(this.extraCostTarget.value) || 0
-    total += extra
-    this.totalTarget.textContent = complete ? `Total del ticket: $${this.money(total)}` : ""
-    this.total = total
 
-    const showRest = !!supplier && complete > 0
-    this.invoiceBoxTarget.hidden = !showRest
-    this.invoiceBoxTarget.disabled = !showRest
-    this.payTarget.hidden = !showRest
-    this.payTarget.disabled = !showRest
-    this.photoBoxTarget.hidden = !showRest
-    this.noteBoxTarget.hidden = !showRest
-    this.renderPay()
+    const extraKind = this.checked("extra_kind")
+    const extraOn = extraKind === "si"
+    this.extraBoxTarget.hidden = !extraOn
+    this.extraBoxTarget.querySelectorAll("input").forEach((el) => { el.disabled = !extraOn })
+    const extra = extraOn ? (parseFloat(this.extraCostTarget.value) || 0) : 0
+    total += extra
+    this.total = total
+    this.totalTarget.textContent = `$${this.money(total)}`
+
+    this.restTarget.hidden = !(supplier && complete > 0)
+    this.renderPay(supplier)
     this.renderPayNow()
 
-    const allComplete = complete > 0 && complete === this.lines().length
-    const extraOk = extra <= 0 || this.extraNoteTarget.value.trim()
-    this.reviewTarget.disabled = !(supplier && allComplete && !dup && extraOk && this.invoice() && this.payReady() && this.photoTarget.files.length)
+    const missing = []
+    if (!supplier) missing.push("proveedor")
+    if (complete < this.lines().length || !complete) missing.push("datos de cada insumo")
+    if (dup) missing.push("juntar insumos repetidos")
+    if (!extraKind || (extraOn && !(extra > 0 && this.extraNoteTarget.value.trim()))) missing.push("otros cargos")
+    if (!this.invoice()) missing.push("factura")
+    if (!this.payReady()) missing.push("pago")
+    if (!this.photoTarget.files.length) missing.push("foto")
+    if (!this.noteTarget.value.trim()) missing.push("nota")
+    this.missingTarget.textContent = missing.length ? `Falta: ${missing.join(", ")}` : "Todo listo ✓"
+    this.reviewTarget.disabled = missing.length > 0
+  }
+
+  checked(name) {
+    const r = this.element.querySelector(`input[name="${name}"]:checked`)
+    return r ? r.value : null
   }
 
   invoice() {
-    const r = this.invoiceBoxTarget.querySelector("input:checked")
-    return r ? r.parentElement.textContent.trim() : null
+    const v = this.checked("invoice")
+    return v ? (v === "si" ? "Con factura" : "Sin factura") : null
   }
 
   key(s) {
     return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim()
   }
 
-  // Ahorita, pagos anteriores de ese proveedor que no se completan, o después.
-  renderPay() {
-    const key = this.key(this.supplierTarget.value)
-    const earlier = key ? this.paymentsValue.filter((p) => p.key === key).slice(0, 3) : []
-    const choices = [["ahora", "Ya se pagó ahorita"]]
-      .concat(earlier.map((p) => [String(p.id), `Ya estaba pagado: ${p.label}`]))
-      .concat([["despues", "Se paga después"]])
-    const sig = choices.map((c) => c[0]).join(",")
-    if (sig === this.paySig) return
-    const before = this.payChoice()
-    this.paySig = sig
-    this.payOptionsTarget.innerHTML = ""
-    choices.forEach(([value, text]) => {
-      const label = document.createElement("label")
-      label.className = "prov-method-option"
-      const radio = document.createElement("input")
-      radio.type = "radio"
-      radio.name = "pay"
-      radio.value = value
-      radio.checked = value === before
-      radio.addEventListener("change", () => this.refresh())
-      label.append(radio, document.createTextNode(` ${text}`))
-      this.payOptionsTarget.appendChild(label)
-    })
-  }
+  // Ahorita, un pago anterior de ese proveedor que no se completa, o después.
+  renderPay(supplier) {
+    const key = this.key(supplier)
+    const earlier = key ? this.paymentsValue.filter((p) => p.key === key) : []
+    const sig = earlier.map((p) => p.id).join(",")
+    if (sig !== this.paySig) {
+      this.paySig = sig
+      const before = this.payEarlierTarget.value
+      this.fill(this.payEarlierTarget, earlier.map((p) => [p.id, p.label]), "Elige el pago…")
+      if (earlier.some((p) => String(p.id) === before)) this.payEarlierTarget.value = before
+    }
+    const pill = this.payEarlierPillTarget
+    pill.hidden = !earlier.length
+    if (!earlier.length) pill.querySelector("input").checked = false
 
-  payChoice() {
-    const r = this.payOptionsTarget.querySelector("input:checked")
-    return r ? r.value : null
+    const kind = this.checked("pay_kind")
+    this.payEarlierBoxTarget.hidden = kind !== "antes"
+    this.payValueTarget.value = kind === "antes" ? this.payEarlierTarget.value : (kind || "")
   }
 
   paidWithLabel() {
-    const r = this.payNowTarget.querySelector('input[name="paid_with"]:checked')
-    return r ? r.parentElement.textContent.trim() : null
+    const o = this.paidWithTarget.selectedOptions[0]
+    return this.paidWithTarget.value && o ? o.textContent.trim() : null
   }
 
   payAmountTyped() {
@@ -264,9 +307,10 @@ export default class extends Controller {
   }
 
   renderPayNow() {
-    const now = this.payChoice() === "ahora"
+    const now = this.checked("pay_kind") === "ahora"
     this.payNowTarget.hidden = !now
-    if (!now) return
+    this.payNowTarget.querySelectorAll("input, select").forEach((el) => { el.disabled = !now })
+    if (!now) { this.payCuadreTarget.hidden = true; return }
     if (!this.payAmountTarget.value || this.payAmountTarget.dataset.auto !== "0") {
       this.payAmountTarget.value = this.total ? this.total.toFixed(2) : ""
       this.payAmountTarget.dataset.auto = "1"
@@ -276,19 +320,20 @@ export default class extends Controller {
     this.payCuadreTarget.hidden = !(paid > 0 && this.total > 0)
     if (Math.abs(diff) <= 1) {
       this.payCuadreTarget.textContent = "✅ Cuadra con lo que llegó."
-      this.payCuadreTarget.className = "prov-cuadre prov-cuadre--ok"
+      this.payCuadreTarget.className = "tk-note tk-note--ok"
     } else {
       this.payCuadreTarget.textContent = diff > 0
-        ? `➕ Pagas $${this.money(diff)} más de lo que llegó ($${this.money(this.total)}).`
-        : `⚠️ Pagas $${this.money(-diff)} menos de lo que llegó ($${this.money(this.total)}).`
-      this.payCuadreTarget.className = "prov-cuadre prov-cuadre--warn"
+        ? `➕ Se pagan $${this.money(diff)} más de lo que llegó ($${this.money(this.total)}).`
+        : `⚠️ Se pagan $${this.money(-diff)} menos de lo que llegó ($${this.money(this.total)}).`
+      this.payCuadreTarget.className = "tk-note tk-note--warn"
     }
   }
 
   payReady() {
-    const c = this.payChoice()
-    if (!c) return false
-    if (c !== "ahora") return true
+    const k = this.checked("pay_kind")
+    if (!k) return false
+    if (k === "antes") return !!this.payEarlierTarget.value
+    if (k === "despues") return true
     return !!this.paidWithLabel() && parseFloat(this.payAmountTarget.value) > 0
   }
 
@@ -300,7 +345,7 @@ export default class extends Controller {
     const items = this.lines().map((l) => this.lineData(l))
 
     this.summaryTarget.innerHTML = ""
-    this.line(`Proveedor: <strong>${this.esc(this.supplierTarget.value.trim())}</strong>`)
+    this.line(`Proveedor: <strong>${this.esc(this.supplierName())}</strong>`)
     items.forEach((it) => {
       const how = it.pkg ? `${this.num(it.amount)} paq. de ${this.num(it.pkg)} ${it.unit} = ` : ""
       this.line(`• ${how}<strong>${this.num(it.total)} ${it.unit}</strong> de <strong>${this.esc(it.name)}</strong> por <strong>$${this.money(it.cost)}</strong><br><small>${this.priceLine(it)}</small>`)
@@ -309,11 +354,11 @@ export default class extends Controller {
       if (it.pkg && it.amount > 50) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
       if (it.renew && it.stock > 0) this.leftoverQuestion(it)
     })
-    const extra = parseFloat(this.extraCostTarget.value) || 0
+    const extra = this.checked("extra_kind") === "si" ? (parseFloat(this.extraCostTarget.value) || 0) : 0
     if (extra > 0) this.line(`• Otros cargos: ${this.esc(this.extraNoteTarget.value.trim())} <strong>$${this.money(extra)}</strong>`)
     this.line(`Total del ticket: <strong>$${this.money(this.total)}</strong> · ${this.esc(this.invoice().toLowerCase())}`)
 
-    const c = this.payChoice()
+    const c = this.payValueTarget.value
     if (c === "ahora") {
       this.line(`Pago: <strong>$${this.money(this.payAmountTarget.value)}</strong> ahorita, con ${this.esc(this.paidWithLabel().toLowerCase())}.`)
     } else if (c === "despues") {
@@ -322,7 +367,8 @@ export default class extends Controller {
       const p = this.paymentsValue.find((x) => String(x.id) === c)
       this.line(`Pago: ya estaba pagado (<strong>${this.esc(p ? p.label : "")}</strong>).`)
     }
-    this.line(`📷 Foto del ticket: ${this.esc(this.photoTarget.files[0].name)}`)
+    this.line(`Nota: ${this.esc(this.noteTarget.value.trim())}`)
+    this.line("📷 Foto del ticket lista.")
     this.dialogTarget.showModal()
   }
 

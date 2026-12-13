@@ -99,6 +99,7 @@ class EntradasController < ApplicationController
 
     # La foto del ticket es obligatoria (se toma con la cámara del iPad).
     return back_with("Di si el ticket es con factura o sin factura.") unless %w[si no].include?(params[:invoice])
+    return back_with("Escribe una nota del ticket (ej. llegó todo bien).") if params[:note].to_s.strip.blank?
     extra = params[:extra_cost].present? ? number(params[:extra_cost]) : 0
     return back_with("Revisa el monto de otros cargos.") if extra.nil? || extra.negative?
     ticket = current_user.arrival_tickets.new(supplier: supplier, note: params[:note].to_s.strip.truncate(120).presence,
@@ -162,7 +163,7 @@ class EntradasController < ApplicationController
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
-    msg << "Queda pendiente de pago." if pay == "despues" && !SupplierPayment.credit?(supplier)
+    msg << "Queda pendiente de pago." if pay == "despues"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto a Matriz: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")

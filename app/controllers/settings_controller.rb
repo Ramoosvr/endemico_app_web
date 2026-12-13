@@ -7,7 +7,8 @@ class SettingsController < ApplicationController
   end
 
   def update
-    submitted = params.fetch(:settings, {}).permit(*Setting::DEFAULTS.keys).to_h
+    raw = params.fetch(:settings, {})
+    submitted = raw.permit(*Setting::DEFAULTS.keys).to_h
     submitted.each do |key, value|
       next unless Setting::DEFAULTS.key?(key)
       Setting.set(key, value)
