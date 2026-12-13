@@ -25,6 +25,28 @@ module Api
           head :ok
         end
       end
+
+      # Interactivity de ROZ (Request URL: /api/v1/slack/interactions): las
+      # casillas de "Por pedir". Slack quiere respuesta en 3 s, así que se
+      # contesta ya y la lista se actualiza en segundo plano.
+      def interactions
+        body = request.raw_post.to_s
+        unless Roz.valid_signature?(body: body,
+                                    timestamp: request.headers["X-Slack-Request-Timestamp"],
+                                    signature: request.headers["X-Slack-Signature"])
+          return head :unauthorized
+        end
+
+        payload = JSON.parse(params[:payload].to_s) rescue {}
+        if payload["type"] == "block_actions"
+          Thread.new do
+            Rails.application.executor.wrap { Roz.handle_interaction(payload) }
+          rescue StandardError => e
+            Rails.logger.error("[roz] interaction #{e.class}: #{e.message}")
+          end
+        end
+        head :ok
+      end
     end
   end
 end
