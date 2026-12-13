@@ -5,7 +5,8 @@
 #   "Tisana Caliente 12oz" y "Tisana Caliente 16oz": 5.2 g de té, vaso y tapa
 #   de caliente del tamaño, manga.
 # - "Tisana helada" (Tés y tisanas): 16 oz $85. Tarjeta "Tisana Helada 16oz":
-#   5.2 g de té, 200 g de hielo, vaso curvo, tapa boquilla, manga.
+#   5.2 g de té, 200 g de hielo, vaso curvo, tapa boquilla, popote (sin manga:
+#   la manga térmica es solo para bebidas calientes).
 # - "Refresher" (Refreshers): 16 oz $90. Tarjeta "Refresher 16oz": igual que la
 #   tisana helada pero con 1 Topo Chico (AGU-04) en vez de agua purificada.
 # Los tres: Sabor obligatorio con los 9 tés (cada sabor descuenta su té en la
@@ -38,10 +39,10 @@ class AddTisanasAndRefreshers < ActiveRecord::Migration[8.1]
                 [ "COM-03", 1, nil, "16 oz" ] ] },
     { name: "Tisana helada", subkind: "tes", price: 85, cost: 20.93,
       recipe: [ [ "TES-01", 5.2, "Sabor" ], [ "AGU-03", 200, nil ],
-                [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "COM-03", 1, nil ] ] },
+                [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "DES-08", 1, nil ] ] },
     { name: "Refresher", subkind: "refreshers", price: 90, cost: 31.88,
       recipe: [ [ "TES-01", 5.2, "Sabor" ], [ "AGU-04", 1, nil ], [ "AGU-03", 200, nil ],
-                [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "COM-03", 1, nil ] ] }
+                [ "DES-07", 1, nil ], [ "DES-09", 1, nil ], [ "DES-08", 1, nil ] ] }
   ].freeze
 
   def up
