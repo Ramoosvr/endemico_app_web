@@ -13,8 +13,8 @@
   <div class="pruebas-wrap">
     <div class="prep-grid">
       <section class="prep-card">
-        <h2>Aderezos</h2>
-        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en los gramos que salieron.</p>
+        <h2>Aderezos y cold brew</h2>
+        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en lo que salió (gramos en aderezos, ml en cold brew).</p>
 
         <% if @aderezos.empty? %>
           <p class="pos-empty">No hay aderezos. Agrégalos desde Productos → Sándwich → grupo Aderezo, o con receta en Matriz (“Actualizar recetas”).</p>
@@ -28,27 +28,39 @@
                   <label class="prov-method-option">
                     <%= radio_button_tag :ingredient_id, ing.id, false, required: true %>
                     <%= OptionChoice.name_from_insumo(ing.name, "Aderezo") %>
-                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> g<%= " · sin receta" unless Production.has_recipe?(ing) %></small>
+                    <small class="prod-stock">hay <%= fmt_g.(ing.stock) %> <%= ing.unit.presence || "g" %><%= " · sin receta" unless Production.has_recipe?(ing) %></small>
                   </label>
                 <% end %>
               </div>
             </fieldset>
 
+            <%# The card's "Pasos" column in Matriz: how to prepare it. %>
+            <% @aderezos.select { |ing| ing.preparation_steps.present? }.each do |ing| %>
+              <details class="prep-steps">
+                <summary>Cómo preparar <%= OptionChoice.name_from_insumo(ing.name, "Aderezo") %></summary>
+                <ol>
+                  <% ing.preparation_steps.to_s.split("\n").map(&:strip).reject(&:blank?).each do |step| %>
+                    <li><%= step.sub(/\A\d+[.)-]?\s*/, "") %></li>
+                  <% end %>
+                </ol>
+              </details>
+            <% end %>
+
             <div class="insumo-field-row">
               <label class="insumo-field">
-                <span>¿Cuánto sobró del anterior? (g)</span>
+                <span>¿Cuánto sobró del anterior? (g o ml)</span>
                 <%= number_field_tag :leftover_grams, nil, min: 0, max: Production::MAX_GRAMS, step: "any", required: true,
                       inputmode: "decimal", placeholder: "si no sobró, pon 0" %>
               </label>
               <label class="insumo-field">
-                <span>¿Cuántos gramos salieron?</span>
+                <span>¿Cuánto salió? (g o ml)</span>
                 <%= number_field_tag :grams, nil, min: 1, max: Production::MAX_GRAMS, step: "any", required: true,
                       inputmode: "decimal", placeholder: "ej. 435" %>
               </label>
             </div>
 
             <div class="insumo-form-actions">
-              <%= submit_tag "Registrar aderezo", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+              <%= submit_tag "Registrar preparación", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
             </div>
           <% end %>
         <% end %>
@@ -146,7 +158,7 @@
                 <td><%= pr.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
                 <% if pr.aderezo? %>
                   <td><strong><%= pr.output_ingredient&.name %></strong></td>
-                  <td><%= fmt_g.(pr.grams) %> g · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> g</td>
+                  <td><%= fmt_g.(pr.grams) %> <%= pr.unit %> · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> <%= pr.unit %></td>
                 <% else %>
                   <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
                   <td><%= pr.quantity %><%= " · #{pr.detail_text}" if pr.detail_text.present? %></td>

@@ -50,8 +50,8 @@ class ProduccionesController < ApplicationController
 
   def success_text(p)
     if p.aderezo?
-      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{p.leftover_grams.to_d.round(1).to_s.sub(/\.0\z/, '')} g." : ""
-      "Listo: #{p.output_ingredient.name} queda en #{p.grams.to_d.round(1).to_s.sub(/\.0\z/, '')} g.#{left}"
+      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{p.leftover_grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{p.unit}." : ""
+      "Listo: #{p.output_ingredient.name} queda en #{p.grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{p.unit}.#{left}"
     else
       "Listo: #{p.label}. Preparados ahora: #{p.product.reload.stock}."
     end

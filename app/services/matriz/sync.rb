@@ -304,6 +304,7 @@ module Matriz
         PreparationLine.transaction do
           PreparationLine.where(output_ingredient_id: output.id).delete_all
           built.each { |attrs| PreparationLine.create!(attrs.merge(output_ingredient_id: output.id)) }
+          output.update_column(:preparation_steps, lines.first["pasos"].to_s.strip.presence)
         end
         done << "#{output.name} (#{built.size} insumos)"
       end

@@ -5719,6 +5719,9 @@ html, body { overflow-x: hidden; }
 .prep-card .insumo-field input { font-size: 17px; padding: 12px 14px; }
 .prep-card .insumo-submit { padding: 14px; font-size: 17px; }
 .prep-option--off { opacity: .45; cursor: default; }
+.prep-steps { background: rgba(0, 0, 0, .04); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.prep-steps summary { cursor: pointer; font-weight: 600; color: var(--coffee); }
+.prep-steps ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
 .merma-prep { background: var(--paper); border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .merma-prep h2 { font-family: Georgia, serif; font-size: 20px; color: var(--coffee); font-weight: 500; margin: 0 0 4px; width: 100%; }
 .merma-prep .insumo-field { min-width: 160px; }

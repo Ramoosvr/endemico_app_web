@@ -31,7 +31,7 @@ class Production < ApplicationRecord
   end
   with_options if: :aderezo? do
     validates :grams, numericality: { greater_than: 0, less_than_or_equal_to: MAX_GRAMS,
-                                      message: "Escribe cuántos gramos salieron" }
+                                      message: "Escribe cuánto salió (g o ml)" }
     validates :leftover_grams, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_GRAMS,
                                                message: "Escribe cuánto sobró del anterior (0 si no sobró nada)" }
     validate :aderezo_has_recipe, on: :create
@@ -189,8 +189,13 @@ class Production < ApplicationRecord
       detail = detail_text
       "#{product&.name} × #{quantity}#{" (#{detail})" if detail.present?}"
     else
-      "#{output_ingredient&.name} #{fmt(grams)} g"
+      "#{output_ingredient&.name} #{fmt(grams)} #{unit}"
     end
+  end
+
+  # Aderezos are in grams; a liquid preparation (Cold brew) in ml.
+  def unit
+    output_ingredient&.unit.presence || "g"
   end
 
   def note_text

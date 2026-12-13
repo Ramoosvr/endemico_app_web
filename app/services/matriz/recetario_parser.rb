@@ -24,11 +24,13 @@ module Matriz
   #   opcion | Shot extra de espresso: Shot extra de espresso | Café en grano | | | 20
   #   preparacion | Pesto | Pesto        (card of a prepared aderezo → its insumo;
   #                                        quantities ÷ "Rendimiento" = per gram)
+  #   preparacion | Cold Brew Preparado | Cold brew preparado   (same, per ml;
+  #                                        its "Pasos" show in Preparación)
   class RecetarioParser
     SKIP = [ "no descontar", "no se descuenta", "-" ].freeze
     MAX_INGREDIENT_ROWS = 25
 
-    Card = Struct.new(:name, :portions, :yield_amount, :ingredients, :total_cost, keyword_init: true)
+    Card = Struct.new(:name, :portions, :yield_amount, :ingredients, :total_cost, :steps, keyword_init: true)
     COST_ROWS = 60
 
     attr_reader :errors, :notes, :recipes, :options, :costs, :preparations
@@ -82,16 +84,19 @@ module Matriz
       return nil unless header
 
       ingredients = []
+      steps = []
       (header + 1..[ header + MAX_INGREDIENT_ROWS, @grid.size - 1 ].min).each do |i|
         row = @grid[i]
         break if row[c + 4].to_s.casecmp?("Costo Insumos")
+        # "Pasos" column: how to prepare it (shown in Preparación).
+        steps << row[c].to_s.strip if row[c].to_s.strip.present?
         ing = row[c + 1].to_s
         next if ing.blank?
         ingredients << { name: ing, quantity: row[c + 2], unit: row[c + 3] }
       end
       portions = 1.to_d unless portions&.positive?
       Card.new(name: name, portions: portions, yield_amount: yield_amount, ingredients: ingredients,
-               total_cost: total_cost(header, c))
+               total_cost: total_cost(header, c), steps: steps)
     end
 
     # "Costo Total (costo + gastos)" of the card: the first number to the
@@ -169,7 +174,8 @@ module Matriz
       end
     end
 
-    # A prepared aderezo (Pesto): what goes into 1 gram of it.
+    # A prepared insumo (Pesto, Cold brew): what goes into 1 gram (or ml) of
+    # it, plus the card's "Pasos" to show when preparing it.
     def add_preparation(card)
       output = @prepared[card.name.downcase]
       grams = card.yield_amount
@@ -187,7 +193,7 @@ module Matriz
         end
         next unless qty.positive?
         @preparations << { "salida" => output, "insumo" => map[:insumo], "por_gramo" => (qty / grams).round(6),
-                           "tarjeta" => card.name }
+                           "tarjeta" => card.name, "pasos" => card.steps.to_a.join("\n") }
       end
     end
 
