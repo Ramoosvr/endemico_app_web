@@ -3,6 +3,7 @@
 <% roz_own = SlackNotifier.own_url("metribot_webhook_url").present? %>
 <% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
 <% checador_own = ChecadorBot.configured? %>
+<% paco_own = PacoBot.own_url.present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
     <h2 class="ajustes-title">Avisos a Slack</h2>
@@ -68,6 +69,23 @@
 
     <article class="slack-card">
       <header class="slack-card-head">
+        <h3>💵 Paco <small>· pagos a proveedores</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if paco_own %>"><%= paco_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Avisa cada pago a proveedores: quién pagó, a quién, cuánto, cómo, la foto del ticket, en qué se fue el dinero y si cuadra con lo que llegó. Trabaja con ROZ: cuando llega mercancía dice si ya se pagó y, si no, avisa que falta pagarla. Al guardar el cierre de caja recuerda lo que siga sin pago.</p>
+      <label class="ajustes-field">
+        <span>Proveedores a crédito (no se recuerdan)</span>
+        <textarea name="settings[paco_credit_suppliers]" rows="2" placeholder="Uno por renglón o separados por coma, ej. Costco, Sigma"><%= @settings["paco_credit_suppliers"] %></textarea>
+      </label>
+      <label class="ajustes-field">
+        <span>Link del webhook de Paco</span>
+        <input type="url" name="settings[paco_webhook_url]" value="<%= @settings["paco_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="paco" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
         <h3>👨‍🍳 Remy <small>· preparación</small></h3>
         <span class="slack-status<%= ' slack-status--on' if chef_own %>"><%= chef_own ? "Conectado" : "Sin conectar" %></span>
       </header>
@@ -128,7 +146,7 @@
       <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
     </article>
   </div>
-  <p class="slack-card-text">Mientras ROZ o Remy no tengan su link, sus mensajes llegan por el de Edna.</p>
+  <p class="slack-card-text">Mientras ROZ o Remy no tengan su link, sus mensajes llegan por el de Edna. Paco, por el de ROZ.</p>
 
   <details class="slack-help slack-advanced">
     <summary>Avanzado: que @stockbot conteste preguntas en Slack</summary>

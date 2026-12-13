@@ -40,6 +40,17 @@
         <% end %>
       </div>
 
+      <% unpaid = @kind == "cierre" ? Array(@unpaid_entradas[@shift]) : [] %>
+      <% if unpaid.any? %>
+        <div class="pos-flash pos-flash--error caja-unpaid">
+          <strong>Llegó mercancía sin pago registrado en este turno:</strong>
+          <% unpaid.group_by(&:supplier_key).each_value do |g| %>
+            <br>• <%= g.first.supplier %> $<%= number_with_delimiter(format("%.2f", g.sum { |e| e.cost.to_d })) %> (<%= g.map { |e| e.ingredient.name }.uniq.join(", ") %>)
+          <% end %>
+          <br>Si ya se pagó, regístralo en <%= link_to "Pago a proveedores", proveedores_path %>. Al guardar el cierre, Paco lo recuerda en Slack.
+        </div>
+      <% end %>
+
       <% if @cash_count.errors.any? %>
         <div class="pos-flash pos-flash--error">
           <%= @cash_count.errors.full_messages.to_sentence %>

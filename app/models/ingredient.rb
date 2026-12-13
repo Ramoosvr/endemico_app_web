@@ -134,16 +134,18 @@ class Ingredient < ApplicationRecord
 
   # Changes the stock by `delta` (negative = goes out) and records why.
   # Locks the row so two sales at once cannot overwrite each other.
-  def apply_movement!(delta, kind:, order: nil, order_item: nil, user: nil, note: nil)
+  # Devuelve el movimiento creado. extra: columnas más (costo y proveedor de una entrada).
+  def apply_movement!(delta, kind:, order: nil, order_item: nil, user: nil, note: nil, **extra)
     with_lock do
       old_stock = stock.to_d
       new_stock = old_stock + delta.to_d
       update_columns(stock: new_stock, updated_at: Time.current)
-      inventory_movements.create!(
+      movement = inventory_movements.create!(
         kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
-        order: order, order_item: order_item, user: user, note: note
+        order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket)
       )
       StockAlert.ingredient(self, old_stock, new_stock) unless archived?
+      movement
     end
   end
 

@@ -75,6 +75,10 @@ Rails.application.routes.draw do
   post "merma/preparados" => "mermas#preparados", as: :merma_preparados
 
   get  "entradas"             => "entradas#index",  as: :entradas
+  get  "entradas/diferencias" => "entradas#diferencias", as: :diferencias_entradas
+  post "entradas/:id/precio"   => "entradas#conciliar_precio", as: :conciliar_precio_entrada
+  post "entradas/insumo-nuevo" => "entradas#insumo_nuevo", as: :insumo_nuevo_entradas
+  post "entradas/ticket/:id/anular" => "entradas#anular_ticket", as: :anular_ticket_entrada
   post "entradas"             => "entradas#create"
   post "entradas/:id/anular"  => "entradas#anular", as: :anular_entrada
 
@@ -91,6 +95,8 @@ Rails.application.routes.draw do
   get  "produccion", to: redirect("/preparacion")
   get  "proveedores" => "supplier_payments#index", as: :proveedores
   post "proveedores" => "supplier_payments#create"
+  get  "proveedores/:id/ligar" => "supplier_payments#ligar", as: :ligar_pago
+  post "proveedores/:id/ligar" => "supplier_payments#relink"
 
   get  "caja"        => "cash_counts#index",  as: :cash_counts
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count

@@ -1,13 +1,19 @@
 # Baristas and admins record what they paid to a supplier.
 class SupplierPaymentsController < ApplicationController
+  # Entradas sin pago que se ofrecen para ligar a un pago.
+  UNPAID_WINDOW = 14.days
+
   def index
     @payment = SupplierPayment.new
     load_lists
   end
 
   def create
+    typed = params.dig(:supplier_payment, :supplier).to_s.squish
+    # "fresko" → "Fresko": misma forma de escribir que ya se usa.
+    typed = SupplierPayment.supplier_suggestions.find { |n| SupplierPayment.normalize(n) == SupplierPayment.normalize(typed) } || typed
     @payment = current_user.supplier_payments.new(
-      supplier: params.dig(:supplier_payment, :supplier).to_s.squish,
+      supplier: typed,
       paid_with: params.dig(:supplier_payment, :paid_with).to_s,
       description: params.dig(:supplier_payment, :description).to_s.strip,
       amount: params.dig(:supplier_payment, :amount).to_s.tr(",", ".").presence
@@ -15,18 +21,54 @@ class SupplierPaymentsController < ApplicationController
     photo = params.dig(:supplier_payment, :photo)
     @payment.photo.attach(photo) if photo.present?
 
-    if @payment.save
+    entrada_ids = Array(params[:entrada_ids]).map(&:to_i).uniq
+    if @payment.description.blank? && entrada_ids.any?
+      @payment.description = InventoryMovement.unpaid_entradas.where(id: entrada_ids).includes(:ingredient)
+                                              .map(&:entrada_label).join(", ").truncate(200)
+    end
+    saved = SupplierPayment.transaction do
+      next false unless @payment.save
+      # Solo entradas que siguen sin pago (nadie las ligó mientras tanto).
+      InventoryMovement.unpaid_entradas.where(id: entrada_ids, created_at: UNPAID_WINDOW.ago..)
+                       .update_all(supplier_payment_id: @payment.id)
+      true
+    end
+
+    if saved
+      PacoBot.payment(@payment.reload, base_url: request.base_url)
       sobres =
         if @payment.envelope_week then " Se descontó de los sobres de la semana #{EnvelopeWeek.new(@payment.envelope_week).label}."
         elsif @payment.paid_with == "efectivo" then " Se descontará de las ventas del turno en el cierre."
         else ""
         end
-      redirect_to proveedores_path, notice: "Pago registrado: $#{format('%.2f', @payment.amount)} a #{@payment.supplier} (#{@payment.paid_with_label.downcase}).#{sobres}"
+      cuadre = { cuadra: " Cuadra con lo que llegó.", sobra: " Pagaste $#{format('%.2f', @payment.balance)} más de lo que suman las entradas.",
+                 falta: " Faltan $#{format('%.2f', -@payment.balance)} por pagar de lo que llegó." }[@payment.balance_status].to_s
+      redirect_to proveedores_path, notice: "Pago registrado: $#{format('%.2f', @payment.amount)} a #{@payment.supplier} (#{@payment.paid_with_label.downcase}).#{sobres}#{cuadre}"
     else
       load_lists
       flash.now[:alert] = @payment.errors.full_messages.join(". ")
       render :index, status: :unprocessable_entity
     end
+  end
+
+  # "Ligar entradas": corregir qué entradas de Llegó mercancía cubre un pago.
+  def ligar
+    @payment = SupplierPayment.includes(:user, entradas: :ingredient).find(params[:id])
+    candidates = InventoryMovement.unpaid_entradas.where(created_at: UNPAID_WINDOW.ago..).includes(:ingredient).order(:created_at).to_a
+    @linked = @payment.entradas.sort_by(&:created_at)
+    @same, @others = candidates.partition { |e| e.supplier_key == @payment.supplier_key }
+  end
+
+  def relink
+    payment = SupplierPayment.find(params[:id])
+    ids = Array(params[:entrada_ids]).map(&:to_i).uniq
+    SupplierPayment.transaction do
+      payment.entradas.where.not(id: ids).update_all(supplier_payment_id: nil)
+      InventoryMovement.unpaid_entradas.where(id: ids).update_all(supplier_payment_id: payment.id)
+    end
+    payment.reload
+    PacoBot.relinked(payment, base_url: request.base_url)
+    redirect_to proveedores_path, notice: "Listo: el pago de $#{format('%.2f', payment.amount)} a #{payment.supplier} cubre #{payment.entradas.size} #{payment.entradas.size == 1 ? 'entrada' : 'entradas'}. #{helpers.payment_balance_label(payment)}."
   end
 
   private
@@ -38,7 +80,13 @@ class SupplierPaymentsController < ApplicationController
     @today_cash = today.where(paid_with: "efectivo").sum(:amount)
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
     @week = EnvelopeWeek.current
-    @suppliers = SupplierPayment.known_suppliers
-    @payments = SupplierPayment.recent.includes(:user, photo_attachment: :blob).limit(40)
+    @suppliers = SupplierPayment.supplier_suggestions
+    @payments = SupplierPayment.recent.includes(:user, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
+    @unpaid = InventoryMovement.unpaid_entradas.where(created_at: UNPAID_WINDOW.ago..).includes(:ingredient)
+                               .order(:created_at).map do |e|
+      { id: e.id, key: e.supplier_key, supplier: e.supplier.to_s, label: e.entrada_label, cost: e.cost.to_f,
+        date: e.created_at.in_time_zone.strftime("%d/%m %H:%M") }
+    end
   end
 end

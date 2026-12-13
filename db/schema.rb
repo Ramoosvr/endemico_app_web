@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_100000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -59,6 +59,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_api_tokens_on_token_digest", unique: true
+  end
+
+  create_table "arrival_tickets", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "supplier", null: false
+    t.string "note"
+    t.boolean "invoice", default: false, null: false
+    t.decimal "extra_cost", precision: 10, scale: 2, default: "0.0", null: false
+    t.string "extra_note"
+    t.integer "supplier_payment_id"
+    t.datetime "annulled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["supplier_payment_id"], name: "index_arrival_tickets_on_supplier_payment_id"
+    t.index ["user_id"], name: "index_arrival_tickets_on_user_id"
   end
 
   create_table "attendance_punches", force: :cascade do |t|
@@ -210,10 +225,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "unit_cost", precision: 16, scale: 6
+    t.integer "arrival_ticket_id"
+    t.decimal "cost", precision: 10, scale: 2
+    t.string "supplier"
+    t.integer "supplier_payment_id"
+    t.string "price_review"
+    t.datetime "price_reviewed_at"
+    t.integer "price_reviewed_by_id"
+    t.index ["arrival_ticket_id"], name: "index_inventory_movements_on_arrival_ticket_id"
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
     t.index ["order_id"], name: "index_inventory_movements_on_order_id"
     t.index ["order_item_id"], name: "index_inventory_movements_on_order_item_id"
+    t.index ["supplier_payment_id"], name: "index_inventory_movements_on_supplier_payment_id"
     t.index ["user_id"], name: "index_inventory_movements_on_user_id"
   end
 
@@ -548,6 +572,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "agent_messages", "users"
+  add_foreign_key "arrival_tickets", "users"
   add_foreign_key "attendance_punches", "barista_passkeys"
   add_foreign_key "attendance_punches", "baristas"
   add_foreign_key "barista_passkeys", "baristas"

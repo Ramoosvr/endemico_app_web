@@ -46,6 +46,7 @@ module Roz
   # al stock, para saber cuánto había que pedir.
   def record_arrival(ing, amount, now: Time.current)
     update_state do |st|
+      st["batch_since"] = (now - 1.minute).iso8601 if st["arrivals"].empty?
       pend = st["pending"].delete(ing.id.to_s)
       pedido = pend ? pend["pedir"] : (ing.stock.to_d <= ing.min_stock.to_d ? pedir_qty(ing).to_s : "")
       row = st["arrivals"].find { |a| a["id"] == ing.id }
@@ -73,13 +74,18 @@ module Roz
       last = st["last_arrival_at"].presence && Time.zone.parse(st["last_arrival_at"])
       next if st["arrivals"].empty? || last.nil? || now - last < BATCH_QUIET
       rows = st["arrivals"]
+      since = st["batch_since"].presence && Time.zone.parse(st["batch_since"])
       st["arrivals"] = []
       st["last_arrival_at"] = nil
+      st["batch_since"] = nil
     end
     return if rows.nil?
-    p = arrivals_payload(rows)
+    since ||= now - 1.day
+    p = arrivals_payload(rows, since: since)
     error = SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: SlackNotifier.roz_url) if p
     Rails.logger.error("[roz] llegadas: #{error}") if error
+    # Conectado con Paco: si algo llegó sin pago, Paco avisa que hay que pagarlo.
+    PacoBot.arrivals_unpaid(rows.map { |r| r["id"] }, since: since)
   end
 
   def send_reminders(now)
@@ -199,7 +205,9 @@ module Roz
   end
 
   # rows: [{ "id", "pedido", "llego" }]. { text:, blocks: } o nil.
-  def arrivals_payload(rows, intro: nil)
+  # since: desde cuándo buscar las entradas de esta vuelta, para decir por
+  # proveedor si ya se pagó (Paco). nil = sin esas líneas.
+  def arrivals_payload(rows, intro: nil, since: nil)
     ings = Ingredient.where(id: rows.map { |r| r["id"] }).index_by(&:id)
     rows = rows.filter_map { |r| (ing = ings[r["id"]]) && r.merge("ing" => ing) }
     return nil if rows.empty?
@@ -222,6 +230,11 @@ module Roz
     lines = rows.map do |r|
       pedido = r["pedido"].presence&.to_d
       "- #{r['ing'].name}: llegó #{DailyStockReport.qty(r['llego'].to_d, r['ing'])} · #{status(r['ing'], pedido, r['llego'].to_d)}"
+    end
+    pagos = since ? PacoBot.roz_lines(rows.map { |r| r["id"] }, since: since) : []
+    if pagos.any?
+      blocks << StockAlert.section(([ "*Pagos*" ] + pagos).join("\n"))
+      lines += [ "Pagos:" ] + pagos
     end
     { text: ([ intro, title ].compact + lines).join("\n"), blocks: blocks }
   end
