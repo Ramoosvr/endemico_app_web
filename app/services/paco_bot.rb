@@ -6,7 +6,7 @@
 #     una línea por proveedor diciendo si ya se pagó y quién; y si llegó algo
 #     sin pago, Paco avisa en ese momento que hay que pagarlo.
 #   - Al guardar el cierre de caja, si sigue habiendo mercancía del turno sin
-#     pago, lo recuerda una vez. Los proveedores "a crédito" no se recuerdan.
+#     pago, lo recuerda una vez.
 # Sin webhook propio, Paco manda por el de ROZ.
 # Nunca frena una entrada, un pago ni un cierre: errores solo al log.
 module PacoBot
@@ -106,8 +106,7 @@ module PacoBot
 
   # Una línea por proveedor para debajo de la tabla de ROZ.
   def roz_lines(ingredient_ids, since:)
-    credit = SupplierPayment.credit_suppliers
-    batch_groups(ingredient_ids, since: since).map do |key, group|
+    batch_groups(ingredient_ids, since: since).map do |_key, group|
       name = group.first.supplier
       total = group.sum { |e| e.cost.to_d }
       payments = group.filter_map(&:supplier_payment).uniq
@@ -117,8 +116,6 @@ module PacoBot
         status = payments.size == 1 ? { cuadra: "cuadra", sobra: "sobran #{money(p.balance)}", falta: "faltan #{money(-p.balance)}" }[p.balance_status] : nil
         who = payments.map { |x| "#{x.user&.name || 'alguien'} · #{money(x.amount)} #{short_how(x)}" }.join(" y ")
         "#{name}: ✅ pagado por #{who}#{status ? " · #{status}" : ''}"
-      elsif credit.include?(key)
-        "#{name}: 🧾 a crédito · #{money(total)} en entradas"
       elsif payments.any?
         "#{name}: ⚠️ #{money(unpaid.sum { |e| e.cost.to_d })} sin pago (lo demás lo pagó #{payments.map { |x| x.user&.name }.compact.uniq.join(', ')})"
       else
@@ -130,9 +127,7 @@ module PacoBot
   # Justo después de la tabla de ROZ: si algo llegó sin pago, Paco avisa que hay que pagarlo.
   def arrivals_unpaid(ingredient_ids, since:)
     return unless configured?
-    credit = SupplierPayment.credit_suppliers
-    groups = batch_groups(ingredient_ids, since: since).reject { |key, _| credit.include?(key) }
-                                                       .transform_values { |g| g.reject(&:supplier_payment) }
+    groups = batch_groups(ingredient_ids, since: since).transform_values { |g| g.reject(&:supplier_payment) }
                                                        .reject { |_, g| g.empty? }
     return if groups.empty?
     mentions = Setting.get(:roz_mentions).to_s.strip
@@ -155,12 +150,10 @@ module PacoBot
 
   # ── Recordatorio al cierre ──
 
-  # Entradas del turno sin pago, sin contar proveedores a crédito.
+  # Entradas del turno sin pago.
   def unpaid_in_shift(date, shift)
-    credit = SupplierPayment.credit_suppliers
     InventoryMovement.unpaid_entradas.where(created_at: CashCount.payments_range(date, shift))
-                     .includes(:ingredient, :user).order(:created_at)
-                     .reject { |e| credit.include?(e.supplier_key) }
+                     .includes(:ingredient, :user).order(:created_at).to_a
   end
 
   # Después de guardar un cierre de caja: una vez por turno.
@@ -179,7 +172,7 @@ module PacoBot
     turno = shift == "manana" ? "mañana" : "tarde"
     lines = [ "🧾 *Cierre turno #{turno}: llegó mercancía sin pago registrado* #{mentions}".strip ]
     lines += entries.group_by(&:supplier_key).values.map { |g| unpaid_line(g) }
-    lines << "Si ya se pagó, regístralo en *Pago a proveedores*. Si ese proveedor es a crédito, agrégalo en Ajustes → Slack → Paco."
+    lines << "Si ya se pagó, regístralo en *Pago a proveedores*."
     lines.join("\n")
   end
 

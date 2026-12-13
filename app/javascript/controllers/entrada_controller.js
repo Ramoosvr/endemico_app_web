@@ -6,13 +6,13 @@ import { Controller } from "@hotwired/stimulus"
 // foto del ticket (obligatoria, cámara del iPad). Antes de guardar, un
 // diálogo muestra todo y pregunta por el pan dulce que quedaba.
 export default class extends Controller {
-  static targets = ["start", "ticket", "supplier", "supplierPick", "supplierOtherBox", "supplierOther", "creditNote",
+  static targets = ["start", "ticket", "supplier", "supplierPick", "supplierOtherBox", "supplierOther",
                     "linesBox", "lines", "rest", "total", "missing", "template",
-                    "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier", "payLaterText",
+                    "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier",
                     "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
                     "review", "dialog", "summary", "extraBox", "extraNote", "extraCost", "invoiceBox",
                     "newDialog", "newForm", "newError"]
-  static values = { catalog: Array, payments: Array, credit: Array, newUrl: String }
+  static values = { catalog: Array, payments: Array, newUrl: String }
 
   connect() {
     this.seq = 0
@@ -50,10 +50,6 @@ export default class extends Controller {
   supplierName() {
     const v = this.supplierPickTarget.value
     return (v === "__otro__" ? this.supplierOtherTarget.value : v).trim()
-  }
-
-  isCredit(name) {
-    return !!name && this.creditValue.includes(this.key(name))
   }
 
   photoPicked() {
@@ -213,8 +209,6 @@ export default class extends Controller {
   refresh() {
     const supplier = this.supplierName()
     this.supplierTarget.value = supplier
-    const credit = this.isCredit(supplier)
-    this.creditNoteTarget.hidden = !credit
     this.linesBoxTarget.hidden = !supplier
     if (supplier && !this.lines().length) { this.addLine(); return }
 
@@ -252,7 +246,7 @@ export default class extends Controller {
     this.totalTarget.textContent = `$${this.money(total)}`
 
     this.restTarget.hidden = !(supplier && complete > 0)
-    this.renderPay(supplier, credit)
+    this.renderPay(supplier)
     this.renderPayNow()
 
     const missing = []
@@ -283,7 +277,7 @@ export default class extends Controller {
   }
 
   // Ahorita, un pago anterior de ese proveedor que no se completa, o después.
-  renderPay(supplier, credit) {
+  renderPay(supplier) {
     const key = this.key(supplier)
     const earlier = key ? this.paymentsValue.filter((p) => p.key === key) : []
     const sig = earlier.map((p) => p.id).join(",")
@@ -296,7 +290,6 @@ export default class extends Controller {
     const pill = this.payEarlierPillTarget
     pill.hidden = !earlier.length
     if (!earlier.length) pill.querySelector("input").checked = false
-    this.payLaterTextTarget.textContent = credit ? "A crédito (se paga después)" : "Se paga después"
 
     const kind = this.checked("pay_kind")
     this.payEarlierBoxTarget.hidden = kind !== "antes"
@@ -369,7 +362,7 @@ export default class extends Controller {
     if (c === "ahora") {
       this.line(`Pago: <strong>$${this.money(this.payAmountTarget.value)}</strong> ahorita, con ${this.esc(this.paidWithLabel().toLowerCase())}.`)
     } else if (c === "despues") {
-      this.line(this.isCredit(this.supplierName()) ? "Pago: <strong>a crédito</strong> (se paga después)." : "Pago: <strong>se paga después</strong> (queda pendiente).")
+      this.line("Pago: <strong>se paga después</strong> (queda pendiente).")
     } else {
       const p = this.paymentsValue.find((x) => String(x.id) === c)
       this.line(`Pago: ya estaba pagado (<strong>${this.esc(p ? p.label : "")}</strong>).`)

@@ -163,7 +163,7 @@ class EntradasController < ApplicationController
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
-    msg << "Queda pendiente de pago." if pay == "despues" && !SupplierPayment.credit?(supplier)
+    msg << "Queda pendiente de pago." if pay == "despues"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto a Matriz: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")

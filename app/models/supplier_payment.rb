@@ -74,14 +74,6 @@ class SupplierPayment < ApplicationRecord
     I18n.transliterate(name.to_s).downcase.squish
   end
 
-  # Proveedores que se pagan después (Ajustes → Slack → Paco): no salen en
-  # el recordatorio del cierre.
-  def self.credit_suppliers
-    Setting.get(:paco_credit_suppliers).to_s.split(/[,\n]/).map { |n| normalize(n) }.reject(&:blank?).to_set
-  end
-
-  def self.credit?(name) = credit_suppliers.include?(normalize(name))
-
   # Para sugerir al escribir: tiendas de Matriz y proveedores ya usados.
   def self.supplier_suggestions
     (Ingredient.active.where.not(supplier: [ nil, "" ]).distinct.pluck(:supplier).map(&:strip) + known_suppliers)

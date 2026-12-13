@@ -16,7 +16,6 @@
     <%= form_with url: entradas_path, method: :post, local: true, multipart: true, class: "tk-form",
                   data: { controller: "entrada", entrada_catalog_value: @catalog.to_json,
                           entrada_payments_value: @open_payments.to_json,
-                          entrada_credit_value: SupplierPayment.credit_suppliers.to_a.to_json,
                           entrada_new_url_value: insumo_nuevo_entradas_path } do %>
       <button type="button" class="tk-start" data-entrada-target="start" data-action="entrada#start">
         <span class="tk-start-plus">+</span>
@@ -43,7 +42,6 @@
               <input type="text" class="tk-input" maxlength="80" autocomplete="off" placeholder="ej. Abarrotes Lupita"
                      data-entrada-target="supplierOther" data-action="input->entrada#refresh">
             </label>
-            <p class="tk-note" data-entrada-target="creditNote" hidden>🧾 Este proveedor es <strong>a crédito</strong>: se le paga después y Paco no lo recuerda.</p>
           </div>
         </section>
 
@@ -88,7 +86,7 @@
               <div class="tk-pills" role="radiogroup" aria-label="Pago" data-entrada-target="payOptions">
                 <label class="tk-pill"><input type="radio" name="pay_kind" value="ahora" data-action="entrada#refresh"> Ya se pagó ahorita</label>
                 <label class="tk-pill" data-entrada-target="payEarlierPill"><input type="radio" name="pay_kind" value="antes" data-action="entrada#refresh"> Ya estaba pagado</label>
-                <label class="tk-pill"><input type="radio" name="pay_kind" value="despues" data-action="entrada#refresh"> <span data-entrada-target="payLaterText">Se paga después</span></label>
+                <label class="tk-pill"><input type="radio" name="pay_kind" value="despues" data-action="entrada#refresh"> Se paga después</label>
               </div>
               <label class="tk-field" data-entrada-target="payEarlierBox" hidden>
                 <span>¿Cuál pago?</span>

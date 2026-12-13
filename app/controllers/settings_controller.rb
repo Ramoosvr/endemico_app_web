@@ -8,8 +8,6 @@ class SettingsController < ApplicationController
 
   def update
     raw = params.fetch(:settings, {})
-    # Proveedores a crédito: se eligen de la lista (casillas) y se guardan uno por renglón.
-    raw[:paco_credit_suppliers] = Array(raw[:paco_credit_suppliers]).map(&:to_s).map(&:strip).reject(&:blank?).join("\n") if raw.key?(:paco_credit_suppliers)
     submitted = raw.permit(*Setting::DEFAULTS.keys).to_h
     submitted.each do |key, value|
       next unless Setting::DEFAULTS.key?(key)

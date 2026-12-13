@@ -24,8 +24,6 @@ module ApplicationHelper
     return "—" if annulled || entry.cost.nil?
     if (p = entry.supplier_payment)
       "✅ #{p.user&.name || 'pagado'}"
-    elsif SupplierPayment.credit?(entry.supplier)
-      "🧾 A crédito"
     else
       "⚠️ Sin pago"
     end

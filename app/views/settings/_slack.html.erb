@@ -73,18 +73,6 @@
         <span class="slack-status<%= ' slack-status--on' if paco_own %>"><%= paco_own ? "Conectado" : "Sin conectar" %></span>
       </header>
       <p class="slack-card-text">Avisa cada pago a proveedores: quién pagó, a quién, cuánto, cómo, la foto del ticket, en qué se fue el dinero y si cuadra con lo que llegó. Trabaja con ROZ: cuando llega mercancía dice si ya se pagó y, si no, avisa que falta pagarla. Al guardar el cierre de caja recuerda lo que siga sin pago.</p>
-      <% credit_now = @settings["paco_credit_suppliers"].to_s.split(/[,\n]/).map(&:strip).reject(&:blank?) %>
-      <% credit_keys = credit_now.map { |n| SupplierPayment.normalize(n) } %>
-      <% credit_opts = (SupplierPayment.supplier_suggestions + credit_now).uniq { |n| SupplierPayment.normalize(n) }.sort_by { |n| SupplierPayment.normalize(n) } %>
-      <div class="ajustes-field">
-        <span>Proveedores a crédito (se pagan después y Paco no los recuerda)</span>
-        <input type="hidden" name="settings[paco_credit_suppliers][]" value="">
-        <div class="tk-pills slack-credit">
-          <% credit_opts.each do |name| %>
-            <label class="tk-pill"><input type="checkbox" name="settings[paco_credit_suppliers][]" value="<%= name %>" <%= "checked" if credit_keys.include?(SupplierPayment.normalize(name)) %>> <%= name %></label>
-          <% end %>
-        </div>
-      </div>
       <label class="ajustes-field">
         <span>Link del webhook de Paco</span>
         <input type="url" name="settings[paco_webhook_url]" value="<%= @settings["paco_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
