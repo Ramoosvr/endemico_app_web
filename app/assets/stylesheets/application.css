@@ -3439,6 +3439,84 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   .ajustes-grid--3 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 }
 
+/* Ajustes → Avisos a Slack: una tarjeta por aviso */
+.ajustes-default-submit { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ajustes-group--slack { grid-column: span 12; }
+.slack-cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+.slack-card {
+  background: white;
+  border: 1px solid rgba(59, 36, 21, .1);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.slack-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.slack-card-head h3 { margin: 0; font-size: 16px; color: var(--coffee); }
+.slack-card-head h3 small { font-weight: 500; font-size: 13px; color: var(--ink-mute); }
+.slack-card-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.slack-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  white-space: nowrap;
+}
+.slack-status--on { background: #dfe8cf; color: #3e5a22; }
+.slack-times { display: flex; flex-wrap: wrap; gap: 10px; }
+.slack-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--coffee);
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.slack-time input[type="checkbox"] { accent-color: var(--terracotta); width: 18px; height: 18px; }
+.slack-time select {
+  padding: 6px 8px;
+  border: 1px solid rgba(59, 36, 21, .15);
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+  color: var(--coffee);
+}
+.slack-tries { display: flex; flex-wrap: wrap; gap: 8px; }
+.slack-try {
+  align-self: flex-start;
+  background: var(--terracotta);
+  color: white;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.slack-try:hover { background: var(--terracotta-dark); }
+.slack-try--ghost { background: transparent; color: var(--terracotta); border: 1px solid var(--terracotta); }
+.slack-try--ghost:hover { background: var(--cream-soft); color: var(--terracotta-dark); }
+.slack-help { font-size: 13px; color: var(--ink-soft); }
+.slack-help summary { cursor: pointer; font-weight: 600; color: var(--terracotta); }
+.slack-help ol { margin: 10px 0 0; padding-left: 20px; line-height: 1.7; }
+.slack-advanced { display: flex; flex-direction: column; gap: 12px; }
+.slack-advanced[open] summary { margin-bottom: 10px; }
+
 /* ---------- ANÁLISIS DASHBOARD ---------- */
 .analisis-toolbar {
   display: flex;
