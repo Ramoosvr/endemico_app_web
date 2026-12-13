@@ -23,6 +23,7 @@ class SettingsController < ApplicationController
       when "checador" then send_checador_test
       when "procesos" then send_procesos_test
       when "paco" then send_paco_test
+      when "reportes" then send_reportes_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
     if error
@@ -47,6 +48,16 @@ class SettingsController < ApplicationController
   private
 
   # [error, mensaje de éxito]
+  # Manda el reporte de hoy hasta ahorita al canal privado (no marca el día
+  # como enviado: en la noche sale el completo).
+  def send_reportes_test
+    url = SalesReport::SlackMessage.url
+    return [ "Falta el link del webhook de reportes", nil ] if url.blank?
+    text, blocks = SalesReport::SlackMessage.build(SalesReport::Builder.day(Time.zone.today))
+    error = SlackNotifier.post_with_fallback("Prueba · #{text}", blocks: blocks, url: url)
+    [ error, "Mandé el reporte de hoy (hasta ahorita) al canal de reportes." ]
+  end
+
   def send_slack_test
     intro = ":white_check_mark: Endémico POS conectado. Aquí llegarán los avisos de stock."
     payload = StockAlert.list_payload(intro: intro)

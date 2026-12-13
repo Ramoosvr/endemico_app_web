@@ -50,7 +50,8 @@ class Setting < ApplicationRecord
     "late_tolerance_minutes"   => "10",
     "sales_report_enabled"     => "true",
     "sales_report_fallback_hour" => "23",
-    "sales_report_google_user_id" => ""
+    "sales_report_google_user_id" => "",
+    "reportes_webhook_url"     => ""
   }.freeze
 
   TYPED_KEYS = {

@@ -41,7 +41,7 @@ module SalesReport
       html << h2("Revisión del POS")
       html << checks_html(checks)
       html << footer
-      { title: self.class.day_title(date), html: wrap(html), numbers: n, checks: checks }
+      { kind: :day, date: date, title: self.class.day_title(date), html: wrap(html), numbers: n, prev: prev, checks: checks }
     end
 
     # -------- Semanal (lunes a domingo) --------
@@ -75,7 +75,19 @@ module SalesReport
       html << h2("Revisión del POS en la semana")
       html << checks_html(checks)
       html << footer
-      { title: self.class.week_title(monday), html: wrap(html), numbers: n, checks: checks }
+      { kind: :week, date: monday, title: self.class.week_title(monday), html: wrap(html), numbers: n, prev: prev, checks: checks,
+        days: days, prev_days: prev_days }
+    end
+
+    def money(v)
+      v = v.to_d.round
+      sign = v.negative? ? "−" : ""
+      "#{sign}$#{v.abs.to_i.to_s.reverse.scan(/\d{1,3}/).join(',').reverse}"
+    end
+
+    def pct_change(now, before)
+      return nil unless before.to_d.positive?
+      ((now.to_d - before.to_d) / before.to_d * 100).round
     end
 
     private
@@ -215,19 +227,8 @@ module SalesReport
       "<table style=\"border-collapse:collapse\" border=\"1\" cellpadding=\"4\"><tr>#{head}</tr>#{body}</table>"
     end
 
-    def money(v)
-      v = v.to_d.round
-      sign = v.negative? ? "−" : ""
-      "#{sign}$#{v.abs.to_i.to_s.reverse.scan(/\d{1,3}/).join(',').reverse}"
-    end
-
     def share(v, total)
       total.to_d.positive? ? "#{(v.to_d / total * 100).round}%" : ""
-    end
-
-    def pct_change(now, before)
-      return nil unless before.to_d.positive?
-      ((now.to_d - before.to_d) / before.to_d * 100).round
     end
   end
 end

@@ -4,6 +4,7 @@
 <% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
 <% checador_own = ChecadorBot.configured? %>
 <% paco_own = PacoBot.own_url.present? %>
+<% reportes_own = SalesReport::SlackMessage.url.present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
     <h2 class="ajustes-title">Avisos a Slack</h2>
@@ -65,6 +66,19 @@
         <small>En la app ROZ: <b>Interactivity &amp; Shortcuts</b> → Request URL <code><%= request.base_url %>/api/v1/slack/interactions</code></small>
       </label>
       <button type="submit" name="probar" value="roz" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>📊 Reportes <small>· ventas y utilidad</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if reportes_own %>"><%= reportes_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Al guardar el corte de salida de la tarde manda el reporte del día (ventas, utilidad, tickets, lo más vendido y la revisión del POS) y los domingos el resumen de la semana. Va a un canal privado: solo para dueños.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook del canal privado de reportes</span>
+        <input type="url" name="settings[reportes_webhook_url]" value="<%= @settings["reportes_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="reportes" class="slack-try">Guardar y probar</button>
     </article>
 
     <article class="slack-card">

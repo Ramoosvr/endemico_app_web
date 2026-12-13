@@ -10,7 +10,7 @@
       <%= link_to "Día siguiente →", reporte_diario_path(fecha: (@date + 1).iso8601), class: "gan-range" %>
       <%= link_to "Semana", reporte_diario_path(fecha: @date.iso8601, semana: 1), class: "gan-range #{"gan-range--active" if @weekly}" %>
     </div>
-    <%= button_to "Guardar en Drive ahora", reporte_diario_path(fecha: @date.iso8601), method: :post, class: "gan-range" %>
+    <%= button_to "Guardar en Drive y mandar a Slack", reporte_diario_path(fecha: @date.iso8601, slack: 1), method: :post, class: "gan-range" %>
   </section>
 
   <p class="rep-note">

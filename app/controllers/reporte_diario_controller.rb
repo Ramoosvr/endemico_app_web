@@ -13,11 +13,11 @@ class ReporteDiarioController < ApplicationController
   # "Guardar en Drive ahora": vuelve a generar ese día (reemplaza el Doc).
   def create
     date = parse_date(params[:fecha]) || Time.zone.today
-    result = SalesReport::Sender.deliver(date, reason: "manual (#{current_user.name})")
+    result = SalesReport::Sender.deliver(date, reason: "manual (#{current_user.name})", force_slack: params[:slack].present?)
     if result[:error]
-      redirect_to reporte_diario_path(fecha: date.iso8601), alert: "No se pudo guardar en Drive: #{result[:error]}"
+      redirect_to reporte_diario_path(fecha: date.iso8601), alert: "Hubo un problema: #{result[:error]}"
     else
-      redirect_to reporte_diario_path(fecha: date.iso8601), notice: "Reporte guardado en Drive."
+      redirect_to reporte_diario_path(fecha: date.iso8601), notice: [ ("Guardado en Drive." if result[:day]), ("Mandado a Slack." if result[:slack]) ].compact.join(" ").presence || "Listo."
     end
   end
 

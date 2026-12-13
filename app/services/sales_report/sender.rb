@@ -46,28 +46,53 @@ module SalesReport
                        .update_all(value: date.iso8601, updated_at: Time.current)
       return unless claimed == 1
       result = deliver(date, reason: reason)
-      # Si Google falló, se reintenta en el siguiente minuto del scheduler.
-      Setting.where(key: SENT_KEY).update_all(value: "") if result[:error]
+      # Si Google o Slack fallaron por algo pasajero, se reintenta en el
+      # siguiente minuto del scheduler (Slack no se repite si ya llegó).
+      Setting.where(key: SENT_KEY).update_all(value: "") if result[:retry] || result[:error].to_s.include?("Slack:")
       result
     end
 
-    # Arma y sube los reportes de ese día. Regresa { day:, week:, error: }.
-    def deliver(date, reason: "manual")
+    # Arma los reportes de ese día, los guarda en Drive y los manda al canal
+    # privado de Slack. Regresa { day:, week:, slack:, error: }; error solo
+    # cuando falló algo que vale la pena reintentar.
+    def deliver(date, reason: "manual", force_slack: false)
       reports = [ Builder.day(date) ]
       reports << Builder.week(date) if date.sunday?
       links = {}
-      error = nil
-      begin
-        reports.each_with_index do |r, i|
-          links[i.zero? ? :day : :week] = upload(r[:title], r[:html])
+      errors = []
+      retry_later = false
+      reports.each do |r|
+        begin
+          links[r[:kind]] = upload(r[:title], r[:html])
+        rescue Drive::Uploader::NotConnected, Drive::Uploader::MissingCredentials => e
+          errors << "Drive: #{e.message}"
+        rescue StandardError => e
+          errors << "Drive: #{e.class}: #{e.message}".truncate(300)
+          retry_later = true
         end
-      rescue StandardError => e
-        error = "#{e.class}: #{e.message}".truncate(300)
-        Rails.logger.error("[reporte] #{date}: #{error}")
       end
-      result = { at: Time.current.iso8601, date: date.iso8601, reason: reason, error: error }.merge(links)
+      slack = deliver_slack(date, reports, links, force: force_slack)
+      errors << "Slack: #{slack}" if slack.is_a?(String)
+      error = errors.uniq.presence&.join(" · ")
+      Rails.logger.error("[reporte] #{date}: #{error}") if error
+      result = { at: Time.current.iso8601, date: date.iso8601, reason: reason, error: error, retry: retry_later,
+                 slack: slack == true }.merge(links)
       Setting.set(RESULT_KEY, result.to_json)
       result
+    end
+
+    SLACK_SENT_KEY = "sales_report_slack_sent_on".freeze
+
+    # true si se mandó, nil si no hay canal o ya se había mandado, o el error.
+    def deliver_slack(date, reports, links, force: false)
+      return nil if SlackMessage.url.blank?
+      return nil if !force && Setting.find_by(key: SLACK_SENT_KEY)&.value == date.iso8601
+      reports.each do |r|
+        err = SlackMessage.deliver(r, doc_link: links[r[:kind]])
+        return err if err
+      end
+      Setting.set(SLACK_SENT_KEY, date.iso8601)
+      true
     end
 
     def last_result
