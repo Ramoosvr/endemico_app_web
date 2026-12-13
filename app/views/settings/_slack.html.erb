@@ -110,6 +110,17 @@
         <span class="slack-status<%= ' slack-status--on' if checador_own %>"><%= checador_own ? "Conectado" : "Sin conectar" %></span>
       </header>
       <p class="slack-card-text">Avisa cada entrada y salida de las baristas (con su turno, hora y si llegó tarde) y cuando se completa cada checklist de cafetería: abrir y cerrar mañana, abrir y cerrar tarde. Solo manda si tiene su propio link.</p>
+      <p class="slack-card-text">Y manda un resumen de quién llegó, a tiempo o tarde:</p>
+      <div class="slack-times">
+        <label class="slack-time">
+          <span>Mañana a las</span>
+          <input type="time" name="settings[vision_morning_report]" value="<%= @settings["vision_morning_report"] %>" aria-label="Resumen de la mañana">
+        </label>
+        <label class="slack-time">
+          <span>Tarde a las</span>
+          <input type="time" name="settings[vision_afternoon_report]" value="<%= @settings["vision_afternoon_report"] %>" aria-label="Resumen de la tarde">
+        </label>
+      </div>
       <label class="ajustes-field">
         <span>Link del webhook de Vision</span>
         <input type="url" name="settings[checador_webhook_url]" value="<%= @settings["checador_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">

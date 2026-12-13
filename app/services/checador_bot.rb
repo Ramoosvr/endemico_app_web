@@ -74,6 +74,62 @@ module ChecadorBot
     end
   end
 
+  # Resumen de llegadas a la hora de Ajustes (6:30 y 13:30): quién checó, a tiempo o tarde,
+  # y cómo va el checklist de abrir de ese turno.
+  REPORTS = {
+    "manana" => { time_key: "vision_morning_report", sent_key: "vision_manana_sent_on", abrir: "abrir_manana" },
+    "tarde"  => { time_key: "vision_afternoon_report", sent_key: "vision_tarde_sent_on", abrir: "abrir_tarde" }
+  }.freeze
+  # Si el POS estuvo apagado a la hora, aún manda dentro de esta ventana; después ya no.
+  REPORT_WINDOW = 3.hours
+
+  def report_time(shift, day)
+    h, m = Setting.get(REPORTS.fetch(shift)[:time_key]).to_s.split(":").map(&:to_i)
+    return nil if h.nil?
+    Time.zone.local(day.year, day.month, day.day, h, m.to_i)
+  end
+
+  # Lo llama el scheduler cada minuto (DailyStockReport.tick).
+  def tick(now: Time.zone.now)
+    return unless configured?
+    REPORTS.each do |shift, cfg|
+      at = report_time(shift, now.to_date)
+      next if at.nil? || now < at || now >= at + REPORT_WINDOW
+
+      today = now.to_date.iso8601
+      Setting.find_or_create_by!(key: cfg[:sent_key]) { |r| r.value = "" }
+      claimed = Setting.where(key: cfg[:sent_key]).where("value IS NULL OR value <> ?", today)
+                       .update_all(value: today, updated_at: Time.current)
+      next unless claimed == 1
+
+      error = SlackNotifier.post(arrivals_text(shift, now.to_date, at), url: url)
+      next unless error
+      Rails.logger.error("[vision] resumen #{shift}: #{error}")
+      Setting.where(key: cfg[:sent_key]).update_all(value: "") # reintenta en el siguiente minuto
+    end
+  rescue StandardError => e
+    Rails.logger.error("[vision] #{e.class}: #{e.message}")
+  end
+
+  def arrivals_text(shift, day, at = Time.zone.now)
+    turno = ProcessTask::SHIFTS[shift]
+    start = AttendancePunch.scheduled_start(shift, day)
+    entradas = AttendancePunch.includes(:barista).where(day: day, shift: shift, kind: "entrada")
+                              .chronological.to_a.uniq(&:barista_id)
+    lines = [ "👁️ *Llegadas · #{turno}* (entrada #{clock(start)}, tolerancia #{Setting.get(:late_tolerance_minutes)} min)" ]
+    if entradas.empty?
+      lines << "⚠️ Nadie ha checado entrada todavía (#{clock(at)})."
+    else
+      entradas.each do |p|
+        late = AttendancePunch.late_minutes(shift, p.punched_at)
+        lines << (late.positive? ? "🟡 #{p.barista.name} · #{clock(p.punched_at)} · #{duration(late)} tarde" : "🟢 #{p.barista.name} · #{clock(p.punched_at)} · a tiempo")
+      end
+    end
+    abrir = Processes::DayChecklist.new(REPORTS.dig(shift, :abrir), day)
+    lines << "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total}" if abrir.total.positive?
+    lines.join("\n")
+  end
+
   # Prueba desde Ajustes: lo de hoy hasta ahorita.
   def test_text(day = Date.current)
     lines = [ ":white_check_mark: Vision conectado. Aquí avisaré entradas, salidas y cuando se complete cada checklist de cafetería." ]
