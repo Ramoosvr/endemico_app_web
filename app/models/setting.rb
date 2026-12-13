@@ -44,6 +44,8 @@ class Setting < ApplicationRecord
     "shift_sunday_start"       => "10:00",
     "shift_sunday_end"         => "18:00",
     "vision_sunday_report"     => "10:30",
+    "vision_abrir_check"       => "true",
+    "vision_abrir_minutes"     => "60",
     "late_tolerance_minutes"   => "10"
   }.freeze
 
@@ -61,7 +63,9 @@ class Setting < ApplicationRecord
     "roz_reminder_hours"      => :integer,
     "usd_rate"                => :decimal,
     "shift_cutoff_hour"       => :integer,
-    "late_tolerance_minutes"  => :integer
+    "late_tolerance_minutes"  => :integer,
+    "vision_abrir_check"      => :boolean,
+    "vision_abrir_minutes"    => :integer
   }.freeze
 
   def self.get(key)
