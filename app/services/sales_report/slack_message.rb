@@ -9,7 +9,33 @@ module SalesReport
     def deliver(report, doc_link: nil)
       return nil if url.blank?
       text, blocks = build(report, doc_link: doc_link)
+      image = image_blocks(report, text, doc_link)
+      if image
+        error = SlackNotifier.post(text, url: url, blocks: image)
+        return nil if error.nil?
+        Rails.logger.error("[reporte] Slack no aceptó la imagen, mando la versión en texto: #{error}")
+      end
       SlackNotifier.post_with_fallback(text, blocks: blocks, url: url)
+    end
+
+    # Liga pública de la app (Slack baja la imagen de aquí).
+    def base_url = Setting.get("public_base_url").to_s.chomp("/")
+
+    # El tablero como imagen (tarjetas, gráfica, tabla, top y revisión).
+    # Se guarda como archivo del POS con liga firmada, igual que las fotos
+    # de tickets de Paco. nil si no se pudo dibujar: entonces va en texto.
+    def image_blocks(report, text, doc_link)
+      return nil unless base_url.start_with?("https://")
+      png = Chart.png(report)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(png), content_type: "image/png",
+                                                    filename: "#{report[:title].parameterize}.png")
+      image_url = Rails.application.routes.url_helpers.rails_blob_url(blob, disposition: "inline", host: base_url)
+      blocks = [ { type: "image", image_url: image_url, alt_text: text.truncate(1900) } ]
+      blocks << context("<#{doc_link}|Reporte completo en Drive>") if doc_link
+      blocks
+    rescue StandardError => e
+      Rails.logger.error("[reporte] no se pudo dibujar la imagen: #{e.class}: #{e.message}")
+      nil
     end
 
     def build(report, doc_link: nil)

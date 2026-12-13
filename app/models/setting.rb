@@ -51,7 +51,8 @@ class Setting < ApplicationRecord
     "sales_report_enabled"     => "true",
     "sales_report_fallback_hour" => "23",
     "sales_report_google_user_id" => "",
-    "reportes_webhook_url"     => ""
+    "reportes_webhook_url"     => "",
+    "public_base_url"          => "https://endemico-pos.fly.dev"
   }.freeze
 
   TYPED_KEYS = {

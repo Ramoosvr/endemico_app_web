@@ -53,8 +53,11 @@ class SettingsController < ApplicationController
   def send_reportes_test
     url = SalesReport::SlackMessage.url
     return [ "Falta el link del webhook de reportes", nil ] if url.blank?
-    text, blocks = SalesReport::SlackMessage.build(SalesReport::Builder.day(Time.zone.today))
-    error = SlackNotifier.post_with_fallback("Prueba · #{text}", blocks: blocks, url: url)
+    report = SalesReport::Builder.day(Time.zone.today)
+    text, blocks = SalesReport::SlackMessage.build(report)
+    image = SalesReport::SlackMessage.image_blocks(report, text, nil)
+    error = image && SlackNotifier.post("Prueba · #{text}", url: url, blocks: image)
+    error = SlackNotifier.post_with_fallback("Prueba · #{text}", blocks: blocks, url: url) if image.nil? || error
     [ error, "Mandé el reporte de hoy (hasta ahorita) al canal de reportes." ]
   end
 
