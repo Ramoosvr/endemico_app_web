@@ -35,6 +35,8 @@ class CashCount < ApplicationRecord
   before_save :prepend_stock_reason
   validate :stock_cuadra
   after_create :adjust_stock_to_count
+  # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
+  after_create_commit -> { SalesReport::Sender.after_cierre(self) }
 
   # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
   def self.stock_count_items

@@ -47,7 +47,10 @@ class Setting < ApplicationRecord
     "vision_sunday_report"     => "10:30",
     "vision_abrir_check"       => "true",
     "vision_abrir_minutes"     => "60",
-    "late_tolerance_minutes"   => "10"
+    "late_tolerance_minutes"   => "10",
+    "sales_report_enabled"     => "true",
+    "sales_report_fallback_hour" => "23",
+    "sales_report_google_user_id" => ""
   }.freeze
 
   TYPED_KEYS = {
@@ -66,7 +69,9 @@ class Setting < ApplicationRecord
     "shift_cutoff_hour"       => :integer,
     "late_tolerance_minutes"  => :integer,
     "vision_abrir_check"      => :boolean,
-    "vision_abrir_minutes"    => :integer
+    "vision_abrir_minutes"    => :integer,
+    "sales_report_enabled"    => :boolean,
+    "sales_report_fallback_hour" => :integer
   }.freeze
 
   def self.get(key)

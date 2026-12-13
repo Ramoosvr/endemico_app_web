@@ -10,6 +10,7 @@
         <%= link_to label, ganancias_path(rango: key),
               class: "gan-range #{"gan-range--active" if @range == key || (key == "todo" && @range.nil? && @from.nil? && @to.nil?)}" %>
       <% end %>
+      <%= link_to "Reporte diario", reporte_diario_path, class: "gan-range" %>
     </div>
     <%= form_with url: ganancias_path, method: :get, local: true, class: "rep-filters-form" do %>
       <label class="rep-filter">
