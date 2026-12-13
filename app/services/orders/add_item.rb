@@ -34,6 +34,8 @@ module Orders
                                .where(option_groups: { active: true }, active: true, available: true)
                                .where.not(option_groups: { selection_mode: "counter" })
                                .includes(:option_group).order(:position, :id).to_a
+      sold_out = choices.find { |c| !c.available }
+      raise Invalid, "#{sold_out.option_group.name}: #{sold_out.name} está agotado." if sold_out
 
       unpicked = @product.option_groups.select { |g| g.active && g.must_pick? }
                          .find { |g| choices.none? { |c| c.option_group_id == g.id } }

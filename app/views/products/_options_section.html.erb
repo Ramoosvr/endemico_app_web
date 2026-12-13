@@ -64,7 +64,7 @@
                     </label>
                     <label class="ochoice-avail" title="Desmárcalo cuando se acabe: se ve como agotado y no se puede elegir">
                       <%= cf.hidden_field :available, value: "0" %>
-                      <%= cf.check_box :available, {}, "1", nil %>
+                      <%= cf.check_box :available, { checked: cf.object.manually_available? }, "1", nil %>
                       <span>hay</span>
                     </label>
                     <label class="ochoice-del" title="Borrar al guardar">
