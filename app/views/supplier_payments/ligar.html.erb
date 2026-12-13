@@ -1,0 +1,41 @@
+<% content_for :title, "Ligar entradas · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Ligar entradas", active: :proveedores, zone: (admin? ? :backoffice : :frontoffice) %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>$<%= number_with_delimiter(format("%.2f", @payment.amount)) %> a <%= @payment.supplier %></h2>
+      <p>Pagó <%= @payment.user&.name || "—" %> · <%= @payment.paid_with_label %> · <%= @payment.created_at.in_time_zone.strftime("%d/%m %H:%M") %>. Marca lo que llegó y cubre este pago. Paco avisa en Slack cómo quedó.</p>
+    </section>
+
+    <% render_entry = lambda do |e, checked| %>
+      <label class="prov-entrada">
+        <input type="checkbox" name="entrada_ids[]" value="<%= e.id %>" <%= "checked" if checked %>>
+        <span><%= e.entrada_label %> · <%= e.supplier %> · <%= e.created_at.in_time_zone.strftime("%d/%m %H:%M") %></span>
+        <strong>$<%= number_with_delimiter(format("%.2f", e.cost.to_d)) %></strong>
+      </label>
+    <% end %>
+
+    <%= form_with url: ligar_pago_path(@payment), method: :post, local: true, class: "insumo-form prov-form" do %>
+      <div class="prov-entradas-list">
+        <% (@linked + @same).each { |e| render_entry.call(e, @linked.include?(e)) } %>
+        <% if @linked.empty? && @same.empty? %>
+          <p class="prov-entradas-empty">No hay entradas sin pagar de <%= @payment.supplier %> en los últimos 14 días.</p>
+        <% end %>
+      </div>
+      <% if @others.any? %>
+        <details class="prov-others">
+          <summary>Entradas sin pagar de otros proveedores (<%= @others.size %>)</summary>
+          <div class="prov-entradas-list">
+            <% @others.each { |e| render_entry.call(e, false) } %>
+          </div>
+        </details>
+      <% end %>
+      <div class="insumo-form-actions">
+        <%= link_to "Cancelar", proveedores_path, class: "insumo-btn" %>
+        <button type="submit" class="insumo-submit" data-turbo-submits-with="Guardando…">Guardar</button>
+      </div>
+    <% end %>
+  </div>
+</div>

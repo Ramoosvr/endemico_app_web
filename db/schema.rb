@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_100000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -210,10 +210,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "unit_cost", precision: 16, scale: 6
+    t.decimal "cost", precision: 10, scale: 2
+    t.string "supplier"
+    t.integer "supplier_payment_id"
+    t.string "price_review"
+    t.datetime "price_reviewed_at"
+    t.integer "price_reviewed_by_id"
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
     t.index ["order_id"], name: "index_inventory_movements_on_order_id"
     t.index ["order_item_id"], name: "index_inventory_movements_on_order_item_id"
+    t.index ["supplier_payment_id"], name: "index_inventory_movements_on_supplier_payment_id"
     t.index ["user_id"], name: "index_inventory_movements_on_user_id"
   end
 

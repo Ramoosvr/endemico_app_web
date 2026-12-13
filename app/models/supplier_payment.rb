@@ -13,6 +13,11 @@ class SupplierPayment < ApplicationRecord
 
   belongs_to :user
   has_one_attached :photo
+  # Las entradas de "Llegó mercancía" que cubre este pago (bot Paco).
+  has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
+
+  # Diferencia permitida para decir que cuadra (redondeos).
+  TOLERANCE = 1
 
   validate :required_fields
   validate :photo_is_image
@@ -32,6 +37,65 @@ class SupplierPayment < ApplicationRecord
 
   def from_envelopes?
     paid_with == "sobres"
+  end
+
+  def entradas_total
+    entradas.sum { |e| e.cost.to_d }
+  end
+
+  # "4 pza Chocolatín, 6 pza Concha"
+  def entradas_summary
+    entradas.includes(:ingredient).sort_by(&:created_at).map(&:entrada_label).join(", ")
+  end
+
+  # Lo pagado menos lo que costaron las entradas ligadas: + sobra, − falta.
+  def balance
+    amount.to_d - entradas_total
+  end
+
+  # :cuadra, :sobra (se pagó más de lo que llegó), :falta (llegó más de lo
+  # que se pagó) o :sin_entradas.
+  def balance_status
+    return :sin_entradas if entradas.empty?
+    return :cuadra if balance.abs <= TOLERANCE
+    balance.positive? ? :sobra : :falta
+  end
+
+  def supplier_key = self.class.normalize(supplier)
+
+  # "fresko" == "Fresko " == "FRÉSKO": para comparar proveedores escritos a mano.
+  def self.normalize(name)
+    I18n.transliterate(name.to_s).downcase.squish
+  end
+
+  # Proveedores que se pagan después (Ajustes → Slack → Paco): no salen en
+  # el recordatorio del cierre.
+  def self.credit_suppliers
+    Setting.get(:paco_credit_suppliers).to_s.split(/[,\n]/).map { |n| normalize(n) }.reject(&:blank?).to_set
+  end
+
+  def self.credit?(name) = credit_suppliers.include?(normalize(name))
+
+  # Para sugerir al escribir: tiendas de Matriz y proveedores ya usados.
+  def self.supplier_suggestions
+    (Ingredient.active.where.not(supplier: [ nil, "" ]).distinct.pluck(:supplier).map(&:strip) + known_suppliers)
+      .reject { |s| StockAlert::NO_STORE.include?(s.downcase) }
+      .uniq { |s| normalize(s) }
+  end
+
+  # Pagos recientes que todavía no se completan (se pagó más de lo que ha
+  # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
+  def self.open_payments(since: 14.days.ago)
+    where(created_at: since..).recent.includes(:user, :entradas).select { |p| p.balance > TOLERANCE }
+  end
+
+  # "$850 a Fresko, Ana, hoy"
+  def open_label
+    day = created_at.to_date
+    when_txt = day == Date.current ? "hoy" : (day == Date.yesterday ? "ayer" : created_at.in_time_zone.strftime("%d/%m"))
+    paid = "$#{ActiveSupport::NumberHelper.number_to_delimited(format('%.2f', amount))}"
+    left = entradas.any? ? " (quedan $#{ActiveSupport::NumberHelper.number_to_delimited(format('%.2f', balance))})" : ""
+    "#{paid} a #{supplier}, #{user&.name || 'alguien'}, #{when_txt}#{left}"
   end
 
   private

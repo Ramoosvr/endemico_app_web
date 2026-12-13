@@ -1,0 +1,66 @@
+<% content_for :title, "Diferencias de precio · Endémico" %>
+<% money = ->(x) { "$#{number_with_delimiter(format('%.2f', x.to_d.abs))}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Diferencias de precio", active: :entradas, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>Lo que llegó a otro precio que Matriz</h2>
+      <p>Ganancias usa el costo de Matriz. Si se pagó más caro, la utilidad real es menor por esa diferencia; si se pagó más barato, es mayor. Concilia cada una: <strong>Fue de una vez</strong> (se queda como gasto de más o de menos) o <strong>Actualizar Matriz</strong> (el precio cambió; queda pendiente hasta que Matriz traiga el precio nuevo). Esto no se manda a Slack.</p>
+      <p class="dif-periods">
+        <% EntradasController::DIFF_PERIODS.each do |d| %>
+          <%= link_to "Últimos #{d} días", diferencias_entradas_path(dias: d), class: "prov-method-option#{' dif-period--on' if d == @days}" %>
+        <% end %>
+      </p>
+    </section>
+
+    <div class="dif-summary">
+      <div><span>Se pagó de más</span><strong class="gan-neg"><%= money.call(@more) %></strong></div>
+      <div><span>Se pagó de menos</span><strong class="gan-pos"><%= money.call(@less) %></strong></div>
+      <div><span>Efecto en la utilidad</span><strong class="<%= (@more + @less).positive? ? 'gan-neg' : 'gan-pos' %>"><%= (@more + @less).positive? ? "−" : "+" %><%= money.call(@more + @less) %></strong></div>
+      <div><span>Por conciliar</span><strong><%= @pending %></strong></div>
+    </div>
+
+    <% if @entries.empty? %>
+      <p class="pos-empty">En este periodo todo llegó al precio de Matriz (o las entradas no tienen costo).</p>
+    <% else %>
+      <table class="pruebas-table">
+        <thead>
+          <tr><th>Fecha</th><th>Insumo</th><th>Proveedor</th><th class="rep-right">Matriz</th><th class="rep-right">Se pagó</th><th class="rep-right">Diferencia</th><th>Conciliación</th></tr>
+        </thead>
+        <tbody>
+          <% @entries.each do |e| %>
+            <tr>
+              <td><%= e.created_at.in_time_zone.strftime("%d/%m %H:%M") %><br><small><%= e.user&.name %></small></td>
+              <td><%= e.entrada_label %></td>
+              <td><%= e.supplier %><% if e.other_supplier? %><br><small class="gan-neg">No es la tienda de siempre (<%= StockAlert.tienda(e.ingredient) %>)</small><% end %></td>
+              <td class="rep-right"><%= money.call(e.matriz_cost) %></td>
+              <td class="rep-right"><%= money.call(e.cost) %></td>
+              <td class="rep-right <%= e.price_diff.positive? ? 'gan-neg' : 'gan-pos' %>"><%= e.price_diff.positive? ? "+" : "−" %><%= money.call(e.price_diff) %><br><small><%= e.price_diff_pct.abs %>%</small></td>
+              <td>
+                <% if e.price_review %>
+                  <strong><%= InventoryMovement::PRICE_REVIEWS[e.price_review] %></strong>
+                  <% if e.price_review == "actualizar_matriz" %>
+                    <br><small><%= e.matriz_updated? ? "✅ Matriz ya tiene el precio nuevo" : "⏳ Falta cambiarlo en Matriz" %></small>
+                  <% end %>
+                  <br><small><%= e.price_reviewed_by&.name %> · <%= e.price_reviewed_at&.in_time_zone&.strftime("%d/%m") %></small>
+                  <%= button_to "Deshacer", conciliar_precio_entrada_path(e), params: { review: "deshacer", dias: @days }, class: "insumo-btn" %>
+                <% else %>
+                  <div class="dif-actions">
+                    <% InventoryMovement::PRICE_REVIEWS.each do |key, label| %>
+                      <%= button_to label, conciliar_precio_entrada_path(e), params: { review: key, dias: @days }, class: "insumo-btn" %>
+                    <% end %>
+                  </div>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </div>
+</div>

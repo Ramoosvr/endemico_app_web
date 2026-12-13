@@ -36,6 +36,7 @@ class CashCountsController < ApplicationController
     @cash_count = current_user.cash_counts.build(cash_count_params)
     @cash_count.counted_stock = params.fetch(:stock_count, {}).permit(*CashCount::STOCK_COUNT_CODES).to_h
     if @cash_count.save
+      PacoBot.cierre_saved(@cash_count) # recuerda la mercancía del turno sin pago
       redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}. Código: #{@cash_count.code}.#{' Se guardó con diferencia.' unless @cash_count.cuadra?}"
     else
       @kind  = @cash_count.kind
@@ -52,6 +53,7 @@ class CashCountsController < ApplicationController
     @week = EnvelopeWeek.current
     @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
     @stock_items = CashCount.stock_count_items
+    @unpaid_entradas = CashCount::SHIFTS.to_h { |sh| [ sh, PacoBot.unpaid_in_shift(Date.current, sh) ] }
   end
 
   def set_cash_count
