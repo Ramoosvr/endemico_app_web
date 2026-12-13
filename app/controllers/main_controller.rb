@@ -1,7 +1,7 @@
 class MainController < ApplicationController
   FEATURED_LIMIT = 50
 
-  BEBIDA_SUBKIND_ORDER = %w[cafe_negro cafe_con_leche chai_caliente chai_frio frios frappes tes refrescos otro].freeze
+  BEBIDA_SUBKIND_ORDER = %w[cafe_negro cafe_con_leche chai_caliente chai_frio frios frappes tes refreshers refrescos otro].freeze
 
   def index
     @order = current_order

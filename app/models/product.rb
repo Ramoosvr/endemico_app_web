@@ -3,7 +3,7 @@ class Product < ApplicationRecord
   KINDS = %w[bebida comida postre].freeze
 
   SUBKINDS = {
-    "bebida" => %w[cafe_negro cafe_con_leche chai_caliente chai_frio frios frappes tes refrescos otro],
+    "bebida" => %w[cafe_negro cafe_con_leche chai_caliente chai_frio frios frappes tes refreshers refrescos otro],
     "comida" => %w[otro],
     "postre" => %w[otro]
   }.freeze
@@ -16,6 +16,7 @@ class Product < ApplicationRecord
     "frios"          => "Fríos",
     "frappes"        => "Frappés",
     "tes"            => "Tés y tisanas",
+    "refreshers"     => "Refreshers",
     "refrescos"      => "Refrescos",
     "otro"           => "Otro"
   }.freeze
