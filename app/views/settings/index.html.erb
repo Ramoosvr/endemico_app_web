@@ -7,6 +7,8 @@
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <%= form_with url: ajustes_path, method: :patch, local: true, class: "ajustes-form" do %>
+    <%# Enter en cualquier campo solo guarda (no manda pruebas a Slack). %>
+    <button type="submit" class="ajustes-default-submit" tabindex="-1" aria-hidden="true">Guardar</button>
 
     <section class="ajustes-group ajustes-group--operacion">
       <header class="ajustes-head">
@@ -105,65 +107,19 @@
       </div>
     </section>
 
-    <section class="ajustes-group ajustes-group--proveedor" id="slack">
+    <section class="ajustes-group ajustes-group--proveedor">
       <header class="ajustes-head">
-        <h2 class="ajustes-title">Inventario y avisos a Slack</h2>
-        <p class="ajustes-hint">Manda un mensaje cuando un insumo llega a su mínimo o se acaba: de qué tienda es y cuánto pedir (lo que se usa en <%= @settings["coverage_days"] %> días, según las ventas de las últimas 4 semanas). También avisa cuando quedan <%= StockAlert::BATCH_LOW %> o menos sandwiches. Guarda primero y luego usa "Mandar prueba" (abajo).</p>
+        <h2 class="ajustes-title">Inventario</h2>
+        <p class="ajustes-hint">Los insumos nuevos, nombres, unidades, precios y tiendas siempre vienen de Matriz.</p>
       </header>
-
-      <div class="ajustes-grid">
-        <label class="ajustes-field ajustes-field--toggle">
-          <input type="hidden" name="settings[matriz_inventario]" value="false">
-          <input type="checkbox" name="settings[matriz_inventario]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["matriz_inventario"]) %>>
-          <span>Tomar conteos de stock escritos en Matriz (apagado: el stock se corrige solo en el POS). Los insumos nuevos, nombres, unidades, precios y tiendas siempre vienen de Matriz.</span>
-        </label>
-        <label class="ajustes-field">
-          <span>URL del webhook de Slack</span>
-          <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="https://hooks.slack.com/services/...">
-        </label>
-        <label class="ajustes-field">
-          <span>Bot Token de Slack (para que @stockbot conteste)</span>
-          <input type="password" name="settings[slack_bot_token]" value="<%= @settings["slack_bot_token"] %>" placeholder="xoxb-..." autocomplete="off">
-        </label>
-        <label class="ajustes-field ajustes-field--toggle">
-          <input type="hidden" name="settings[daily_report_enabled]" value="false">
-          <input type="checkbox" name="settings[daily_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["daily_report_enabled"]) %>>
-          <span>metribot: mandar cada mañana el estimado de stock del día</span>
-        </label>
-        <label class="ajustes-field">
-          <span>Hora de metribot (hora de la tienda)</span>
-          <select name="settings[daily_report_hour]">
-            <% (5..12).each do |h| %>
-              <option value="<%= h %>" <%= "selected" if @settings["daily_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
-            <% end %>
-          </select>
-        </label>
-        <label class="ajustes-field ajustes-field--toggle">
-          <input type="hidden" name="settings[afternoon_report_enabled]" value="false">
-          <input type="checkbox" name="settings[afternoon_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["afternoon_report_enabled"]) %>>
-          <span>metribot: mandar también el estimado para el turno de la tarde</span>
-        </label>
-        <label class="ajustes-field">
-          <span>Hora del estimado de la tarde</span>
-          <select name="settings[afternoon_report_hour]">
-            <% (11..15).each do |h| %>
-              <option value="<%= h %>" <%= "selected" if @settings["afternoon_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
-            <% end %>
-          </select>
-          <small>Usa la misma métrica que el de la mañana, pero solo con lo que se gasta de 14:00 en adelante, y lo compara con el stock que queda a esa hora.</small>
-        </label>
-        <label class="ajustes-field">
-          <span>Webhook de metribot (opcional)</span>
-          <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="https://hooks.slack.com/services/... (vacío = usa el de stockbot)">
-          <small>Con su propio webhook el estimado llega firmado como "metribot".</small>
-        </label>
-        <label class="ajustes-field">
-          <span>Signing Secret de Slack</span>
-          <input type="password" name="settings[slack_signing_secret]" value="<%= @settings["slack_signing_secret"] %>" placeholder="de Basic Information → App Credentials" autocomplete="off">
-          <small>Request URL para Event Subscriptions: <code><%= request.base_url %>/api/v1/slack/events</code> · Contesta con el Agente de IA (actívalo abajo).</small>
-        </label>
-      </div>
+      <label class="ajustes-field ajustes-field--toggle">
+        <input type="hidden" name="settings[matriz_inventario]" value="false">
+        <input type="checkbox" name="settings[matriz_inventario]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["matriz_inventario"]) %>>
+        <span>Tomar conteos de stock escritos en Matriz (apagado: el stock se corrige solo en el POS)</span>
+      </label>
     </section>
+
+    <%= render "settings/slack" %>
 
     <section class="ajustes-group ajustes-group--agente">
       <header class="ajustes-head">
@@ -279,12 +235,4 @@
     <% end %>
   </section>
 
-  <div class="ajustes-actions-row">
-    <div class="ajustes-actions">
-      <small>Slack: manda un mensaje de prueba con los insumos que ya están bajo el mínimo.</small>
-      <%= button_to "Mandar prueba a Slack", ajustes_slack_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
-      <%= button_to "Mandar estimado de hoy (metribot)", ajustes_daily_report_test_path, method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
-      <%= button_to "Mandar estimado de la tarde", ajustes_daily_report_test_path(turno: "tarde"), method: :post, class: "ajustes-submit", form: { style: "display:inline" } %>
-    </div>
-  </div>
 </div>

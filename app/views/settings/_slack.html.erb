@@ -1,0 +1,87 @@
+<%# Avisos a Slack: una tarjeta por aviso, con su canal y su botón de prueba. %>
+<% minimos_ok = SlackNotifier.configured? %>
+<% estimado_propio = @settings["metribot_webhook_url"].to_s.start_with?(SlackNotifier::HOST_PREFIX) %>
+<section class="ajustes-group ajustes-group--slack" id="slack">
+  <header class="ajustes-head">
+    <h2 class="ajustes-title">Avisos a Slack</h2>
+  </header>
+
+  <details class="slack-help">
+    <summary>¿Cómo conecto un canal?</summary>
+    <ol>
+      <li>Entra a <a href="https://api.slack.com/apps" target="_blank" rel="noopener">api.slack.com/apps</a> → <b>Create an App</b> → <b>Pick features</b>.</li>
+      <li>Ponle nombre, elige el workspace de Endémico y entra a <b>Incoming Webhooks</b> (actívalo).</li>
+      <li><b>Add New Webhook</b> → elige el canal → copia el link (empieza con <code>https://hooks.slack.com/</code>).</li>
+      <li>Pégalo en su bot aquí abajo y aprieta <b>Guardar y probar</b>. Haz una app para cada bot (stockbot y metribot) para que cada uno llegue con su nombre.</li>
+    </ol>
+  </details>
+
+  <div class="slack-cards">
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>🔔 stockbot <small>· aviso de mínimos</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if minimos_ok %>"><%= minimos_ok ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Llega cuando un insumo baja a su mínimo o se acaba, con la tienda y cuánto pedir. También avisa cuando quedan <%= StockAlert::BATCH_LOW %> sándwiches preparados.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook de stockbot</span>
+        <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="minimos" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>📦 metribot <small>· estimado del día</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if minimos_ok || estimado_propio %>"><%= minimos_ok || estimado_propio ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Una tabla con lo que hay que comprar o preparar. Si lo dejas vacío, llega por el webhook de stockbot.</p>
+      <div class="slack-times">
+        <label class="slack-time">
+          <input type="hidden" name="settings[daily_report_enabled]" value="false">
+          <input type="checkbox" name="settings[daily_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["daily_report_enabled"]) %>>
+          <span>Mañana a las</span>
+          <select name="settings[daily_report_hour]" aria-label="Hora del estimado de la mañana">
+            <% (5..12).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["daily_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
+            <% end %>
+          </select>
+        </label>
+        <label class="slack-time">
+          <input type="hidden" name="settings[afternoon_report_enabled]" value="false">
+          <input type="checkbox" name="settings[afternoon_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["afternoon_report_enabled"]) %>>
+          <span>Tarde a las</span>
+          <select name="settings[afternoon_report_hour]" aria-label="Hora del estimado de la tarde">
+            <% (11..15).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["afternoon_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
+            <% end %>
+          </select>
+        </label>
+      </div>
+      <label class="ajustes-field">
+        <span>Link del webhook de metribot</span>
+        <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <div class="slack-tries">
+        <button type="submit" name="probar" value="manana" class="slack-try">Guardar y probar mañana</button>
+        <button type="submit" name="probar" value="tarde" class="slack-try slack-try--ghost">Probar tarde</button>
+      </div>
+    </article>
+  </div>
+
+  <details class="slack-help slack-advanced">
+    <summary>Avanzado: que @stockbot conteste preguntas en Slack</summary>
+    <p class="slack-card-text">Solo si quieres etiquetar al bot en Slack para preguntarle cosas del POS. Usa el Agente de IA (actívalo abajo). Los avisos funcionan sin esto.</p>
+    <div class="ajustes-grid ajustes-grid--2">
+      <label class="ajustes-field">
+        <span>Bot Token (xoxb-…)</span>
+        <input type="password" name="settings[slack_bot_token]" value="<%= @settings["slack_bot_token"] %>" placeholder="xoxb-..." autocomplete="off">
+      </label>
+      <label class="ajustes-field">
+        <span>Signing Secret</span>
+        <input type="password" name="settings[slack_signing_secret]" value="<%= @settings["slack_signing_secret"] %>" placeholder="Basic Information → App Credentials" autocomplete="off">
+        <small>Request URL para Event Subscriptions: <code><%= request.base_url %>/api/v1/slack/events</code></small>
+      </label>
+    </div>
+  </details>
+</section>
