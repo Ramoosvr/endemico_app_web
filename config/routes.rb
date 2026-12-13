@@ -138,6 +138,8 @@ Rails.application.routes.draw do
 
   get "reportes" => "reportes#index", as: :reportes
   get "ganancias" => "ganancias#index", as: :ganancias
+  get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario
+  post "reporte-diario" => "reporte_diario#create"
   get "metricas"  => "metricas#index",  as: :metricas
 
   get "analisis"                 => "analisis#index",          as: :analisis
