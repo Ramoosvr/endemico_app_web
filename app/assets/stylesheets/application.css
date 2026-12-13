@@ -3488,7 +3488,9 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   padding: 6px 10px;
 }
 .slack-time input[type="checkbox"] { accent-color: var(--terracotta); width: 18px; height: 18px; }
-.slack-time select {
+.slack-time input[type="number"] { width: 64px; }
+.slack-time select,
+.slack-time input[type="number"] {
   padding: 6px 8px;
   border: 1px solid rgba(59, 36, 21, .15);
   border-radius: 6px;

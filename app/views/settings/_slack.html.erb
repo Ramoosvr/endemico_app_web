@@ -139,6 +139,16 @@
           <input type="time" name="settings[vision_sunday_report]" value="<%= @settings["vision_sunday_report"] %>" aria-label="Resumen del domingo">
         </label>
       </div>
+      <p class="slack-card-text">Y revisa que "Abrir mañana" y "Abrir tarde" estén completos; si no, avisa qué tareas faltan:</p>
+      <div class="slack-times">
+        <label class="slack-time">
+          <input type="hidden" name="settings[vision_abrir_check]" value="false">
+          <input type="checkbox" name="settings[vision_abrir_check]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["vision_abrir_check"]) %>>
+          <span>Revisar</span>
+          <input type="number" min="10" max="240" step="5" name="settings[vision_abrir_minutes]" value="<%= @settings["vision_abrir_minutes"] %>" aria-label="Minutos después de la entrada">
+          <span>min después de la entrada</span>
+        </label>
+      </div>
       <label class="ajustes-field">
         <span>Link del webhook de Vision</span>
         <input type="url" name="settings[checador_webhook_url]" value="<%= @settings["checador_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
