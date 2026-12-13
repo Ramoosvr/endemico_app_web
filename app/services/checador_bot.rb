@@ -1,0 +1,105 @@
+# Vision: bot del canal #checador (Ajustes → Slack → Vision):
+#   - cada entrada y salida de las baristas (Face ID), con turno, hora y si llegó tarde;
+#   - cada checklist de Procesos cafetería en cuanto se completa (abrir/cerrar mañana y tarde).
+# Solo manda si tiene su propio webhook: nunca cae al canal de Edna.
+# Nunca bloquea una checada ni un checklist: se manda en segundo plano y los errores solo se registran.
+module ChecadorBot
+  URL_KEY = "checador_webhook_url".freeze
+  # Checklists ya avisados hoy, para no repetir si alguien desmarca y vuelve a marcar.
+  STATE_KEY = "checador_state".freeze
+
+  module_function
+
+  def url = SlackNotifier.own_url(URL_KEY)
+  def configured? = url.present?
+
+  # Después de una checada (Attendance::Punch::Result).
+  def punch(result)
+    return unless configured?
+    SlackNotifier.post_later(punch_text(result), url: url)
+  rescue StandardError => e
+    Rails.logger.error("[checador] #{e.class}: #{e.message}")
+  end
+
+  def punch_text(result)
+    p = result.punch
+    name = "*#{p.barista.name}*"
+    turno = ProcessTask::SHIFTS[p.shift]
+    hora = clock(p.punched_at)
+    if p.kind == "entrada"
+      late = AttendancePunch.late_minutes(p.shift, p.punched_at)
+      extra = []
+      extra << "⏱️ #{duration(late)} tarde" if late.positive?
+      extra << "responsable del turno" if result.lead_assigned
+      "🟢 #{name} entró · #{turno} · #{hora}#{extra.any? ? " · #{extra.join(' · ')}" : ''}"
+    else
+      entrada = AttendancePunch.where(barista_id: p.barista_id, day: p.day, kind: "entrada")
+                               .where(punched_at: ...p.punched_at).order(:punched_at).last
+      worked = entrada ? " · trabajó #{duration(((p.punched_at - entrada.punched_at) / 60).floor)}" : ""
+      "🔴 #{name} salió · #{turno} · #{hora}#{worked}"
+    end
+  end
+
+  # Después de marcar una tarea: si con eso el checklist quedó completo, avisa una vez al día.
+  def checklist_progress(checklist, day: Date.current, at: Time.current)
+    return unless configured?
+    state = Processes::DayChecklist.new(checklist, day)
+    return unless state.complete?
+    return unless mark_sent(checklist, day)
+
+    SlackNotifier.post_later(checklist_text(state, at), url: url)
+  rescue StandardError => e
+    Rails.logger.error("[checador] #{e.class}: #{e.message}")
+  end
+
+  def checklist_text(state, at)
+    lead = ShiftLead.includes(:barista).find_by(day: state.day, shift: state.shift)&.barista&.name
+    notes = state.checks.values.count { |c| c.note.present? }
+    parts = [ "✅ *#{state.label}* completo · #{clock(at)}", "#{state.total} de #{state.total} tareas" ]
+    parts << "responsable: #{lead}" if lead
+    parts << "📝 #{notes} #{notes == 1 ? 'observación' : 'observaciones'}" if notes.positive?
+    parts.join(" · ")
+  end
+
+  # true solo la primera vez que se avisa ese checklist ese día.
+  def mark_sent(checklist, day)
+    Setting.transaction do
+      rec = Setting.lock.find_or_create_by!(key: STATE_KEY) { |s| s.value = "{}" }
+      st = (JSON.parse(rec.value.presence || "{}") rescue {})
+      sent = st.is_a?(Hash) ? Array(st[day.iso8601]) : []
+      next false if sent.include?(checklist)
+
+      rec.update!(value: { day.iso8601 => sent + [ checklist ] }.to_json)
+      true
+    end
+  end
+
+  # Prueba desde Ajustes: lo de hoy hasta ahorita.
+  def test_text(day = Date.current)
+    lines = [ ":white_check_mark: Vision conectado. Aquí avisaré entradas, salidas y cuando se complete cada checklist de cafetería." ]
+    punches = AttendancePunch.includes(:barista).where(day: day).chronological.to_a
+    if punches.any?
+      lines << "\n*Checadas de hoy*"
+      punches.each do |p|
+        lines << "#{p.kind == 'entrada' ? '🟢' : '🔴'} #{p.barista.name} · #{p.kind} · #{ProcessTask::SHIFTS[p.shift]} · #{clock(p.punched_at)}"
+      end
+    else
+      lines << "\nHoy nadie ha checado todavía."
+    end
+    summary = Processes::DayChecklist.summary(day)[day]
+    lines << "\n*Procesos de hoy*"
+    ProcessTask::CHECKLISTS.each do |key, v|
+      st = summary[key]
+      lines << "#{st[:percent] == 100 ? '✅' : '◻️'} #{v[:label]}: #{st[:done]} de #{st[:total]}"
+    end
+    lines.join("\n")
+  end
+
+  def clock(time) = time.in_time_zone.strftime("%-l:%M %p").sub("AM", "am").sub("PM", "pm")
+
+  def duration(minutes)
+    h, m = minutes.to_i.divmod(60)
+    return "#{m} min" if h.zero?
+    m.zero? ? "#{h} h" : "#{h} h #{m} min"
+  end
+end

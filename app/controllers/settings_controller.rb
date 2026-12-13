@@ -19,6 +19,7 @@ class SettingsController < ApplicationController
       case params[:probar]
       when "minimos" then send_slack_test
       when "roz" then send_roz_test
+      when "checador" then send_checador_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
     if error
@@ -65,6 +66,11 @@ class SettingsController < ApplicationController
     url = SlackNotifier.roz_url
     error = payload ? SlackNotifier.post_with_fallback(payload[:text], blocks: payload[:blocks], url: url) : SlackNotifier.post("#{intro}\n\nHoy todavía no llega mercancía.", url: url)
     [ error, "Prueba de ROZ enviada a Slack: revisa el canal." ]
+  end
+
+  def send_checador_test
+    return [ "falta pegar el link del webhook de Vision", nil ] unless ChecadorBot.configured?
+    [ SlackNotifier.post(ChecadorBot.test_text, url: ChecadorBot.url), "Prueba de Vision enviada a Slack: revisa el canal." ]
   end
 
   def send_daily_report_test(tarde)

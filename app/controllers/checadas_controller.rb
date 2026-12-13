@@ -38,6 +38,7 @@ class ChecadasController < ApplicationController
 
     passkey.update!(sign_count: credential.sign_count, last_used_at: Time.current)
     result = Attendance::Punch.call(barista: passkey.barista, passkey: passkey)
+    ChecadorBot.punch(result)
     rec = result.punch
     render json: {
       name: passkey.barista.name,
