@@ -1,0 +1,39 @@
+<% content_for :title, "Lista del conteo · Endémico" %>
+<% c = Almacen::Counting %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Lista del conteo", active: :procesos_almacen, zone: :frontoffice %>
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+
+  <section class="alm alm--list">
+    <header class="alm-list-head">
+      <p class="alm-list-sub"><strong><%= @daily %></strong> insumos en el conteo diario. El domingo se cuentan todos.
+        Embotellados y postres van en el corte de caja. <%= link_to "Volver", almacen_path %></p>
+    </header>
+
+    <% @sections.each do |section, items| %>
+      <h2 class="alm-list-section"><%= section.to_s.capitalize %></h2>
+      <div class="alm-list">
+        <div class="alm-row alm-row--head" aria-hidden="true">
+          <span>Diario</span><span>Cómo se cuenta</span><span>Tamaño</span><span>Tolerancia</span><span></span>
+        </div>
+        <% items.each do |ing| %>
+          <%= form_with model: ing, url: almacen_item_path(ing), method: :patch, scope: :ingredient,
+                class: "alm-row#{' alm-row--daily' if ing.daily_count}", id: "ing-#{ing.id}" do |f| %>
+            <label class="alm-row-daily">
+              <%= f.check_box :daily_count, onchange: "this.form.requestSubmit()" %>
+              <span class="alm-row-name"><%= ing.name %> <small><%= ing.external_id %> · <%= ing.unit %></small></span>
+            </label>
+            <%= f.select :count_mode, [ [ "Envases + nivel", "envases" ], [ "Báscula", "bascula" ], [ "Piezas", "piezas" ] ],
+                  { selected: c.mode(ing) }, class: "alm-row-input", aria: { label: "Cómo se cuenta" } %>
+            <%= f.number_field :count_unit_size, step: "any", min: 0, value: (c.trim(ing.count_unit_size) if ing.count_unit_size),
+                  class: "alm-row-input alm-row-num", placeholder: "—", aria: { label: "Tamaño de envase o bolsa (#{ing.unit})" } %>
+            <%= f.number_field :count_tolerance, step: "any", min: 0, value: (c.trim(ing.count_tolerance) if ing.count_tolerance),
+                  class: "alm-row-input alm-row-num", placeholder: "0", aria: { label: "Tolerancia (#{ing.unit})" } %>
+            <%= f.submit "Guardar", class: "alm-row-save" %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+</div>

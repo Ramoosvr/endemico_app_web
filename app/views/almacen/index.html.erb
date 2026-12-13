@@ -1,0 +1,63 @@
+<% content_for :title, "Proceso de almacén · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Proceso de almacén", active: :procesos_almacen, zone: :frontoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="alm">
+    <nav class="alm-week" aria-label="Conteos de esta semana">
+      <% @week.each do |d| %>
+        <div class="alm-day alm-day--<%= d[:state] %><%= ' alm-day--today' if d[:day] == Date.current %>">
+          <span class="alm-day-name"><%= %w[D L M M J V S][d[:day].wday] %></span>
+          <span class="alm-day-mark" aria-hidden="true">
+            <% case d[:state] when :hecho %>✓<% when :falto %>✗<% when :pendiente %>•<% end %>
+          </span>
+          <span class="alm-day-kind"><%= d[:kind] == "completo" ? "Completo" : d[:day].day %></span>
+          <span class="visually-hidden"><%= { hecho: "hecho", falto: "no se hizo", pendiente: "pendiente", futuro: "", antes: "" }[d[:state]] %></span>
+        </div>
+      <% end %>
+    </nav>
+
+    <article class="alm-hero">
+      <p class="alm-hero-date"><%= fecha_larga(Date.current).capitalize %></p>
+      <% if @today&.closed? %>
+        <h2 class="alm-hero-title">✓ <%= @today.label %> listo</h2>
+        <p class="alm-hero-sub">
+          Contó <%= @today.barista&.name || @today.user&.name %> a las <%= @today.closed_at.strftime("%-l:%M %p").downcase %>
+          · merma $<%= number_with_delimiter(@today.merma_value.round) %>
+        </p>
+      <% elsif @closed_day %>
+        <h2 class="alm-hero-title">El conteo de hoy cerró a las 11 PM</h2>
+        <p class="alm-hero-sub">Mañana se puede contar desde temprano.</p>
+      <% else %>
+        <h2 class="alm-hero-title"><%= StockCount::KINDS[@kind] %></h2>
+        <p class="alm-hero-sub">
+          <%= @total %> insumos · ~<%= [ (@total * 0.3).round, 5 ].max %> min · se puede hacer a cualquier hora antes de las 11 PM
+        </p>
+        <%= link_to almacen_contar_path, class: "alm-start" do %>
+          <% if @today && @today.counted_count.positive? %>
+            Continuar · <%= @today.counted_count %> de <%= @today.total %>
+          <% else %>
+            <%= @kind == "completo" ? "Empezar inventario completo" : "Empezar conteo de hoy" %>
+          <% end %>
+        <% end %>
+        <% if @barista %>
+          <p class="alm-who">Cuenta <strong><%= @barista.name %></strong> · <%= link_to "Cambiar", almacen_quien_path %></p>
+        <% end %>
+      <% end %>
+    </article>
+
+    <p class="alm-note">
+      Embotellados y postres se cuentan en el corte de caja<% if @corte %> (hoy a las <%= @corte.created_at.strftime("%-l:%M %p").downcase %> ✓)<% end %>.
+    </p>
+
+    <% if admin? %>
+      <nav class="alm-admin">
+        <%= link_to "Editar lista del diario", almacen_lista_path %>
+        <%= link_to "Historial de conteos", almacen_historial_path %>
+      </nav>
+    <% end %>
+  </section>
+</div>

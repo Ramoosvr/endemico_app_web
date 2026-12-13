@@ -1,0 +1,108 @@
+<%# Un insumo para contar. Muestra lo que dice el POS; el barista confirma o corrige. %>
+<% c = Almacen::Counting %>
+<% mode = c.mode(ing) %>
+<% system = ing.stock.to_d %>
+<% size = c.unit_size(ing) %>
+<% base = warning ? c.breakdown(ing, warning[:counted]) : c.breakdown(ing, line ? line.counted_qty : system) %>
+<% state = line.nil? ? "pending" : (line.matches? ? "ok" : (line.needs_reason? ? "bad" : "near")) %>
+<article class="alm-card alm-card--<%= state %>" id="alm-card-<%= ing.id %>"
+         data-controller="almacen-card"
+         data-almacen-card-mode-value="<%= mode %>"
+         data-almacen-card-size-value="<%= size.to_f %>"
+         data-almacen-card-system-value="<%= system.to_f %>"
+         data-almacen-card-unit-value="<%= ing.unit %>"
+         data-almacen-card-pieces-value="<%= c.piece_word(ing) %>"
+         data-almacen-card-saved-value="<%= local_assigns[:saved] ? true : false %>">
+  <div class="alm-card-main">
+    <div class="alm-card-text">
+      <h3 class="alm-card-name"><%= ing.name %></h3>
+      <% if line %>
+        <p class="alm-card-result">
+          <% if line.matches? %>
+            <span class="alm-badge alm-badge--ok">✓ <%= line.confirmed ? "Confirmado" : "Cuadra" %></span>
+          <% else %>
+            <span class="alm-badge alm-badge--<%= line.needs_reason? ? 'bad' : 'near' %>"><%= c.diff_text(ing, line.diff) %></span>
+          <% end %>
+          <span class="alm-card-qty">Contado: <%= c.human(ing, line.counted_qty) %></span>
+        </p>
+      <% else %>
+        <p class="alm-card-system">
+          El POS dice <strong><%= c.human(ing, [ system, 0 ].max) %></strong>
+          <% if (d = c.detail(ing, system)) %><span class="alm-card-detail">· <%= d %></span><% end %>
+        </p>
+      <% end %>
+      <p class="alm-card-hint"><%= c.hint(ing) %></p>
+    </div>
+
+    <div class="alm-card-actions">
+      <% if line.nil? %>
+        <%= button_to almacen_linea_path(ing.id), method: :patch, params: { confirmar: 1, familia: familia },
+              class: "alm-yes", form: { class: "alm-yes-form" } do %>
+          Sí, hay eso
+        <% end %>
+      <% end %>
+      <button type="button" class="alm-fix" data-action="almacen-card#toggle" aria-expanded="<%= open %>">
+        <%= line ? "Cambiar" : "Corregir" %>
+      </button>
+    </div>
+  </div>
+
+  <%= form_with url: almacen_linea_path(ing.id), method: :patch, class: "alm-form",
+        html: { hidden: !open, data: { "almacen-card-target": "form" } } do %>
+    <%= hidden_field_tag :familia, familia %>
+    <% if warning %>
+      <%= hidden_field_tag :seguro, 1 %>
+      <p class="alm-warning" role="alert"><%= warning[:text] %></p>
+    <% end %>
+
+    <div class="alm-fields">
+      <% if mode == "envases" || (mode == "bascula" && size.positive?) %>
+        <div class="alm-field">
+          <span class="alm-field-label"><%= c.closed_label(ing) %></span>
+          <div class="alm-stepper">
+            <button type="button" class="alm-step" data-action="almacen-card#dec" data-field="closed" aria-label="Uno menos">−</button>
+            <input type="number" name="closed" value="<%= base[:closed] %>" min="0" step="1" inputmode="numeric"
+                   class="alm-step-input" data-almacen-card-target="closed" data-action="input->almacen-card#update">
+            <button type="button" class="alm-step" data-action="almacen-card#inc" data-field="closed" aria-label="Uno más">+</button>
+          </div>
+        </div>
+      <% end %>
+
+      <% if mode == "envases" %>
+        <fieldset class="alm-field">
+          <legend class="alm-field-label">El abierto</legend>
+          <div class="alm-chips">
+            <% c::FRACTIONS.each do |label, v| %>
+              <label class="alm-chip">
+                <input type="radio" name="open" value="<%= v %>" <%= "checked" if base[:open].to_f == v %>
+                       data-almacen-card-target="open" data-action="change->almacen-card#update">
+                <span><%= label %></span>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% elsif mode == "bascula" %>
+        <div class="alm-field">
+          <span class="alm-field-label"><%= size.positive? ? "Lo abierto" : "Peso" %> (<%= ing.unit %>)</span>
+          <input type="text" name="loose" value="<%= base[:loose] %>" inputmode="decimal" autocomplete="off"
+                 class="alm-weight" data-almacen-card-target="loose" data-action="input->almacen-card#update">
+        </div>
+      <% else %>
+        <div class="alm-field">
+          <span class="alm-field-label"><%= c.piece_word(ing).capitalize %></span>
+          <div class="alm-stepper">
+            <button type="button" class="alm-step" data-action="almacen-card#dec" data-field="pieces" aria-label="Uno menos">−</button>
+            <input type="number" name="pieces" value="<%= base[:pieces] %>" min="0" step="1" inputmode="numeric"
+                   class="alm-step-input" data-almacen-card-target="pieces" data-action="input->almacen-card#update">
+            <button type="button" class="alm-step" data-action="almacen-card#inc" data-field="pieces" aria-label="Uno más">+</button>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="alm-form-foot">
+      <span class="alm-preview" data-almacen-card-target="preview" aria-live="polite"></span>
+      <button type="submit" class="alm-save">Guardar</button>
+    </div>
+  <% end %>
+</article>
