@@ -2,6 +2,7 @@
 <% edna_ok = SlackNotifier.configured? %>
 <% roz_own = SlackNotifier.own_url("metribot_webhook_url").present? %>
 <% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
+<% checador_own = ChecadorBot.configured? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
     <h2 class="ajustes-title">Avisos a Slack</h2>
@@ -101,6 +102,19 @@
         <button type="submit" name="probar" value="manana" class="slack-try">Guardar y probar</button>
         <button type="submit" name="probar" value="tarde" class="slack-try slack-try--ghost">Probar tarde</button>
       </div>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>👁️ Vision <small>· checador</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if checador_own %>"><%= checador_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Avisa cada entrada y salida de las baristas (con su turno, hora y si llegó tarde) y cuando se completa cada checklist de cafetería: abrir y cerrar mañana, abrir y cerrar tarde. Solo manda si tiene su propio link.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook de Vision</span>
+        <input type="url" name="settings[checador_webhook_url]" value="<%= @settings["checador_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
     </article>
   </div>
   <p class="slack-card-text">Mientras ROZ o Remy no tengan su link, sus mensajes llegan por el de Edna.</p>

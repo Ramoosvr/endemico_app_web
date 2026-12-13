@@ -40,6 +40,7 @@ class ProcesosController < ApplicationController
     check.done_at = check.done? ? nil : Time.current
     check.user = current_user
     check.save!
+    ChecadorBot.checklist_progress(task.checklist) if check.done?
     respond_checklist(task)
   end
 
