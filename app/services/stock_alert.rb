@@ -43,10 +43,13 @@ module StockAlert
     ids = Thread.current[PENDING].to_a
     Thread.current[PENDING] = nil
     return if ids.empty?
-    p = list_payload(new_ids: ids)
+    rows = list_rows(new_ids: ids)
+    p = list_payload(new_ids: ids, rows: rows)
     return unless p
     SlackNotifier.post_later(p[:text], blocks: p[:blocks])
-    Roz.track_alert(ids) # ROZ recuerda si no llegan en unas horas
+    # ROZ pone en "Por pedir" TODO lo de la lista de Edna (no solo lo que acaba de
+    # cruzar); lo que ya estaba pendiente no se repite.
+    Roz.track_alert(rows.map { |r| r[:ing].id })
   end
 
   # The insumos at their mínimo (plus any in new_ids that ran out without a
@@ -70,8 +73,8 @@ module StockAlert
   # { text:, blocks: } for Slack: a title and a table
   # (Insumo | Tienda | Hay | Mínimo | Pedir). text is the plain version
   # (notification preview, and what is sent if Slack rejects the table).
-  def list_payload(new_ids: [], intro: nil)
-    rows = list_rows(new_ids: new_ids)
+  def list_payload(new_ids: [], intro: nil, rows: nil)
+    rows ||= list_rows(new_ids: new_ids)
     return nil if rows.nil?
 
     shown = rows.first(MAX_ROWS)
