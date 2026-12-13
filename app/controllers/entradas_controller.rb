@@ -54,6 +54,7 @@ class EntradasController < ApplicationController
     end
 
     merma_note = nil
+    Roz.record_arrival(ingredient, total) # antes de sumar: cuánto se había pedido
     Ingredient.transaction do
       if ingredient.renews? && leftover.positive? && params[:leftover] == "merma"
         Merma.create!(ingredient: ingredient, user: current_user, amount: leftover,

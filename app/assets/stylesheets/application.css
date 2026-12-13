@@ -3445,7 +3445,7 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .slack-cards {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 .slack-card {
   background: white;

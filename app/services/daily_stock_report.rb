@@ -1,10 +1,12 @@
-# metribot: every morning (6:00 by default) Slack gets the stock estimate
-# for the day, laid out with Slack blocks:
+# Chef: every morning (6:00 by default) Slack gets what has to be prepared
+# for the day (aderezos below what the day uses + mínimo, and how many
+# prepared sandwiches there are). The estimate:
 #   Debe haber hoy = lo que se usa ese día de la semana (promedio de las
 #   últimas 4 semanas de ese mismo día) + el mínimo.
 # At 13:00 (by default) a second one covers the tarde shift: the same metric
 # counting only what is used from 14:00 on, against the stock left by then.
-# "Reponer hoy" goes as one table (Insumo | Tienda | Hay | Falta); what is covered is only counted.
+# What to buy is not here: Edna says what to order and ROZ follows it up.
+# Roz.tick also runs from this scheduler.
 #
 # Sent by a small in-process scheduler (no job server needed): each minute it
 # checks whether it is past the hour in Ajustes and today's report was not
@@ -48,52 +50,35 @@ module DailyStockReport
     [ short, ok, basis ]
   end
 
-  # { text:, blocks: } for Slack: one table with what is missing
-  # (Insumo | Tienda | Hay | Falta), what is bought first by tienda, then what
-  # is made in Preparación. What is covered is only counted, not listed, so
-  # the message stays short.
+  # { text:, blocks: } for Slack (Chef): what has to be prepared today, as a
+  # table (Insumo | Hay | Falta), plus how many prepared sandwiches there are.
+  # Buying is not here: Edna says what to order and ROZ follows it up.
   def payload(date: Time.zone.today, shift: :manana)
     cfg = SHIFTS.fetch(shift)
-    short, ok, basis = rows_for(date, shift: shift)
+    short, _ok, basis = rows_for(date, shift: shift)
+    prep_ids = preparation_ids
+    rows = short.select { |r| prep_ids.include?(r[:ing].id) }.first(MAX_SHORT)
     day = "#{DIAS[date.wday].capitalize} #{date.day} #{MESES[date.month]}"
-    icon = shift == :tarde ? "🌇" : "📦"
-    title = "#{icon} #{cfg[:title]} · #{day}"
+    cuando = shift == :tarde ? "para la tarde" : "hoy"
+    title = "👨‍🍳 Qué preparar #{cuando} · #{day}"
     blocks = [ { type: "header", text: { type: "plain_text", text: title, emoji: true } } ]
 
-    if short.empty? && ok.empty?
-      blocks << section("Todavía no hay insumos con consumo ni mínimo para estimar.")
-      return { text: title, blocks: blocks }
+    batches = Product.where(batch_production: true).order(:name).map { |pr| "*#{pr.name}* preparados: #{pr.stock.to_i}" }
+    if rows.empty?
+      blocks << section(":white_check_mark: *No hace falta preparar aderezos #{cuando}.*")
+    else
+      blocks << section(":stew: *Preparar* · #{rows.size} #{rows.size == 1 ? 'cosa' : 'cosas'}")
+      header = %w[Insumo Hay Falta].map { |h| StockAlert.bold_cell(h) }
+      table = [ header ] + rows.map do |r|
+        [ StockAlert.name_cell(r[:ing].name), StockAlert.text_cell(qty(r[:stock], r[:ing])), StockAlert.text_cell(falta(r)) ]
+      end
+      blocks << { type: "table", column_settings: [ { is_wrapped: true }, { align: "right" }, { align: "right" } ], rows: table }
     end
+    blocks << section(":sandwich: #{batches.join('  ·  ')}") if batches.any?
+    blocks << context("Debe haber = #{basis} + el mínimo")
 
-    alcanza = shift == :tarde ? "Todo alcanza para la tarde" : "Todo alcanza para hoy"
-    if short.empty?
-      blocks << section(":white_check_mark: *#{alcanza}* (#{ok.size} insumos).")
-      blocks << context("Debe haber = #{basis} + el mínimo")
-      return { text: "#{title} — #{alcanza}", blocks: blocks }
-    end
-
-    falta = shift == :tarde ? "Hace falta para la tarde" : "Reponer hoy"
-    prep_ids = preparation_ids
-    preparar, comprar = short.partition { |r| prep_ids.include?(r[:ing].id) }
-    comprar = comprar.sort_by { |r| [ StockAlert.tienda(r[:ing]) ? 0 : 1, tienda_de(r[:ing]).downcase, r[:ing].name.downcase ] }
-    rows = (comprar.map { |r| [ r, tienda_de(r[:ing]) ] } + preparar.map { |r| [ r, "Preparar" ] }).first(MAX_SHORT)
-
-    blocks << section(":clipboard: *#{falta}* · #{short.size} #{short.size == 1 ? 'insumo' : 'insumos'}" \
-                      "   ·   :white_check_mark: alcanzan #{ok.size}")
-    header = %w[Insumo Tienda Hay Falta].map { |h| StockAlert.bold_cell(h) }
-    table = [ header ] + rows.map do |r, tienda|
-      i = r[:ing]
-      [ StockAlert.name_cell(i.name), StockAlert.text_cell(tienda),
-        StockAlert.text_cell(qty(r[:stock], i)), StockAlert.text_cell(falta(r)) ]
-    end
-    blocks << { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true }, { align: "right" }, { align: "right" } ],
-                rows: table }
-    notes = [ "Debe haber = #{basis} + el mínimo" ]
-    notes << "…y #{short.size - MAX_SHORT} más en Métricas" if short.size > MAX_SHORT
-    blocks << context(notes.join("  ·  "))
-
-    lines = rows.map { |r, tienda| "- #{r[:ing].name} (#{tienda}): faltan #{falta(r)}" }
-    { text: ([ "#{title} — #{falta}" ] + lines).join("\n"), blocks: blocks }
+    lines = rows.map { |r| "- #{r[:ing].name}: faltan #{falta(r)}" } + batches
+    { text: ([ title ] + lines).join("\n"), blocks: blocks }
   end
 
   # What is missing; pieces are whole ("2.6 pza" -> "3 pza").
@@ -102,8 +87,6 @@ module DailyStockReport
     n = n.ceil if r[:ing].unit == "pza"
     qty(n, r[:ing])
   end
-
-  def tienda_de(ing) = StockAlert.tienda(ing) || "Sin tienda"
 
   # What is made in-house (only the aderezos): ADEREZOS section, a recipe in
   # Preparación, or "Preparacion" as the store. Everything else is bought.
@@ -136,7 +119,7 @@ module DailyStockReport
   # Sends it now. Returns nil when it worked, or the error text.
   def deliver(date: Time.zone.today, shift: :manana)
     p = payload(date: date, shift: shift)
-    SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: SlackNotifier.metribot_url)
+    SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: SlackNotifier.chef_url)
   end
 
   def enabled?(shift = :manana) = Setting.get(SHIFTS.fetch(shift)[:enabled_key])
@@ -144,7 +127,8 @@ module DailyStockReport
 
   # One check of the scheduler: sends each report of today that is due.
   def tick(now: Time.zone.now)
-    return if SlackNotifier.metribot_url.blank?
+    Roz.tick(now: now)
+    return if SlackNotifier.chef_url.blank?
     SHIFTS.each_key { |shift| tick_shift(shift, now) }
   end
 

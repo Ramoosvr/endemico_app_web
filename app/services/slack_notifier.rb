@@ -15,12 +15,19 @@ class SlackNotifier
     webhook_url.present?
   end
 
-  # metribot (daily stock estimate): its own Slack app/webhook when set, so
-  # it shows as "metribot"; otherwise the stockbot webhook.
-  def self.metribot_url
-    url = Setting.get("metribot_webhook_url").to_s.strip
-    url.start_with?(HOST_PREFIX) ? url : webhook_url
+  # Cada bot con su propia app/webhook de Slack para que llegue con su nombre:
+  #   Edna (slack_webhook_url): insumos en su mínimo.
+  #   ROZ (metribot_webhook_url): confirma compras (llegadas y recordatorios).
+  #   Chef (chef_webhook_url): qué hay que preparar.
+  # Sin webhook propio, ROZ y Chef usan el de Edna.
+  def self.own_url(key)
+    url = Setting.get(key).to_s.strip
+    url.start_with?(HOST_PREFIX) ? url : nil
   end
+
+  def self.roz_url = own_url("metribot_webhook_url") || webhook_url
+  def self.chef_url = own_url("chef_webhook_url") || webhook_url
+  def self.metribot_url = roz_url
 
   # Synchronous. Returns nil when it worked, or the error text.
   # blocks: optional Slack Block Kit layout; text is the notification preview.
@@ -47,8 +54,7 @@ class SlackNotifier
   end
 
   # Fire and forget.
-  def self.post_later(text, blocks: nil)
-    url = webhook_url
+  def self.post_later(text, blocks: nil, url: webhook_url)
     return if url.blank? || Rails.env.test?
     Thread.new do
       error = post_with_fallback(text, blocks: blocks, url: url)

@@ -1,30 +1,31 @@
-<%# Avisos a Slack: una tarjeta por aviso, con su canal y su botón de prueba. %>
-<% minimos_ok = SlackNotifier.configured? %>
-<% estimado_propio = @settings["metribot_webhook_url"].to_s.start_with?(SlackNotifier::HOST_PREFIX) %>
+<%# Avisos a Slack: una tarjeta por bot, con su canal y su botón de prueba. %>
+<% edna_ok = SlackNotifier.configured? %>
+<% roz_own = SlackNotifier.own_url("metribot_webhook_url").present? %>
+<% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
     <h2 class="ajustes-title">Avisos a Slack</h2>
   </header>
 
   <details class="slack-help">
-    <summary>¿Cómo conecto un canal?</summary>
+    <summary>¿Cómo conecto un bot a un canal?</summary>
     <ol>
       <li>Entra a <a href="https://api.slack.com/apps" target="_blank" rel="noopener">api.slack.com/apps</a> → <b>Create an App</b> → <b>Pick features</b>.</li>
-      <li>Ponle nombre, elige el workspace de Endémico y entra a <b>Incoming Webhooks</b> (actívalo).</li>
+      <li>Ponle el nombre del bot, elige el workspace de Endémico y entra a <b>Incoming Webhooks</b> (actívalo).</li>
       <li><b>Add New Webhook</b> → elige el canal → copia el link (empieza con <code>https://hooks.slack.com/</code>).</li>
-      <li>Pégalo en su bot aquí abajo y aprieta <b>Guardar y probar</b>. Haz una app para cada bot (stockbot y metribot) para que cada uno llegue con su nombre.</li>
+      <li>Pégalo en la tarjeta de ese bot aquí abajo y aprieta <b>Guardar y probar</b>.</li>
     </ol>
   </details>
 
   <div class="slack-cards">
     <article class="slack-card">
       <header class="slack-card-head">
-        <h3>🔔 stockbot <small>· aviso de mínimos</small></h3>
-        <span class="slack-status<%= ' slack-status--on' if minimos_ok %>"><%= minimos_ok ? "Conectado" : "Sin conectar" %></span>
+        <h3>🔔 Edna <small>· qué comprar</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if edna_ok %>"><%= edna_ok ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Llega cuando un insumo baja a su mínimo o se acaba, con la tienda y cuánto pedir. También avisa cuando quedan <%= StockAlert::BATCH_LOW %> sándwiches preparados.</p>
+      <p class="slack-card-text">Manda la tabla de insumos en su mínimo, con la tienda y cuánto pedir, en cuanto una venta los baja.</p>
       <label class="ajustes-field">
-        <span>Link del webhook de stockbot</span>
+        <span>Link del webhook de Edna</span>
         <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
       <button type="submit" name="probar" value="minimos" class="slack-try">Guardar y probar</button>
@@ -32,16 +33,45 @@
 
     <article class="slack-card">
       <header class="slack-card-head">
-        <h3>📦 metribot <small>· estimado del día</small></h3>
-        <span class="slack-status<%= ' slack-status--on' if minimos_ok || estimado_propio %>"><%= minimos_ok || estimado_propio ? "Conectado" : "Sin conectar" %></span>
+        <h3>📦 ROZ <small>· confirma compras</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if roz_own %>"><%= roz_own ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Una tabla con lo que hay que comprar o preparar. Si lo dejas vacío, llega por el webhook de stockbot.</p>
+      <p class="slack-card-text">Cuando registran <b>Llegó mercancía</b>, manda qué se pidió y cuánto llegó. Si lo que pidió Edna no llega, avisa y etiqueta a quien compra.</p>
+      <div class="slack-times">
+        <label class="slack-time">
+          <span>Avisar si a las</span>
+          <select name="settings[roz_reminder_hours]" aria-label="Horas para recordar">
+            <% [ 1, 2, 3, 4, 6, 8 ].each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["roz_reminder_hours"].to_i == h %>><%= h %> <%= h == 1 ? "hora" : "horas" %></option>
+            <% end %>
+          </select>
+          <span>no ha llegado</span>
+        </label>
+      </div>
+      <label class="ajustes-field">
+        <span>A quién etiqueta</span>
+        <input type="text" name="settings[roz_mentions]" value="<%= @settings["roz_mentions"] %>" autocomplete="off">
+        <small>Ahora: los dos Jorge Vargas. Va como <code>&lt;@ID&gt;</code> (Slack → perfil → ⋮ → Copiar ID de miembro).</small>
+      </label>
+      <label class="ajustes-field">
+        <span>Link del webhook de ROZ</span>
+        <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="roz" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>👨‍🍳 Chef <small>· qué preparar</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if chef_own %>"><%= chef_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Avisa al momento cuando quedan <%= StockAlert::BATCH_LOW %> sándwiches preparados o un aderezo llega a su mínimo. Y manda qué preparar:</p>
       <div class="slack-times">
         <label class="slack-time">
           <input type="hidden" name="settings[daily_report_enabled]" value="false">
           <input type="checkbox" name="settings[daily_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["daily_report_enabled"]) %>>
           <span>Mañana a las</span>
-          <select name="settings[daily_report_hour]" aria-label="Hora del estimado de la mañana">
+          <select name="settings[daily_report_hour]" aria-label="Hora de la mañana">
             <% (5..12).each do |h| %>
               <option value="<%= h %>" <%= "selected" if @settings["daily_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
             <% end %>
@@ -51,7 +81,7 @@
           <input type="hidden" name="settings[afternoon_report_enabled]" value="false">
           <input type="checkbox" name="settings[afternoon_report_enabled]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["afternoon_report_enabled"]) %>>
           <span>Tarde a las</span>
-          <select name="settings[afternoon_report_hour]" aria-label="Hora del estimado de la tarde">
+          <select name="settings[afternoon_report_hour]" aria-label="Hora de la tarde">
             <% (11..15).each do |h| %>
               <option value="<%= h %>" <%= "selected" if @settings["afternoon_report_hour"].to_i == h %>><%= format("%d:00", h) %></option>
             <% end %>
@@ -59,15 +89,16 @@
         </label>
       </div>
       <label class="ajustes-field">
-        <span>Link del webhook de metribot</span>
-        <input type="url" name="settings[metribot_webhook_url]" value="<%= @settings["metribot_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+        <span>Link del webhook de Chef</span>
+        <input type="url" name="settings[chef_webhook_url]" value="<%= @settings["chef_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
       <div class="slack-tries">
-        <button type="submit" name="probar" value="manana" class="slack-try">Guardar y probar mañana</button>
+        <button type="submit" name="probar" value="manana" class="slack-try">Guardar y probar</button>
         <button type="submit" name="probar" value="tarde" class="slack-try slack-try--ghost">Probar tarde</button>
       </div>
     </article>
   </div>
+  <p class="slack-card-text">Mientras ROZ o Chef no tengan su link, sus mensajes llegan por el de Edna.</p>
 
   <details class="slack-help slack-advanced">
     <summary>Avanzado: que @stockbot conteste preguntas en Slack</summary>
