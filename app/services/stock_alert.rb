@@ -1,8 +1,8 @@
 # Slack alerts when stock crosses a line going down.
 #
 # Insumos: when one reaches its mínimo (or runs out), Slack gets the whole
-# list of insumos at their mínimo right now, one line each:
-#   - Leche entera 🆕 / se compra en Costco / pedir aproximadamente 5 paquetes de 1 l para esta semana
+# list of insumos at their mínimo right now as a table
+# (Insumo | Tienda | Hay | Mínimo | Pedir), sorted by tienda.
 # The ones that just crossed are marked 🆕. Several crossings in one sale
 # send a single list. Only crossing alerts: an insumo already at its mínimo
 # does not trigger again until it is restocked above it and drops again.
@@ -10,6 +10,8 @@
 # Batch products (Sandwich): when BATCH_LOW pieces are left, or none.
 module StockAlert
   BATCH_LOW = 2
+  MAX_ROWS = 40
+  NO_STORE = %w[pendiente sin\ tienda - n/a].freeze
   PENDING = :stock_alert_pending
 
   module_function
@@ -30,45 +32,103 @@ module StockAlert
     ids = Thread.current[PENDING].to_a
     Thread.current[PENDING] = nil
     return if ids.empty?
-    text = list_message(new_ids: ids)
-    SlackNotifier.post_later(text) if text
+    p = list_payload(new_ids: ids)
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks]) if p
   end
 
-  # The list of insumos at their mínimo (plus any in new_ids that ran out
-  # without a mínimo). nil when there is nothing to list.
-  def list_message(new_ids: [])
+  # The insumos at their mínimo (plus any in new_ids that ran out without a
+  # mínimo), sorted by tienda. nil when there is nothing to list.
+  def list_rows(new_ids: [])
     new_ids = new_ids.to_set
     items = Ingredient.active.where("min_stock > 0 AND stock <= min_stock").to_a
     items |= Ingredient.active.where(id: new_ids.to_a).where("stock <= 0").to_a
     return nil if items.empty?
 
     daily = Inventory::Usage.daily(items.map(&:id))
-    items = items.sort_by { |i| [ i.supplier.to_s.strip.downcase.presence || "~", i.name.downcase ] }
-    lines = items.map { |i| line_for(i, new: new_ids.include?(i.id), per_day: daily[i.id].to_d) }
-    ([ ":warning: *Insumos en su mínimo* (#{items.size})" ] + lines).join("\n")
+    items = items.sort_by { |i| [ tienda(i) ? tienda(i).downcase : "~", i.name.downcase ] }
+    items.map do |i|
+      { ing: i, new: new_ids.include?(i.id), out: i.stock.to_d <= 0,
+        tienda: tienda(i), pedir: pedir(i, per_day: daily[i.id].to_d) }
+    end
   end
 
-  # "- *Leche* 🆕 / se compra en Costco / pedir aproximadamente 5 paquetes de 1 l para esta semana"
-  def line_for(ing, new: false, per_day: nil)
-    name = "*#{ing.name}*"
-    name += " 🆕" if new
-    name += " (se acabó)" if ing.stock.to_d <= 0
-    tienda = ing.supplier.present? ? "se compra en #{ing.supplier.strip}" : "sin tienda asignada"
+  # { text:, blocks: } for Slack: a title and a table
+  # (Insumo | Tienda | Hay | Mínimo | Pedir). text is the plain version
+  # (notification preview, and what is sent if Slack rejects the table).
+  def list_payload(new_ids: [], intro: nil)
+    rows = list_rows(new_ids: new_ids)
+    return nil if rows.nil?
+
+    shown = rows.first(MAX_ROWS)
+    title = ":warning: *Insumos en su mínimo* (#{rows.size})"
+    header = %w[Insumo Tienda Hay Mínimo Pedir].map { |h| bold_cell(h) }
+    table = [ header ] + shown.map do |r|
+      i = r[:ing]
+      name = i.name + (r[:new] ? " 🆕" : "") + (r[:out] ? " (se acabó)" : "")
+      [ name_cell(name, bold: r[:new] || r[:out]), text_cell(r[:tienda] || "Sin tienda"),
+        text_cell(DailyStockReport.qty(i.stock, i)), text_cell(DailyStockReport.qty(i.min_stock, i)),
+        text_cell(r[:pedir] || "—") ]
+    end
+
+    blocks = []
+    blocks << section(intro) if intro
+    blocks << section(title)
+    blocks << { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true },
+                                                  { align: "right" }, { align: "right" }, { align: "right" } ],
+                rows: table }
+    notes = [ "🆕 = acaba de llegar a su mínimo", "Pedir = para #{Inventory::Usage.coverage_days} días" ]
+    notes << "…y #{rows.size - MAX_ROWS} más en Métricas" if rows.size > MAX_ROWS
+    blocks << { type: "context", elements: [ { type: "mrkdwn", text: notes.join("  ·  ") } ] }
+
+    lines = rows.map { |r| line_for(r) }
+    text = ([ intro, title ].compact + lines).join("\n")
+    { text: text, blocks: blocks }
+  end
+
+  # Plain text version of the list.
+  def list_message(new_ids: [])
+    list_payload(new_ids: new_ids)&.dig(:text)
+  end
+
+  # "- *Leche* 🆕 / Costco / hay 2 l · pedir 5 paquetes de 1 l"
+  def line_for(r)
+    i = r[:ing]
+    name = "*#{i.name}*" + (r[:new] ? " 🆕" : "") + (r[:out] ? " (se acabó)" : "")
+    pedir = r[:pedir] ? "pedir #{r[:pedir]}" : "quedan #{DailyStockReport.qty(i.stock, i)}"
+    "- #{name} / #{r[:tienda] || 'sin tienda'} / hay #{DailyStockReport.qty(i.stock, i)} · #{pedir}"
+  end
+
+  # The store, or nil when there is none yet ("Pendiente" in the Matriz).
+  def tienda(ing)
+    t = ing.supplier.to_s.strip
+    t.blank? || NO_STORE.include?(t.downcase) ? nil : t
+  end
+
+  # "240 pza", "3 paquetes de 8 pza", "5 paquetes de 1 l", "1.2 kg"; nil
+  # when nothing is needed. A package of 1 of the same unit is not a package.
+  def pedir(ing, per_day: nil)
     sug = Inventory::Usage.order_suggestion(ing, per_day: per_day)
-    pedir =
-      if sug.nil?
-        "quedan #{fmt(ing.stock)} #{ing.unit}"
-      else
-        qty = if sug[:packages]
-          # The package as written on the insumo ("1 l"), not converted ("1000 ml").
-          size = ing.package_size.to_d.positive? ? "#{fmt(ing.package_size)} #{ing.package_unit.presence || ing.unit}" : "#{fmt(sug[:package])} #{ing.unit}"
-          "#{sug[:packages]} #{sug[:packages] == 1 ? 'paquete' : 'paquetes'} de #{size}"
-        else
-          "#{fmt(sug[:quantity])} #{ing.unit}"
-        end
-        "pedir aproximadamente #{qty} #{sug[:days] == 7 ? 'para esta semana' : "para #{sug[:days]} días"}"
-      end
-    "- #{name} / #{tienda} / #{pedir}"
+    return nil if sug.nil?
+    pkg_unit = ing.package_unit.presence || ing.unit
+    single = sug[:packages] && ing.package_size.to_d == 1 &&
+             (Matriz::Sync::UNIT_MAP[pkg_unit.to_s.strip.downcase] || pkg_unit) == ing.unit
+    if sug[:packages] && !single
+      # The package as written on the insumo ("1 l"), not converted ("1000 ml").
+      size = ing.package_size.to_d.positive? ? "#{fmt(ing.package_size)} #{pkg_unit}" : "#{fmt(sug[:package])} #{ing.unit}"
+      "#{sug[:packages]} #{sug[:packages] == 1 ? 'paquete' : 'paquetes'} de #{size}"
+    else
+      DailyStockReport.qty(sug[:quantity].to_d.ceil, ing)
+    end
+  end
+
+  def section(text) = { type: "section", text: { type: "mrkdwn", text: text } }
+  def text_cell(text) = { type: "raw_text", text: text.to_s }
+  def bold_cell(text) = name_cell(text, bold: true)
+
+  def name_cell(text, bold: false)
+    el = { type: "text", text: text.to_s }
+    el[:style] = { bold: true } if bold
+    { type: "rich_text", elements: [ { type: "rich_text_section", elements: [ el ] } ] }
   end
 
   def product(product, before, after)

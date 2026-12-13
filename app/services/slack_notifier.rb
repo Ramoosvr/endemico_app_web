@@ -37,12 +37,21 @@ class SlackNotifier
     "#{e.class}: #{e.message}"
   end
 
+  # Con bloques (tabla); si Slack rechaza el diseño, manda solo el texto
+  # para que el aviso nunca se pierda. nil cuando funcionó, o el error.
+  def self.post_with_fallback(text, blocks: nil, url: webhook_url)
+    error = post(text, url: url, blocks: blocks)
+    return nil if error.nil? || blocks.nil?
+    Rails.logger.error("[slack] bloques rechazados, mando solo texto: #{error}")
+    post(text, url: url)
+  end
+
   # Fire and forget.
-  def self.post_later(text)
+  def self.post_later(text, blocks: nil)
     url = webhook_url
     return if url.blank? || Rails.env.test?
     Thread.new do
-      error = post(text, url: url)
+      error = post_with_fallback(text, blocks: blocks, url: url)
       Rails.logger.error("[slack] #{error}") if error
     end
   end
