@@ -5979,22 +5979,21 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .sell-main-options span { color: var(--ink-mute); }
 .sell-main--done a.sell-main-edit { font-weight: 500; font-size: 13px; }
 
-/* ---------- Main: ☰ + logo + pedido + botones en un solo renglón ---------- */
-.pos-top--compact .pos-top-row {
-  flex: 1 1 auto; min-width: 0;
-  margin: 0;
-  flex-wrap: nowrap;
-  gap: 10px;
-}
-.pos-top--compact .pos-top-actions { flex-wrap: nowrap; margin-left: auto; gap: 8px; }
-.pos-top--compact .pos-top-actions > * { white-space: nowrap; }
-.pos-top--compact .pos-order-name { padding: 6px 12px; min-width: 0; }
-@media (max-width: 1100px) {
-  .pos-top--compact { flex-wrap: wrap; }
-  .pos-top--compact .pos-top-row { flex-wrap: wrap; }
-  .pos-top--compact .pos-top-actions { flex-wrap: wrap; }
-}
+/* ---------- Main: renglón 1 = ☰ + logo + "Pedido para"; renglón 2 = botones ----------
+   Antes todo iba en un solo renglón y en el iPad/Mac se encimaba "Pedido para"
+   sobre los botones y se cortaba "Endémico". Ahora los botones bajan a su propio renglón. */
+.pos-top--compact:has(.pos-top-row) { flex-wrap: wrap; }
+.pos-top--compact .fnav-brand { flex: 0 0 auto; }
+.pos-top--compact .pos-top-row { display: contents; }
+.pos-top--compact .pos-order-name { margin: 0 0 0 auto; padding: 6px 12px; min-width: 0; }
 .pos-top--compact .pos-order-name strong { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-top--compact .pos-top-actions {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.pos-top--compact .pos-top-actions > * { white-space: nowrap; }
 
 /* ---------- Efectivo ---------- */
 .efe-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
