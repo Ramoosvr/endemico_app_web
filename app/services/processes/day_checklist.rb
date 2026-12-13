@@ -11,7 +11,7 @@ module Processes
     end
 
     def label = ProcessTask.label_for(checklist)
-    def shift = ProcessTask.shift_for(checklist)
+    def shift = ProcessTask.shift_for(checklist, day)
     def total = tasks.size
     def check_for(task) = checks[task.id]
     def done?(task) = check_for(task)&.done? || false

@@ -75,7 +75,7 @@
     <section class="ajustes-group ajustes-group--turnos" id="turnos">
       <header class="ajustes-head">
         <h2 class="ajustes-title">Turnos y checador</h2>
-        <p class="ajustes-hint">Horario de cada turno para el checador de Procesos. Una entrada antes de la hora de corte cuenta como 1er turno.</p>
+        <p class="ajustes-hint">Horario de cada turno para el checador de Procesos. Una entrada antes de la hora de corte cuenta como 1er turno. El domingo hay un solo turno.</p>
       </header>
 
       <div class="ajustes-grid ajustes-grid--turnos">
@@ -103,6 +103,14 @@
           <span>Hora de corte</span>
           <input type="number" min="0" max="23" name="settings[shift_cutoff_hour]" value="<%= @settings["shift_cutoff_hour"] %>">
           <small>Ej: 12 = entradas antes de las 12:00 son del 1er turno.</small>
+        </label>
+        <label class="ajustes-field">
+          <span>Domingo (un solo turno): entrada</span>
+          <input type="time" name="settings[shift_sunday_start]" value="<%= @settings["shift_sunday_start"] %>">
+        </label>
+        <label class="ajustes-field">
+          <span>Domingo: salida</span>
+          <input type="time" name="settings[shift_sunday_end]" value="<%= @settings["shift_sunday_end"] %>">
         </label>
       </div>
     </section>

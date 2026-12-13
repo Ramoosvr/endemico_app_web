@@ -41,6 +41,9 @@ class Setting < ApplicationRecord
     "shift_morning_end"        => "14:00",
     "shift_afternoon_start"    => "13:00",
     "shift_afternoon_end"      => "21:00",
+    "shift_sunday_start"       => "10:00",
+    "shift_sunday_end"         => "18:00",
+    "vision_sunday_report"     => "10:30",
     "late_tolerance_minutes"   => "10"
   }.freeze
 

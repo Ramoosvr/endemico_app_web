@@ -6,7 +6,7 @@
       <li class="chk-row">
         <span class="chk-dot chk-dot--<%= p.kind %>" aria-hidden="true"></span>
         <span class="chk-name"><%= p.barista.name %></span>
-        <span class="chk-kind"><%= p.kind.capitalize %> · <%= ProcessTask::SHIFTS[p.shift] %></span>
+        <span class="chk-kind"><%= p.kind.capitalize %> · <%= ProcessTask.shift_name(p.shift, p.day) %></span>
         <span class="chk-time"><%= p.punched_at.strftime("%-l:%M %p").downcase %></span>
       </li>
     <% end %>

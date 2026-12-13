@@ -21,6 +21,14 @@ class ProcessTask < ApplicationRecord
   scope :ordered, -> { order(:position, :id) }
 
   def self.label_for(checklist) = CHECKLISTS.dig(checklist, :label)
-  def self.shift_for(checklist) = CHECKLISTS.dig(checklist, :shift)
+  # Turno al que pertenece un checklist. El domingo hay un solo turno: todos son del "manana".
+  def self.shift_for(checklist, day = Date.current)
+    day&.sunday? ? "manana" : CHECKLISTS.dig(checklist, :shift)
+  end
+
+  # Nombre del turno para mostrar: el domingo es "Turno del domingo".
+  def self.shift_name(shift, day)
+    day&.sunday? ? "Turno del domingo" : SHIFTS[shift]
+  end
   def self.checklists_for(shift) = CHECKLISTS.select { |_, v| v[:shift] == shift }.keys
 end

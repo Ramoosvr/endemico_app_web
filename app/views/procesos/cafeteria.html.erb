@@ -23,7 +23,7 @@
     <article class="proc-card">
       <header class="proc-head">
         <div class="proc-meta">
-          <p class="proc-date"><%= fecha_larga(@day).capitalize %> · <%= ProcessTask::SHIFTS[@state.shift] %></p>
+          <p class="proc-date"><%= fecha_larga(@day).capitalize %> · <%= ProcessTask.shift_name(@state.shift, @day) %></p>
           <h2 class="proc-title"><%= @state.label %></h2>
           <p class="proc-lead">
             Responsable
