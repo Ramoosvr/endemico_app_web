@@ -27,7 +27,9 @@ class ProduccionesController < ApplicationController
                        extra_choice_ids: (Array(params[:extra_choice_ids]).compact_blank.map(&:to_i) if params.key?(:extra_choice_ids)))
       end
     production.apply!
-    redirect_to produccion_path, notice: success_text(production)
+    notice = success_text(production)
+    remy(remy_text(production))
+    redirect_to produccion_path, notice: notice
   rescue ActiveRecord::RecordInvalid => e
     redirect_to produccion_path, alert: e.record.errors.map(&:message).to_sentence
   end
@@ -35,12 +37,33 @@ class ProduccionesController < ApplicationController
   def anular
     production = Production.find(params[:id])
     production.annul!(by: current_user)
+    remy("↩️ *#{current_user.name.to_s.capitalize}* anuló la preparación de #{production.label}: los insumos regresaron al stock.")
     redirect_to produccion_path, notice: "Se anuló #{production.label}: los insumos regresaron al stock."
   rescue ArgumentError => e
     redirect_to produccion_path, alert: e.message
   end
 
   private
+
+  # Remy (Chef) avisa en Slack cada preparación. Nunca frena el registro.
+  def remy(text)
+    SlackNotifier.post_later(text, url: SlackNotifier.chef_url)
+  rescue StandardError => e
+    Rails.logger.error("[remy] #{e.class}: #{e.message}")
+  end
+
+  # "✅ *Perla* preparó *Pesto*: hay 435 g. Sobrante a merma: 20 g."
+  def remy_text(p)
+    who = "*#{current_user.name.to_s.capitalize}*"
+    if p.aderezo?
+      unit = Production.unit_for(p.output_ingredient)
+      fmt = ->(n) { n.to_d.round(1).to_s.sub(/\.0\z/, "") }
+      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{fmt.(p.leftover_grams)} #{unit}." : ""
+      "✅ #{who} preparó *#{p.output_ingredient.name}*: hay #{fmt.(p.grams)} #{unit}.#{left}"
+    else
+      "✅ #{who} preparó *#{p.label}*. Preparados ahora: #{p.product.stock}."
+    end
+  end
 
   # Blank stays nil so the "obligatorio" validation fires.
   def grams_param(key)
