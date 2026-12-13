@@ -7,7 +7,7 @@
 
   <% locked = ingredient.persisted? && ingredient.managed_by_matriz? %>
   <% if locked %>
-    <p class="insumo-hint">Nombre, marca, unidad, precios y tienda se cambian en Matriz (Inventario, código <%= ingredient.external_id %>) y llegan solos en un minuto. Aquí se corrige el stock.</p>
+    <p class="insumo-hint">Nombre, marca, unidad, precios, tienda y mínimo se cambian en Matriz (Inventario, código <%= ingredient.external_id %>) y llegan solos en un minuto. Aquí se corrige el stock.</p>
   <% end %>
 
   <label class="insumo-field">
@@ -56,13 +56,19 @@
     </label>
     <label class="insumo-field">
       <span>Stock mínimo</span>
-      <%= f.number_field :min_stock, step: "0.001", min: 0 %>
+      <%= f.number_field :min_stock, step: "0.001", min: 0, disabled: locked %>
     </label>
   </div>
 
   <label class="insumo-field">
     <span>Dónde comprar</span>
     <%= f.text_field :supplier, placeholder: "ej. Costco", disabled: locked %>
+  </label>
+
+  <label class="insumo-field">
+    <span>Renovar cada (días)</span>
+    <%= f.number_field :renew_every_days, step: 1, min: 1, max: 60, placeholder: "vacío = no se renueva" %>
+    <small class="insumo-hint">Para pan y cosas que caducan: si pasan estos días sin que llegue nuevo, sale en "Por comprar" como Renovar.</small>
   </label>
 
   <% sold = @sold_as || [] %>

@@ -60,6 +60,7 @@ class IngredientsController < ApplicationController
     if attrs[:section].present? && attrs[:section] != @ingredient.section
       attrs[:section_position] = Ingredient.active.where(section: attrs[:section]).minimum(:section_position)
     end
+    attrs[:renew_every_days] = attrs[:renew_every_days].presence if attrs.key?(:renew_every_days)
     if @ingredient.update(attrs)
       if counted && counted != @ingredient.stock.to_d
         @ingredient.apply_movement!(counted - @ingredient.stock.to_d, kind: "ajuste", user: current_user,
@@ -152,7 +153,8 @@ class IngredientsController < ApplicationController
 
   def ingredient_params
     params.require(:ingredient).permit(:name, :unit, :stock, :min_stock, :cost_per_unit, :supplier, :category,
-                                       :section, :brand, :package_size, :package_unit, :package_count, :package_price)
+                                       :section, :brand, :package_size, :package_unit, :package_count, :package_price,
+                                       :renew_every_days)
   end
 
   # Diego (10/12): todo insumo nuevo debe elegir una sección de Matriz, para

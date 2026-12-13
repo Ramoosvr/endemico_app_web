@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // "Llegó mercancía": section -> insumo -> brand pickers (lists only, no free
 // text), then a confirmation dialog showing exactly what will be added.
 export default class extends Controller {
-  static targets = ["section", "item", "brand", "stock", "amount", "mode", "note", "review", "dialog", "summary"]
+  static targets = ["section", "item", "brand", "stock", "amount", "mode", "note", "review", "dialog", "summary", "leftover", "leftoverText"]
   static values = { catalog: Array, selected: String }
 
   connect() {
@@ -67,8 +67,20 @@ export default class extends Controller {
     this.summaryTarget.innerHTML = ""
     this.line(`Vas a sumar ${how}<strong>${this.num(total)} ${item.unit}</strong>`)
     this.line(`de <strong>${this.esc(item.name)}</strong> (${this.esc(item.brand)}).`)
-    this.line(`Stock pasa de ${this.num(item.stock)} a <strong>${this.num(item.stock + total)} ${item.unit}</strong>.`)
+    const leftoverNote = item.renew && item.stock > 0 ? ` (o ${this.num(total)} si lo anterior va a merma)` : ""
+    this.line(`Stock pasa de ${this.num(item.stock)} a <strong>${this.num(item.stock + total)} ${item.unit}</strong>${leftoverNote}.`)
     if (big) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
+
+    // Pan dulce: se renueva cada N días. Si queda del anterior, el barista
+    // dice si va a merma o se sigue vendiendo (obligatorio).
+    const ask = item.renew && item.stock > 0
+    this.leftoverTarget.hidden = !ask
+    this.leftoverTarget.disabled = !ask
+    this.leftoverTarget.querySelectorAll("input").forEach((r) => { r.checked = false })
+    if (ask) {
+      this.leftoverTextTarget.textContent =
+        `Quedaban ${this.num(item.stock)} ${item.unit} del pan anterior. ¿Qué pasa con ellos?`
+    }
     this.dialogTarget.showModal()
   }
 

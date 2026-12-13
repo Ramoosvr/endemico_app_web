@@ -153,7 +153,9 @@ module Matriz
           archived_at: nil,
           matriz_seen_at: now
         )
-        ing.min_stock = number(row["minimo"]) if row.key?("minimo") && number(row["minimo"])
+        # Diego (12/12): el mínimo se pone en Matriz (MINIMO EN STOCK). Celda
+        # vacía = sin mínimo. Sin la columna en la hoja no se toca.
+        ing.min_stock = [ number(row["minimo"]) || 0, 0 ].max if row.key?("minimo")
         ing.category ||= "otros"
         changes = ing.new_record? ? [] : ing.changes_to_save.keys - %w[matriz_seen_at position section_position updated_at]
 
