@@ -1,7 +1,8 @@
 # "Llegó mercancía": baristas and admins add incoming stock of existing
 # insumos, picking section -> insumo -> brand from lists (no free text).
 # Each entry is an inventory movement of kind "compra" signed by the user;
-# Matriz picks up the new stock on its next sync.
+# Matriz picks up the new stock on its next sync. Aderezos prepared in the
+# café are left out: they come in through Preparación.
 class EntradasController < ApplicationController
   ANNUL_NOTE = "Anulación de entrada #".freeze
   # Package units in Matriz -> the insumo's unit. Packages are offered only
@@ -25,6 +26,10 @@ class EntradasController < ApplicationController
     if ingredient.nil? || ingredient.section_label != params[:section].to_s ||
        brand_of(ingredient) != params[:brand].to_s
       return redirect_to entradas_path, alert: "Elige sección, insumo y marca de las listas."
+    end
+    if prepared_ids.include?(ingredient.id)
+      return redirect_to entradas_path(seccion: ingredient.section_label),
+                         alert: "#{ingredient.name} se prepara aquí: regístralo en Preparación, no en Llegó mercancía."
     end
 
     amount = number(params[:amount])
@@ -58,8 +63,14 @@ class EntradasController < ApplicationController
 
   private
 
+  # Aderezos made in the café (Pesto, Chipotle: they have a preparation
+  # recipe) only come in through Preparación, never as a purchase.
+  def prepared_ids
+    @prepared_ids ||= PreparationLine.distinct.pluck(:output_ingredient_id).to_set
+  end
+
   def catalog
-    Ingredient.by_section.to_a.group_by(&:section_label).map do |section, items|
+    Ingredient.by_section.where.not(id: prepared_ids.to_a).to_a.group_by(&:section_label).map do |section, items|
       {
         section: section,
         items: items.map do |i|

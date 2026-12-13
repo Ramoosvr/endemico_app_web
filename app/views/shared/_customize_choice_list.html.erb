@@ -9,7 +9,7 @@
           ("+$#{fmt.(og.extra_choice_price)} c/u extra" if og.charges_extra_picks? && !staff_mode?) ].compact.join(" · ") %>
   </p>
 <% end %>
-<%# Required single choices (Leche, Endulzante…) stay on one line. %>
+<%# Required single choices (Leche, Endulzante…) fill the row and wrap when they don't fit. %>
 <%# Limited "elegir varias" groups (Aderezo) look like the single chips. %>
 <% chips = og.single? || og.max_picks.present? %>
 <ul class="cmz-list <%= 'cmz-list--chips' if chips %><%= ' cmz-list--row' if chips && og.required %>"

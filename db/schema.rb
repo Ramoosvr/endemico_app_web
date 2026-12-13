@@ -325,8 +325,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_060000) do
     t.text "notes"
     t.string "inventory_status"
     t.string "reward"
-    t.bigint "app_item_id"
     t.boolean "staff_courtesy", default: false, null: false
+    t.bigint "app_item_id"
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -369,9 +369,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_060000) do
     t.boolean "loyalty_by_qr", default: false, null: false
     t.json "loyalty_snapshot"
     t.string "loyalty_status"
+    t.integer "barista_id"
     t.json "app_swap"
     t.datetime "app_swap_deadline"
-    t.integer "barista_id"
     t.string "app_customer_language"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
