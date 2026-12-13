@@ -449,9 +449,18 @@ module Matriz
       product.option_groups.map { |g| g.name.to_s.strip.downcase }
     end
 
+    # Diego (12/12): una nota entre paréntesis en el Recetario, como
+    # "Salsa Chocolate (alrededor)", no cambia el insumo que se descuenta.
     def find_ingredient(value)
       key = value.to_s.strip
       return nil if key.blank?
+      found = lookup_ingredient(key)
+      return found if found
+      bare = key.gsub(/\s*\([^)]*\)/, "").squish
+      lookup_ingredient(bare) if bare.present? && bare != key
+    end
+
+    def lookup_ingredient(key)
       Ingredient.active.find_by(external_id: key) ||
         Ingredient.active.find_by("LOWER(TRIM(name)) = ?", key.downcase)
     end
