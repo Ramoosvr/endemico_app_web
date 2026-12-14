@@ -1,0 +1,63 @@
+<%# Dibujitos propios del protocolo (SVG en línea, colores del tema). %>
+<% case name %>
+<% when :barista %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-fill-paper a-line" d="M34 136 L38 82 Q60 66 82 82 L86 136 Z"/>
+    <path class="a-fill-green a-line" d="M47 86 L73 86 L78 136 L42 136 Z"/>
+    <path class="a-line" d="M47 86 Q46 76 52 72 M73 86 Q74 76 68 72"/>
+    <rect class="a-fill-paper a-line" x="54" y="60" width="12" height="12" rx="3"/>
+    <circle class="a-fill-paper a-line" cx="60" cy="42" r="19"/>
+    <path class="a-fill-coffee" d="M40 42 Q38 18 60 20 Q83 18 80 42 Q76 30 66 29 Q58 34 46 33 Q42 37 40 42 Z"/>
+    <circle class="a-fill-coffee" cx="53" cy="44" r="2"/>
+    <circle class="a-fill-coffee" cx="67" cy="44" r="2"/>
+    <path class="a-line" d="M53 51 Q60 57 67 51"/>
+    <path class="a-line" d="M82 84 Q96 90 98 102"/>
+    <path class="a-fill-terracotta a-line" d="M90 100 L108 100 L105 122 L93 122 Z"/>
+    <path class="a-line a-thin" d="M96 94 Q94 90 97 86 M102 94 Q100 90 103 86"/>
+  </svg>
+<% when :wave %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-fill-paper a-line" d="M34 136 L38 82 Q60 66 82 82 L86 136 Z"/>
+    <path class="a-fill-green a-line" d="M47 86 L73 86 L78 136 L42 136 Z"/>
+    <rect class="a-fill-paper a-line" x="54" y="60" width="12" height="12" rx="3"/>
+    <circle class="a-fill-paper a-line" cx="60" cy="42" r="19"/>
+    <path class="a-fill-coffee" d="M40 42 Q38 18 60 20 Q83 18 80 42 Q76 30 66 29 Q58 34 46 33 Q42 37 40 42 Z"/>
+    <path class="a-line" d="M50 45 Q53 42 56 45 M64 45 Q67 42 70 45"/>
+    <path class="a-line" d="M52 51 Q60 59 68 51"/>
+    <path class="a-line" d="M82 84 Q96 72 98 50"/>
+    <circle class="a-fill-paper a-line" cx="99" cy="44" r="7"/>
+    <path class="a-line a-thin a-accent" d="M108 34 Q113 40 110 48 M88 32 Q85 38 88 44"/>
+    <path class="a-fill-terracotta" d="M22 30 C16 22 6 28 12 36 L22 46 L32 36 C38 28 28 22 22 30 Z"/>
+  </svg>
+<% when :cup %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-line a-thin a-accent" d="M50 22 Q44 14 50 6 M62 24 Q56 16 62 8 M74 22 Q68 14 74 6"/>
+    <rect class="a-fill-coffee a-line" x="30" y="30" width="60" height="12" rx="5"/>
+    <path class="a-fill-paper a-line" d="M34 42 L86 42 L78 132 L42 132 Z"/>
+    <path class="a-fill-terracotta a-line" d="M37 70 L83 70 L80 100 L40 100 Z"/>
+    <circle class="a-fill-paper" cx="60" cy="85" r="8"/>
+    <path class="a-line a-thin" d="M56 85 L64 85 M60 81 L60 89"/>
+  </svg>
+<% when :pan %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-fill-cream a-line" d="M14 104 Q14 50 60 48 Q106 50 106 104 Z"/>
+    <path class="a-fill-terracotta a-line" d="M22 92 Q24 58 60 56 Q96 58 98 92 Q60 100 22 92 Z"/>
+    <path class="a-line a-thin a-paper" d="M36 66 L52 92 M54 58 L70 96 M74 60 L86 90 M30 82 L66 62 M44 94 L84 66 M70 96 L94 80"/>
+    <path class="a-line" d="M8 104 L112 104"/>
+    <path class="a-fill-coffee" d="M26 122 Q60 132 94 122 L94 126 Q60 136 26 126 Z"/>
+  </svg>
+<% when :ticket %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-fill-paper a-line" d="M30 12 L90 12 L90 128 L82 122 L74 128 L66 122 L58 128 L50 122 L42 128 L34 122 L30 128 Z"/>
+    <path class="a-line a-thin" d="M42 32 L78 32 M42 46 L70 46 M42 60 L76 60 M42 74 L64 74"/>
+    <path class="a-line" d="M42 96 L78 96"/>
+    <circle class="a-fill-terracotta" cx="88" cy="96" r="16"/>
+    <path class="a-line a-paper" d="M81 96 L86 102 L96 90"/>
+  </svg>
+<% when :heart %>
+  <svg viewBox="0 0 120 140" class="prot-art" role="img">
+    <path class="a-fill-terracotta a-line" d="M60 46 C48 26 18 32 22 60 C26 84 60 106 60 106 C60 106 94 84 98 60 C102 32 72 26 60 46 Z"/>
+    <path class="a-line a-thin a-paper" d="M40 52 Q42 44 50 42"/>
+    <path class="a-line" d="M30 122 Q60 112 90 122"/>
+  </svg>
+<% end %>

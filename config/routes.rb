@@ -59,6 +59,7 @@ Rails.application.routes.draw do
   get   "procesos/almacen/historial"      => "almacen#historial",   as: :almacen_historial
   get   "procesos/almacen/historial/:id"  => "almacen#detalle",     as: :almacen_detalle
   get   "procesos/historial" => "procesos#historial", as: :procesos_historial
+  get   "protocolo/:tipo" => "protocolos#show", as: :protocolo, constraints: { tipo: /atencion|ventas/ }
   get   "procesos/checador"        => "checador#show",    as: :checador
   get   "procesos/checador/estado" => "checador#poll",    as: :checador_poll
   get   "procesos/asistencia"      => "asistencia#index", as: :asistencia
