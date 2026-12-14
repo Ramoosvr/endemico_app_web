@@ -42,7 +42,8 @@ Rails.application.routes.draw do
   post  "procesos/cafeteria/:checklist/responsable" => "procesos#set_lead",  as: :procesos_responsable, constraints: { checklist: checklists }
   post  "procesos/tareas/:id/hecho"                 => "procesos#toggle",    as: :proceso_hecho
   patch "procesos/tareas/:id/nota"                  => "procesos#note",      as: :proceso_nota
-  get   "procesos/compras" => "procesos#proximamente", as: :procesos_compras, defaults: { kind: "compras" }
+  # Proceso de compras = Llegó mercancía (Diego, 13 dic).
+  get   "procesos/compras" => redirect("/entradas"), as: :procesos_compras
   get   "procesos/almacen"                => "almacen#index",       as: :procesos_almacen
   get   "procesos/almacen"                => "almacen#index",       as: :almacen
   get   "procesos/almacen/quien"          => "almacen#quien",       as: :almacen_quien
