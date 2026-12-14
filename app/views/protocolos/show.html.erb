@@ -1,0 +1,68 @@
+<% content_for :title, "Protocolo de #{@guide[:label].downcase} · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Protocolo", active: ProtocolGuide.nav_key(@kind), zone: :frontoffice %>
+
+  <section class="prot">
+    <%# Cambiar entre los dos protocolos sin abrir el menú. %>
+    <nav class="proc-seg prot-switch" aria-label="Protocolos">
+      <% ProtocolGuide::KINDS.each do |kind| %>
+        <%= link_to protocolo_path(kind),
+              class: "proc-seg-btn#{' proc-seg-btn--active' if kind == @kind}",
+              aria: (kind == @kind ? { current: "page" } : {}) do %>
+          <span class="proc-seg-name"><%= ProtocolGuide.find(kind)[:label] %></span>
+        <% end %>
+      <% end %>
+    </nav>
+
+    <header class="prot-hero">
+      <div class="prot-hero-text">
+        <p class="prot-kicker"><%= @guide[:kicker] %></p>
+        <h2 class="prot-title"><%= @guide[:title] %></h2>
+        <ul class="prot-rules">
+          <% @guide[:rules].each do |rule| %>
+            <li><%= rule %></li>
+          <% end %>
+        </ul>
+      </div>
+      <div class="prot-hero-art" aria-hidden="true"><%= render "protocolos/art", name: :barista %></div>
+    </header>
+
+    <%# Los pasos en orden: tocar uno salta a esa parte. %>
+    <nav class="prot-steps-nav" aria-label="Pasos">
+      <% @guide[:steps].each_with_index do |step, i| %>
+        <a href="#<%= step[:key] %>" class="prot-chip">
+          <span class="prot-chip-n"><%= i + 1 %></span><%= step[:title] %>
+        </a>
+      <% end %>
+    </nav>
+
+    <div class="prot-flow">
+      <% @guide[:steps].each_with_index do |step, i| %>
+        <article id="<%= step[:key] %>" class="prot-step<%= ' prot-step--pair' if step[:pair] %>">
+          <header class="prot-step-head">
+            <div class="prot-step-art" aria-hidden="true"><%= render "protocolos/art", name: step[:art] %></div>
+            <div>
+              <p class="prot-step-n">Paso <%= i + 1 %></p>
+              <h3 class="prot-step-title"><%= step[:title] %></h3>
+            </div>
+          </header>
+          <ul class="prot-lines">
+            <% step[:lines].each do |line| %>
+              <% if line[:say] %>
+                <li class="prot-say">
+                  <span class="prot-quote">“<%= protocol_text(line[:say]) %>”</span>
+                  <% if line[:note] %><span class="prot-note"><%= line[:note] %></span><% end %>
+                </li>
+              <% elsif line[:do] %>
+                <li class="prot-do"><span class="prot-do-mark" aria-hidden="true">→</span><span><%= protocol_text(line[:do]) %></span></li>
+              <% else %>
+                <li class="prot-tip"><span class="prot-tip-mark" aria-hidden="true">💡</span><span><%= protocol_text(line[:tip]) %></span></li>
+              <% end %>
+            <% end %>
+          </ul>
+        </article>
+      <% end %>
+    </div>
+  </section>
+</div>
