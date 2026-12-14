@@ -6,6 +6,16 @@
 <% dias = %w[dom lun mar mié jue vie sáb] %>
 <% corta = ->(d) { "#{d.day} #{meses[d.month]}" } %>
 <% veces = ->(n) { "#{n} #{n == 1 ? 'pedido' : 'pedidos'}" } %>
+<%# Cambio contra antes: negativo = más rápido (verde). %>
+<% chg = Metrics::PrepTimes.method(:change) %>
+<% chip = ->(pct, long = false) {
+     next tag.span("—", class: "tmp-chg tmp-chg--none") if pct.nil?
+     next tag.span(long ? "igual" : "0%", class: "tmp-chg tmp-chg--same") if pct.zero?
+     faster = pct.negative?
+     text = "#{faster ? '▼' : '▲'} #{pct.abs}%"
+     text += faster ? " más rápido" : " más lento" if long
+     tag.span(text, class: "tmp-chg #{faster ? 'tmp-chg--good' : 'tmp-chg--bad'}")
+   } %>
 
 <div class="pos">
   <%= render "shared/header", heading: "Tiempos", active: :tiempos, zone: :backoffice %>
@@ -35,12 +45,14 @@
   <p class="met-note"><%= corta.(t[:from]) %><%= " – #{corta.(t[:to])}" if t[:to] != t[:from] %></p>
 
   <section class="rep-summary">
-    <% [ [ "Todos los turnos", t[:all] ], [ "Mañana (antes de 2 PM)", t[:shifts]["manana"] ], [ "Tarde", t[:shifts]["tarde"] ], [ "App: preparando → listo", t[:app] ] ].each_with_index do |(label, s), i| %>
+    <% pv = t[:prev] %>
+    <% [ [ "Todos los turnos", t[:all], pv[:all] ], [ "Mañana (antes de 2 PM)", t[:shifts]["manana"], pv[:shifts]["manana"] ], [ "Tarde", t[:shifts]["tarde"], pv[:shifts]["tarde"] ], [ "App: preparando → listo", t[:app], pv[:app] ] ].each_with_index do |(label, s, before), i| %>
       <div class="rep-summary-card <%= 'rep-summary-card--money' if i.zero? %>">
         <span class="rep-summary-label"><%= label %></span>
         <% if s[:count].positive? %>
           <strong class="rep-summary-value"><%= mmss.(s[:median]) %> <small class="tmp-unit">min</small></strong>
           <small>típico · 9 de 10 en <%= mmss.(s[:p90]) %> · <%= veces.(s[:count]) %></small>
+          <small class="tmp-vs"><%= chip.(chg.(s[:median], before[:median]), true) %> vs <%= corta.(t[:prev_from]) %><%= " – #{corta.(t[:prev_to])}" if t[:prev_to] != t[:prev_from] %></small>
         <% else %>
           <strong class="rep-summary-value">—</strong>
           <small>todavía sin pedidos</small>
@@ -48,6 +60,54 @@
       </div>
     <% end %>
   </section>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Semana con semana</h3>
+    <p class="met-note">Tiempo típico de cada semana (lunes a domingo) contra la anterior. Verde = salieron más rápido.</p>
+    <div class="efe-scroll">
+      <table class="pruebas-table met-table">
+        <thead>
+          <tr>
+            <th>Semana</th><th class="met-r">Pedidos</th><th class="met-r">Típico</th><th class="met-r">vs semana anterior</th>
+            <th class="met-r">Mañana</th><th class="met-r">Tarde</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% t[:weeks].each_with_index do |w, i| %>
+            <% a = w[:all] %>
+            <tr>
+              <td><%= corta.(w[:from]) %> – <%= corta.(w[:to]) %><% if i.zero? && w[:to] > Time.zone.today %> <small class="tmp-n">(en curso)</small><% end %></td>
+              <td class="met-r"><%= a[:count].positive? ? a[:count] : "—" %></td>
+              <td class="met-r"><strong><%= mmss.(a[:median]) %></strong></td>
+              <td class="met-r"><%= chip.(w[:change]) %></td>
+              <% Metrics::PrepTimes::SHIFTS.each_key do |k| %>
+                <td class="met-r"><%= mmss.(w[:shifts][k][:median]) %> <%= chip.(w[:shift_changes][k]) if w[:shifts][k][:count].positive? %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <% if t[:slowest].any? %>
+    <section class="tmp-ranks">
+      <% [ [ "Las que más tardan", t[:slowest] ], [ "Las que más rápido salen", t[:fastest] ] ].each do |title, rows| %>
+        <div class="met-block">
+          <h3 class="rep-table-title"><%= title %></h3>
+          <ol class="tmp-rank">
+            <% rows.each do |d| %>
+              <li>
+                <span class="tmp-rank-name"><%= d[:name] %></span>
+                <span class="tmp-rank-time"><strong><%= mmss.(d[:solo][:median]) %></strong> <%= chip.(chg.(d[:solo][:median], d[:prev_median])) %></span>
+              </li>
+            <% end %>
+          </ol>
+        </div>
+      <% end %>
+    </section>
+    <p class="met-note tmp-foot tmp-rank-note">Tiempo de la bebida sola, con al menos <%= Metrics::PrepTimes::RANK_MIN %> pedidos en el periodo. El % es contra los días anteriores.</p>
+  <% end %>
 
   <section class="met-block">
     <h3 class="rep-table-title">Por bebida</h3>
@@ -63,11 +123,11 @@
           <thead>
             <tr>
               <th rowspan="2">Bebida</th>
-              <th colspan="5" class="tmp-group">Sola</th>
+              <th colspan="6" class="tmp-group">Sola</th>
               <th colspan="2" class="tmp-group">Con más bebidas</th>
             </tr>
             <tr>
-              <th class="met-r">Pedidos</th><th class="met-r">Típico</th><th class="met-r">9 de 10</th>
+              <th class="met-r">Pedidos</th><th class="met-r">Típico</th><th class="met-r">vs antes</th><th class="met-r">9 de 10</th>
               <th class="met-r">Mañana</th><th class="met-r">Tarde</th>
               <th class="met-r">Pedidos</th><th class="met-r">Típico</th>
             </tr>
@@ -79,6 +139,7 @@
                 <td><%= d[:name] %></td>
                 <td class="met-r"><%= s[:count].positive? ? s[:count] : "—" %></td>
                 <td class="met-r"><strong><%= mmss.(s[:median]) %></strong></td>
+                <td class="met-r"><%= chip.(chg.(s[:median], d[:prev_median])) %></td>
                 <td class="met-r"><%= mmss.(s[:p90]) %></td>
                 <td class="met-r"><%= mmss.(d[:solo_shifts]["manana"][:median]) %></td>
                 <td class="met-r"><%= mmss.(d[:solo_shifts]["tarde"][:median]) %></td>
