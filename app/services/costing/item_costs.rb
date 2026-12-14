@@ -53,7 +53,9 @@ module Costing
       prepared = item.inventory_status.in?(PREPARED_STATUSES)
       if movements.present? && item.inventory_status != "sin_receta" && !prepared
         cost = movements.sum(0.to_d) do |m|
-          unit = m.unit_cost || m.ingredient.effective_unit_cost
+          # Un costo guardado en 0 (el insumo aún no tenía precio en Matriz)
+          # usa el costo de hoy, para no contar esa venta como gratis.
+          unit = m.unit_cost.to_d.positive? ? m.unit_cost : m.ingredient.effective_unit_cost
           note_zero(m.ingredient, unit)
           -m.quantity.to_d * unit.to_d
         end

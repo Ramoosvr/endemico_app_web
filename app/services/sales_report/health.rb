@@ -75,8 +75,12 @@ module SalesReport
     def recipe_match(items, movements)
       diffs = Hash.new { |h, k| h[k] = { count: 0, lines: Set.new } }
       checked = 0
+      recipe_changed = RecipeLine.where(product_id: items.map(&:product_id).uniq).group(:product_id).maximum(:updated_at)
       items.each do |item|
         next unless item.inventory_status == "ok" && movements[item.id].present?
+        # Si la receta cambió después de la venta, no se puede comparar.
+        changed = recipe_changed[item.product_id]
+        next if changed && changed > movements[item.id].map(&:created_at).min
         checked += 1
         expected = Inventory::Deduction.for(item).amounts.transform_keys(&:id).transform_values(&:to_d)
         actual = movements[item.id].group_by(&:ingredient_id).transform_values { |l| -l.sum { |m| m.quantity.to_d } }
@@ -93,13 +97,13 @@ module SalesReport
       return check(true, "Las ventas descontaron lo que dice la receta (#{checked} revisadas)") if diffs.empty?
 
       details = diffs.map { |name, d| "#{name}: #{d[:lines].first(3).join('; ')}" }
-      check(false, "Ventas que no descontaron igual que la receta de hoy (si cambiaste la receta hoy, es normal)", details)
+      check(false, "Ventas que no descontaron igual que su receta", details)
     end
 
     def negative_stock
       list = Ingredient.active.where("stock < 0").order(:name)
       return check(true, "Ningún insumo en negativo") if list.empty?
-      check(false, "Insumos con stock negativo (se vendió más de lo que había registrado)",
+      check(false, "Insumos con stock negativo (salió más de lo que había registrado: ventas o preparaciones)",
             list.map { |i| "#{i.name}: #{fmt(i.stock)} #{i.unit}" })
     end
 
