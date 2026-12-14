@@ -19,6 +19,9 @@ class InventoryMovement < ApplicationRecord
   belongs_to :supplier_payment, optional: true
   belongs_to :arrival_ticket, optional: true
   belongs_to :price_reviewed_by, class_name: "User", optional: true
+  # Por caducar: quién dijo qué pasó con lo que quedaba de esta entrada.
+  belongs_to :expiry_handled_by, class_name: "User", optional: true
+  EXPIRY_OUTCOMES = { "merma" => "A merma por caducado", "usado" => "Ya se había usado" }.freeze
 
   PRICE_REVIEWS = { "una_vez" => "Fue de una vez", "actualizar_matriz" => "Actualizar Matriz" }.freeze
 

@@ -4,7 +4,7 @@
 # El stock viejo (266 "pza") no eran gramos. Diego (13 dic, 11:21 AM
 # Mazatlán): "Tenemos 0, se tiene que preparar".
 #
-# Pasa la unidad a "gr" y deja el stock en 0 más lo que se movió después de
+# Pasa la unidad a "g" y deja el stock en 0 más lo que se movió después de
 # esa hora, con un movimiento "ajuste". No toca ventas ni borra nada. Si ya
 # corrió (existe la nota), no hace nada.
 class CremaDeAjoInGrams < ActiveRecord::Migration[8.1]
@@ -17,14 +17,14 @@ class CremaDeAjoInGrams < ActiveRecord::Migration[8.1]
     return say("No existe #{CODE}, se salta") unless ing
     return say("Ya estaba aplicado, nada que hacer") if InventoryMovement.where(note: NOTE).exists?
 
-    ing.update_columns(unit: "gr", updated_at: Time.current) unless ing.unit == "gr"
+    ing.update_columns(unit: "g", updated_at: Time.current) unless ing.unit == "g"
 
     moved = ing.inventory_movements.where("created_at > ?", COUNTED_AT).sum(:quantity).to_d
     target = [ moved, 0.to_d ].max
     delta = target - ing.stock.to_d
     before = ing.stock.to_f
     ing.apply_movement!(delta, kind: "ajuste", note: NOTE) unless delta.zero?
-    say "#{CODE} #{ing.name}: #{before} → #{target.to_f} gr"
+    say "#{CODE} #{ing.name}: #{before} → #{target.to_f} g"
   end
 
   def down

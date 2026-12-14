@@ -21,7 +21,9 @@ class SettingsController < ApplicationController
       when "minimos" then send_slack_test
       when "roz" then send_roz_test
       when "checador" then send_checador_test
+      when "procesos" then send_procesos_test
       when "paco" then send_paco_test
+      when "reportes" then send_reportes_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
     if error
@@ -46,6 +48,19 @@ class SettingsController < ApplicationController
   private
 
   # [error, mensaje de éxito]
+  # Manda el reporte de hoy hasta ahorita al canal privado (no marca el día
+  # como enviado: en la noche sale el completo).
+  def send_reportes_test
+    url = SalesReport::SlackMessage.url
+    return [ "Falta el link del webhook de reportes", nil ] if url.blank?
+    report = SalesReport::Builder.day(Time.zone.today)
+    text, blocks = SalesReport::SlackMessage.build(report)
+    image = SalesReport::SlackMessage.image_blocks(report, text, nil)
+    error = image && SlackNotifier.post("Prueba · #{text}", url: url, blocks: image)
+    error = SlackNotifier.post_with_fallback("Prueba · #{text}", blocks: blocks, url: url) if image.nil? || error
+    [ error, "Mandé el reporte de hoy (hasta ahorita) al canal de reportes." ]
+  end
+
   def send_slack_test
     intro = ":white_check_mark: Endémico POS conectado. Aquí llegarán los avisos de stock."
     payload = StockAlert.list_payload(intro: intro)
@@ -88,6 +103,12 @@ class SettingsController < ApplicationController
   def send_checador_test
     return [ "falta pegar el link del webhook de Vision", nil ] unless ChecadorBot.configured?
     [ SlackNotifier.post(ChecadorBot.test_text, url: ChecadorBot.url), "Prueba de Vision enviada a Slack: revisa el canal." ]
+  end
+
+  def send_procesos_test
+    url = ChecadorBot.procesos_own_url
+    return [ "falta pegar el link del webhook para #procesos", nil ] if url.nil?
+    [ SlackNotifier.post(ChecadorBot.procesos_test_text, url: url), "Prueba de Vision enviada a #procesos: revisa el canal." ]
   end
 
   def send_daily_report_test(tarde)

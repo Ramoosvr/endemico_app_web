@@ -1,0 +1,35 @@
+<% content_for :title, "Reporte diario · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Reporte diario", active: :ganancias, zone: :backoffice %>
+
+  <section class="rep-filters">
+    <div class="gan-ranges">
+      <%= link_to "← Día anterior", reporte_diario_path(fecha: (@date - 1).iso8601), class: "gan-range" %>
+      <%= link_to "Hoy", reporte_diario_path, class: "gan-range #{"gan-range--active" if !@weekly && @date == Time.zone.today}" %>
+      <%= link_to "Día siguiente →", reporte_diario_path(fecha: (@date + 1).iso8601), class: "gan-range" %>
+      <%= link_to "Semana", reporte_diario_path(fecha: @date.iso8601, semana: 1), class: "gan-range #{"gan-range--active" if @weekly}" %>
+    </div>
+    <%= button_to "Guardar en Drive y mandar a Slack", reporte_diario_path(fecha: @date.iso8601, slack: 1), method: :post, class: "gan-range" %>
+  </section>
+
+  <p class="rep-note">
+    <% if @google_user %>
+      Se guarda en Drive (carpeta "<%= SalesReport::Sender::FOLDER_NAME %>") con la cuenta de Google de <%= @google_user.name %>,
+      al guardar el corte de salida de la tarde (o a las <%= SalesReport::Sender.fallback_hour %>:00 si no se hizo).
+    <% else %>
+      Falta conectar Google: en Corte, botón "Conectar Google", con la cuenta donde quieres los reportes.
+    <% end %>
+    <% if @last %>
+      · Último envío: <%= @last["date"] %> (<%= @last["reason"] %>)
+      <%= @last["error"].present? ? "con error: #{@last["error"]}" : "✅" %>
+      <% if @last["day"].present? %> · <%= link_to "abrir Doc", @last["day"], target: "_blank", rel: "noopener" %><% end %>
+    <% end %>
+  </p>
+
+  <article class="reporte-diario-doc">
+    <%= sanitize @report[:html].sub(/\A.*<body[^>]*>/m, "").sub(%r{</body>.*\z}m, ""),
+                 tags: %w[h1 h2 p b span ul li table tr th td],
+                 attributes: %w[style] %>
+  </article>
+</div>

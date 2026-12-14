@@ -4,6 +4,7 @@
 <% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
 <% checador_own = ChecadorBot.configured? %>
 <% paco_own = PacoBot.own_url.present? %>
+<% reportes_own = SalesReport::SlackMessage.url.present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
     <h2 class="ajustes-title">Avisos a Slack</h2>
@@ -65,6 +66,19 @@
         <small>En la app ROZ: <b>Interactivity &amp; Shortcuts</b> → Request URL <code><%= request.base_url %>/api/v1/slack/interactions</code></small>
       </label>
       <button type="submit" name="probar" value="roz" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>📊 Reportes <small>· ventas y utilidad</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if reportes_own %>"><%= reportes_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Al guardar el corte de salida de la tarde manda el reporte del día (ventas, utilidad, tickets, lo más vendido y la revisión del POS) y los domingos el resumen de la semana. Va a un canal privado: solo para dueños.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook del canal privado de reportes</span>
+        <input type="url" name="settings[reportes_webhook_url]" value="<%= @settings["reportes_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <button type="submit" name="probar" value="reportes" class="slack-try">Guardar y probar</button>
     </article>
 
     <article class="slack-card">
@@ -139,11 +153,29 @@
           <input type="time" name="settings[vision_sunday_report]" value="<%= @settings["vision_sunday_report"] %>" aria-label="Resumen del domingo">
         </label>
       </div>
+      <p class="slack-card-text">Y revisa que "Abrir mañana" y "Abrir tarde" estén completos; si no, avisa qué tareas faltan:</p>
+      <div class="slack-times">
+        <label class="slack-time">
+          <input type="hidden" name="settings[vision_abrir_check]" value="false">
+          <input type="checkbox" name="settings[vision_abrir_check]" value="true" <%= "checked" if ActiveModel::Type::Boolean.new.cast(@settings["vision_abrir_check"]) %>>
+          <span>Revisar</span>
+          <input type="number" min="10" max="240" step="5" name="settings[vision_abrir_minutes]" value="<%= @settings["vision_abrir_minutes"] %>" aria-label="Minutos después de la entrada">
+          <span>min después de la entrada</span>
+        </label>
+      </div>
       <label class="ajustes-field">
         <span>Link del webhook de Vision</span>
         <input type="url" name="settings[checador_webhook_url]" value="<%= @settings["checador_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
-      <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
+      <label class="ajustes-field">
+        <span>Link para #procesos (opcional)</span>
+        <input type="url" name="settings[procesos_webhook_url]" value="<%= @settings["procesos_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+        <small>Checklists completos y revisión de abrir. Vacío: llegan a #checador.</small>
+      </label>
+      <div class="slack-tries">
+        <button type="submit" name="probar" value="checador" class="slack-try">Guardar y probar</button>
+        <button type="submit" name="probar" value="procesos" class="slack-try slack-try--ghost">Probar #procesos</button>
+      </div>
     </article>
   </div>
   <p class="slack-card-text">Mientras ROZ o Remy no tengan su link, sus mensajes llegan por el de Edna. Paco, por el de ROZ.</p>

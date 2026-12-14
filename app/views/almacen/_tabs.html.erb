@@ -1,0 +1,11 @@
+<nav class="alm-tabs" id="alm-tabs" aria-label="Familias">
+  <% groups.each do |name, items| %>
+    <% done = items.count { |i| count.lines_by_ingredient.key?(i.id) } %>
+    <%= link_to almacen_contar_path(familia: slug(name)),
+          class: "alm-tab#{' alm-tab--active' if slug(name) == group}#{' alm-tab--done' if done == items.size}",
+          id: "alm-tab-#{slug(name)}", aria: (slug(name) == group ? { current: "page" } : {}) do %>
+      <span class="alm-tab-name"><%= name.to_s.capitalize %></span>
+      <span class="alm-tab-count"><%= done %>/<%= items.size %></span>
+    <% end %>
+  <% end %>
+</nav>

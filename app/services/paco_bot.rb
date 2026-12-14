@@ -30,20 +30,58 @@ module PacoBot
     Rails.logger.error("[paco] payment #{e.class}: #{e.message}")
   end
 
+  # Encabezado, tabla de lo que cubre el pago (insumo · cantidad · costo),
+  # total pagado, si cuadra y la foto del ticket visible en el mensaje.
   def payment_payload(payment, base_url:, title: nil)
-    lines = []
-    lines << title if title
-    lines << "💸 *#{payment.user&.name || 'Alguien'}* pagó *#{money(payment.amount)}* a *#{payment.supplier}* · " \
-             "#{payment.paid_with_label.sub(' (ventas de hoy)', '')} · #{clock(payment.created_at)}"
-    lines << "📝 #{payment.description}" if payment.description.present? && payment.entradas.empty?
-    lines << "Cubre: #{covers(payment)}" if payment.entradas.any?
-    lines << cuadre(payment)
+    how = payment.paid_with_label.sub(" (ventas de hoy)", "")
+    head = "💸 *Pago a #{payment.supplier}* · #{money(payment.amount)}"
+    who = "Pagó *#{payment.user&.name || 'alguien'}* · #{how} · #{clock(payment.created_at)}"
+    rows = cover_rows(payment)
+    blocks = []
+    blocks << StockAlert.section(title) if title
+    blocks << StockAlert.section("#{head}\n#{who}")
+    if rows.any?
+      blocks << table(rows, total: [ "Llegó", money(payment.entradas_total) ], paid: money(payment.amount))
+    elsif payment.description.present?
+      blocks << StockAlert.section("📝 #{payment.description}")
+    end
+    blocks << StockAlert.section(cuadre(payment))
     photo = photo_url(payment, base_url)
+    blocks += photo_blocks(photo, payment.supplier)
+    lines = [ title, head, who ].compact
+    lines += rows.map { |r| "• #{r[0]} #{r[1]} #{r[2]}" }
+    lines << "📝 #{payment.description}" if rows.empty? && payment.description.present?
+    lines << cuadre(payment)
     lines << "📷 <#{photo}|Ver foto del ticket>" if photo
-    text = lines.join("\n")
-    blocks = [ { type: "section", text: { type: "mrkdwn", text: text } } ]
-    blocks << { type: "image", image_url: photo, alt_text: "Ticket de #{payment.supplier}" } if photo
-    { text: text, blocks: blocks }
+    { text: lines.join("\n"), blocks: blocks }
+  end
+
+  # [insumo, cantidad, costo] de cada entrada ligada, más otros cargos del ticket.
+  def cover_rows(payment)
+    rows = payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| entrada_row(e) }
+    rows + payment.arrival_tickets.select { |t| t.annulled_at.nil? && t.extra_cost.to_d.positive? }
+                  .map { |t| [ t.extra_note.presence || "Otros cargos", "—", money(t.extra_cost) ] }
+  end
+
+  def entrada_row(e)
+    qty = e.quantity.to_d.round(3).to_s("F").sub(/\.0+\z/, "")
+    [ e.ingredient.name, "#{qty} #{e.ingredient.unit}", money(e.cost) ]
+  end
+
+  # Tabla de Slack: Insumo | Cantidad | Costo, con renglones de total en negritas.
+  def table(rows, total: nil, paid: nil, header: %w[Insumo Cantidad Costo])
+    t = [ header.map { |h| StockAlert.bold_cell(h) } ]
+    t += rows.map { |r| [ StockAlert.name_cell(r[0]), StockAlert.text_cell(r[1]), StockAlert.text_cell(r[2]) ] }
+    t << [ StockAlert.bold_cell(total[0]), StockAlert.text_cell(""), StockAlert.bold_cell(total[1]) ] if total
+    t << [ StockAlert.bold_cell("Pagado"), StockAlert.text_cell(""), StockAlert.bold_cell(paid) ] if paid
+    { type: "table", column_settings: [ { is_wrapped: true }, { align: "right" }, { align: "right" } ], rows: t }
+  end
+
+  # La foto se ve en el mensaje; abajo, el link para abrirla en grande.
+  def photo_blocks(photo, supplier)
+    return [] unless photo
+    [ { type: "image", image_url: photo, alt_text: "Ticket de #{supplier}" },
+      { type: "context", elements: [ { type: "mrkdwn", text: "📷 <#{photo}|Ver foto del ticket en grande>" } ] } ]
   end
 
   # Alguien corrigió qué entradas cubre un pago ("Ligar entradas").
@@ -58,24 +96,16 @@ module PacoBot
   # Llegó mercancía y el barista dijo que ya estaba pagada con ese pago.
   def entradas_linked(entries, payment, ticket: nil, base_url: nil)
     return unless configured? && entries.any?
-    items = entries.map { |e| "#{e.entrada_label} #{money(e.cost)}" }
-    items << "#{ticket.extra_note} #{money(ticket.extra_cost)}" if ticket&.extra_cost.to_d.positive?
-    items = items.join(" · ")
-    text = "📦 Llegó lo que se pagó a *#{payment.supplier}*: #{items}" \
-           " · pago de #{money(payment.amount)} de #{payment.user&.name || 'alguien'}\n#{cuadre(payment)}"
+    rows = entries.map { |e| entrada_row(e) }
+    rows << [ ticket.extra_note.presence || "Otros cargos", "—", money(ticket.extra_cost) ] if ticket&.extra_cost.to_d.positive?
+    head = "📦 *Llegó lo que ya se había pagado a #{payment.supplier}*"
+    who = "Pago de #{money(payment.amount)} que hizo *#{payment.user&.name || 'alguien'}* · registró #{entries.first.user&.name || 'alguien'}"
     photo = blob_url(ticket&.photo, base_url)
-    text += "\n📷 <#{photo}|Ver foto del ticket>" if photo
-    SlackNotifier.post_later(text, url: url)
+    blocks = [ StockAlert.section("#{head}\n#{who}"), table(rows), StockAlert.section(cuadre(payment)) ] + photo_blocks(photo, payment.supplier)
+    text = ([ head, who ] + rows.map { |r| "• #{r[0]} #{r[1]} #{r[2]}" } + [ cuadre(payment) ]).join("\n")
+    SlackNotifier.post_later(text, blocks: blocks, url: url)
   rescue StandardError => e
     Rails.logger.error("[paco] entradas #{e.class}: #{e.message}")
-  end
-
-  # "4 pza Chocolatín $320 · 6 pza Concha $180"
-  def covers(payment)
-    items = payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| "#{e.entrada_label} #{money(e.cost)}" }
-    items += payment.arrival_tickets.select { |t| t.annulled_at.nil? && t.extra_cost.to_d.positive? }
-                    .map { |t| "#{t.extra_note.presence || 'otros cargos'} #{money(t.extra_cost)}" }
-    items.join(" · ")
   end
 
   def cuadre(payment)
@@ -131,21 +161,32 @@ module PacoBot
                                                        .reject { |_, g| g.empty? }
     return if groups.empty?
     mentions = Setting.get(:roz_mentions).to_s.strip
-    lines = [ "💵 *Llegó mercancía que falta pagar* #{mentions}".strip ]
-    lines += groups.values.map { |g| unpaid_line(g) }
-    lines << "Cuando se pague, regístralo en *Pago a proveedores* y marca estas entradas."
-    error = SlackNotifier.post(lines.join("\n"), url: url)
+    p = unpaid_payload("💵 *Llegó mercancía que falta pagar* #{mentions}".strip, groups.values,
+                       "Cuando se pague, regístralo en *Pago a proveedores* y marca estas entradas.")
+    error = SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: url)
     Rails.logger.error("[paco] llegadas sin pago: #{error}") if error
   rescue StandardError => e
     Rails.logger.error("[paco] arrivals_unpaid #{e.class}: #{e.message}")
   end
 
-  # "• Fresko $620 (Chocolatín, Concha) · registró Ana"
-  def unpaid_line(group)
-    total = group.sum { |e| e.cost.to_d }
-    names = group.map { |e| e.ingredient.name }.uniq.join(", ")
-    who = group.filter_map { |e| e.user&.name }.uniq.join(", ")
-    "• *#{group.first.supplier}* #{money(total)} (#{names})#{who.present? ? " · registró #{who}" : ''}"
+  # Tabla: Proveedor | Qué llegó | Falta pagar, con el total abajo.
+  def unpaid_payload(title, groups, footer)
+    rows = groups.map do |g|
+      names = g.map(&:entrada_label).uniq.join(", ")
+      who = g.filter_map { |e| e.user&.name }.uniq.join(", ")
+      [ g.first.supplier, names, money(g.sum { |e| e.cost.to_d }), who ]
+    end
+    total = groups.sum { |g| g.sum { |e| e.cost.to_d } }
+    t = [ [ "Proveedor", "Qué llegó", "Falta pagar" ].map { |h| StockAlert.bold_cell(h) } ]
+    t += rows.map { |r| [ StockAlert.name_cell(r[0], bold: true), StockAlert.text_cell(r[1]), StockAlert.text_cell(r[2]) ] }
+    t << [ StockAlert.bold_cell("Total"), StockAlert.text_cell(""), StockAlert.bold_cell(money(total)) ] if rows.size > 1
+    who = rows.map { |r| r[3] }.reject(&:blank?).uniq.join(", ")
+    notes = [ who.present? ? "Registró: #{who}" : nil, footer ].compact.join("  ·  ")
+    blocks = [ StockAlert.section(title),
+               { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true }, { align: "right" } ], rows: t },
+               { type: "context", elements: [ { type: "mrkdwn", text: notes } ] } ]
+    text = ([ title ] + rows.map { |r| "• *#{r[0]}* #{r[2]} (#{r[1]})#{r[3].present? ? " · registró #{r[3]}" : ''}" } + [ footer ]).join("\n")
+    { text: text, blocks: blocks }
   end
 
   # ── Recordatorio al cierre ──
@@ -162,18 +203,18 @@ module PacoBot
     date = cash_count.created_at.to_date
     entries = unpaid_in_shift(date, cash_count.shift)
     return if entries.empty? || !mark_sent(date, cash_count.shift)
-    SlackNotifier.post_later(cierre_text(entries, cash_count.shift), url: url)
+    p = cierre_payload(entries, cash_count.shift)
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks], url: url)
   rescue StandardError => e
     Rails.logger.error("[paco] cierre #{e.class}: #{e.message}")
   end
 
-  def cierre_text(entries, shift)
+  def cierre_payload(entries, shift)
     mentions = Setting.get(:roz_mentions).to_s.strip
     turno = shift == "manana" ? "mañana" : "tarde"
-    lines = [ "🧾 *Cierre turno #{turno}: llegó mercancía sin pago registrado* #{mentions}".strip ]
-    lines += entries.group_by(&:supplier_key).values.map { |g| unpaid_line(g) }
-    lines << "Si ya se pagó, regístralo en *Pago a proveedores*."
-    lines.join("\n")
+    unpaid_payload("🧾 *Cierre turno #{turno}: mercancía sin pago registrado* #{mentions}".strip,
+                   entries.group_by(&:supplier_key).values,
+                   "Si ya se pagó, regístralo en *Pago a proveedores*.")
   end
 
   # true solo la primera vez que se recuerda ese turno ese día.

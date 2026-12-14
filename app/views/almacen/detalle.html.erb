@@ -1,0 +1,30 @@
+<% content_for :title, "#{@count.label} · Endémico" %>
+<% c = Almacen::Counting %>
+<div class="pos">
+  <%= render "shared/header", heading: "#{@count.label} · #{fecha_corta(@count.day)}", active: :procesos_almacen, zone: :frontoffice %>
+  <section class="alm alm--list">
+    <p class="alm-list-sub">
+      Contó <%= @count.barista&.name || @count.user&.name %> ·
+      <%= @count.closed? ? "guardado #{@count.closed_at.strftime('%-l:%M %p').downcase} · merma $#{number_with_delimiter(@count.merma_value.round)}" : "sin cerrar" %>
+      · <%= link_to "Volver", almacen_historial_path %>
+    </p>
+    <div class="proc-hist-scroll">
+      <table class="alm-table">
+        <thead><tr><th>Insumo</th><th>POS</th><th>Contado</th><th>Diferencia</th><th>$</th><th>Motivo</th><th>Quién</th></tr></thead>
+        <tbody>
+          <% @lines.each do |l| %>
+            <tr class="<%= 'alm-table-bad' if l.needs_reason? %>">
+              <td><%= l.ingredient.name %></td>
+              <td class="num"><%= c.human(l.ingredient, l.system_qty) %></td>
+              <td class="num"><%= c.human(l.ingredient, l.counted_qty) %><%= " ✓" if l.confirmed %></td>
+              <td><%= c.diff_text(l.ingredient, l.diff) %></td>
+              <td class="num"><%= l.diff.zero? ? "" : "#{l.short? ? '−' : '+'}$#{number_with_delimiter((l.value || l.estimated_value).abs.round)}" %></td>
+              <td><%= l.reason.presence || (l.diff.zero? ? "" : (l.needs_reason? ? "—" : "dentro de tolerancia")) %></td>
+              <td><%= l.barista&.name %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

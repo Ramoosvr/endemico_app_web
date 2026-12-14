@@ -43,7 +43,20 @@ Rails.application.routes.draw do
   post  "procesos/tareas/:id/hecho"                 => "procesos#toggle",    as: :proceso_hecho
   patch "procesos/tareas/:id/nota"                  => "procesos#note",      as: :proceso_nota
   get   "procesos/compras" => "procesos#proximamente", as: :procesos_compras, defaults: { kind: "compras" }
-  get   "procesos/almacen" => "procesos#proximamente", as: :procesos_almacen, defaults: { kind: "almacen" }
+  get   "procesos/almacen"                => "almacen#index",       as: :procesos_almacen
+  get   "procesos/almacen"                => "almacen#index",       as: :almacen
+  get   "procesos/almacen/quien"          => "almacen#quien",       as: :almacen_quien
+  post  "procesos/almacen/quien"          => "almacen#set_quien"
+  get   "procesos/almacen/contar(/:familia)" => "almacen#contar",   as: :almacen_contar
+  patch "procesos/almacen/contar/:ingredient_id" => "almacen#save_line", as: :almacen_linea
+  get   "procesos/almacen/revisar"        => "almacen#revisar",     as: :almacen_revisar
+  patch "procesos/almacen/revisar/:id"    => "almacen#motivo",      as: :almacen_motivo
+  post  "procesos/almacen/cerrar"         => "almacen#cerrar",      as: :almacen_cerrar
+  get   "procesos/almacen/lista"          => "almacen#lista",       as: :almacen_lista
+  patch "procesos/almacen/lista/:id"      => "almacen#update_item", as: :almacen_item
+  post  "procesos/almacen/caducidad/:id"  => "almacen#caducidad",   as: :almacen_caducidad
+  get   "procesos/almacen/historial"      => "almacen#historial",   as: :almacen_historial
+  get   "procesos/almacen/historial/:id"  => "almacen#detalle",     as: :almacen_detalle
   get   "procesos/historial" => "procesos#historial", as: :procesos_historial
   get   "procesos/checador"        => "checador#show",    as: :checador
   get   "procesos/checador/estado" => "checador#poll",    as: :checador_poll
@@ -138,6 +151,8 @@ Rails.application.routes.draw do
 
   get "reportes" => "reportes#index", as: :reportes
   get "ganancias" => "ganancias#index", as: :ganancias
+  get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario
+  post "reporte-diario" => "reporte_diario#create"
   get "metricas"  => "metricas#index",  as: :metricas
 
   get "analisis"                 => "analisis#index",          as: :analisis
@@ -168,6 +183,8 @@ Rails.application.routes.draw do
       resources :ingredients, param: :id, only: [ :index, :show, :create, :update, :destroy ]
       resources :sales,       only: [ :index ]
       get "ventas" => "sales#index"
+      get "reporte"        => "reportes#day"
+      get "reporte/semana" => "reportes#week"
       post "matriz/sync"  => "matriz#sync"
       get  "matriz/stock" => "matriz#stock"
       post "slack/events" => "slack#events"

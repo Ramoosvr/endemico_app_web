@@ -1,0 +1,100 @@
+<% content_for :title, "Proceso de almacén · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Proceso de almacén", active: :procesos_almacen, zone: :frontoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="alm">
+    <nav class="alm-week" aria-label="Conteos de esta semana">
+      <% @week.each do |d| %>
+        <div class="alm-day alm-day--<%= d[:state] %><%= ' alm-day--today' if d[:day] == Date.current %>">
+          <span class="alm-day-name"><%= %w[D L M M J V S][d[:day].wday] %></span>
+          <span class="alm-day-mark" aria-hidden="true">
+            <% case d[:state] when :hecho %>✓<% when :falto %>✗<% when :pendiente %>•<% end %>
+          </span>
+          <span class="alm-day-kind"><%= d[:kind] == "completo" ? "Completo" : d[:day].day %></span>
+          <span class="visually-hidden"><%= { hecho: "hecho", falto: "no se hizo", pendiente: "pendiente", futuro: "", antes: "" }[d[:state]] %></span>
+        </div>
+      <% end %>
+    </nav>
+
+    <article class="alm-hero">
+      <p class="alm-hero-date"><%= fecha_larga(Date.current).capitalize %></p>
+      <% if @today&.closed? %>
+        <h2 class="alm-hero-title">✓ <%= @today.label %> listo</h2>
+        <p class="alm-hero-sub">
+          Contó <%= @today.barista&.name || @today.user&.name %> a las <%= @today.closed_at.strftime("%-l:%M %p").downcase %>
+          · merma $<%= number_with_delimiter(@today.merma_value.round) %>
+        </p>
+      <% elsif @closed_day %>
+        <h2 class="alm-hero-title">El conteo de hoy cerró a las 11 PM</h2>
+        <p class="alm-hero-sub">Mañana se puede contar desde temprano.</p>
+      <% else %>
+        <h2 class="alm-hero-title"><%= StockCount::KINDS[@kind] %></h2>
+        <p class="alm-hero-sub">
+          <%= @total %> insumos · ~<%= [ (@total * 0.3).round, 5 ].max %> min · se puede hacer a cualquier hora antes de las 11 PM
+        </p>
+        <%= link_to almacen_contar_path, class: "alm-start" do %>
+          <% if @today && @today.counted_count.positive? %>
+            Continuar · <%= @today.counted_count %> de <%= @today.total %>
+          <% else %>
+            <%= @kind == "completo" ? "Empezar inventario completo" : "Empezar conteo de hoy" %>
+          <% end %>
+        <% end %>
+        <% if @barista %>
+          <p class="alm-who">Cuenta <strong><%= @barista.name %></strong> · <%= link_to "Cambiar", almacen_quien_path %></p>
+        <% end %>
+      <% end %>
+    </article>
+
+    <% if @expiring.any? %>
+      <article class="alm-review alm-expiry" id="por-caducar">
+        <header class="alm-review-head">
+          <h2 class="alm-review-title">Por caducar</h2>
+          <p class="alm-review-sub">Lo que vence en los próximos <%= Inventory::Expiry::WINDOW_DAYS %> días. Lo que queda es un cálculo: el POS supone que se usa primero lo más viejo.</p>
+        </header>
+        <% @expiring.each do |lot| %>
+          <% ing = lot.ingredient; d = lot.days_left %>
+          <div class="alm-diff">
+            <div class="alm-diff-top">
+              <div>
+                <p class="alm-diff-name"><%= ing.name %></p>
+                <p class="alm-diff-detail">Llegó <%= lot.entry.created_at.in_time_zone.strftime("%d/%m") %><%= " de #{lot.entry.supplier}" if lot.entry.supplier.present? %> · quedan ~<%= Almacen::Counting.human(ing, lot.left) %></p>
+              </div>
+              <div class="alm-diff-amount alm-diff-amount--short">
+                <span><%= d.negative? ? "Caducó hace #{-d} #{-d == 1 ? 'día' : 'días'}" : (d.zero? ? "Caduca hoy" : (d == 1 ? "Caduca mañana" : "Caduca en #{d} días")) %></span>
+                <span class="alm-diff-money"><%= lot.expires_on.strftime("%d/%m") %> · $<%= number_with_delimiter(lot.value.round) %></span>
+              </div>
+            </div>
+            <div class="alm-chips alm-expiry-actions">
+              <%= form_with url: almacen_caducidad_path(lot.entry), method: :post, class: "alm-expiry-form" do %>
+                <input type="hidden" name="outcome" value="merma">
+                <label class="alm-row-field">
+                  <input type="number" name="amount" class="alm-row-input alm-expiry-qty" step="0.001" min="0.001" inputmode="decimal"
+                         value="<%= lot.left.to_d.round(3).to_s('F').sub(/\.0\z/, '') %>" aria-label="Cantidad a merma en <%= ing.unit %>">
+                  <%= ing.unit %>
+                </label>
+                <button type="submit" class="alm-reason alm-reason--on">A merma (caducado)</button>
+              <% end %>
+              <%= button_to "Ya se usó", almacen_caducidad_path(lot.entry), method: :post, params: { outcome: "usado" },
+                    class: "alm-reason", form: { class: "alm-reason-form" } %>
+            </div>
+          </div>
+        <% end %>
+      </article>
+    <% end %>
+
+    <p class="alm-note">
+      Embotellados, rol, panqué y pie se cuentan en el corte de caja<% if @corte %> (hoy a las <%= @corte.created_at.strftime("%-l:%M %p").downcase %> ✓)<% end %>.
+    </p>
+
+    <% if admin? %>
+      <nav class="alm-admin">
+        <%= link_to "Editar lista del diario", almacen_lista_path %>
+        <%= link_to "Historial de conteos", almacen_historial_path %>
+      </nav>
+    <% end %>
+  </section>
+</div>

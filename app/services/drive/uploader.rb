@@ -24,6 +24,16 @@ module Drive
       drive.create_file(metadata, upload_source: io, content_type: mime_type, fields: "id, name, web_view_link")
     end
 
+    # Cliente de Drive con la cuenta de Google de este usuario (scope
+    # drive.file: solo ve lo que el POS creó).
+    def service
+      raise NotConnected, "Usuario sin refresh token de Google" if @user.google_refresh_token.blank?
+      raise MissingCredentials, "Falta client_id/secret de Google" if client_id.blank? || client_secret.blank?
+      drive = Google::Apis::DriveV3::DriveService.new
+      drive.authorization = authorizer
+      drive
+    end
+
     private
 
     def authorizer

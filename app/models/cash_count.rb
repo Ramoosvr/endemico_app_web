@@ -8,7 +8,8 @@ class CashCount < ApplicationRecord
   FONDO = 1500.to_d
   # Piezas que se cuentan a mano en cada cierre (códigos de Matriz).
   # POS-211 = Agua de coco embotellada (no "Agua de coco orgánica", ALI-36).
-  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 EMB-02].freeze
+  # AGU-04 = Topo Chico (la que se vende como "Agua mineral"); EMB-02 = San Pellegrino.
+  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 AGU-04 EMB-02].freeze
   # Nota de los ajustes que deja un corte con diferencia en el stock.
   STOCK_ADJUST_NOTE = "Conteo de stock en corte".freeze
 
@@ -35,6 +36,8 @@ class CashCount < ApplicationRecord
   before_save :prepend_stock_reason
   validate :stock_cuadra
   after_create :adjust_stock_to_count
+  # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
+  after_create_commit -> { SalesReport::Sender.after_cierre(self) }
 
   # Ingredients to count, in STOCK_COUNT_CODES order (skips missing ones).
   def self.stock_count_items

@@ -30,6 +30,7 @@ class Setting < ApplicationRecord
     "metribot_webhook_url"     => "",
     "chef_webhook_url"         => "",
     "checador_webhook_url"     => "",
+    "procesos_webhook_url"     => "",
     "vision_morning_report"    => "06:30",
     "vision_afternoon_report"  => "13:30",
     "roz_mentions"             => "<@U0CNW4WELMU> <@U0CH147GKAP>",
@@ -44,7 +45,14 @@ class Setting < ApplicationRecord
     "shift_sunday_start"       => "10:00",
     "shift_sunday_end"         => "18:00",
     "vision_sunday_report"     => "10:30",
-    "late_tolerance_minutes"   => "10"
+    "vision_abrir_check"       => "true",
+    "vision_abrir_minutes"     => "60",
+    "late_tolerance_minutes"   => "10",
+    "sales_report_enabled"     => "true",
+    "sales_report_fallback_hour" => "23",
+    "sales_report_google_user_id" => "",
+    "reportes_webhook_url"     => "",
+    "public_base_url"          => "https://endemico-pos.fly.dev"
   }.freeze
 
   TYPED_KEYS = {
@@ -61,7 +69,11 @@ class Setting < ApplicationRecord
     "roz_reminder_hours"      => :integer,
     "usd_rate"                => :decimal,
     "shift_cutoff_hour"       => :integer,
-    "late_tolerance_minutes"  => :integer
+    "late_tolerance_minutes"  => :integer,
+    "vision_abrir_check"      => :boolean,
+    "vision_abrir_minutes"    => :integer,
+    "sales_report_enabled"    => :boolean,
+    "sales_report_fallback_hour" => :integer
   }.freeze
 
   def self.get(key)

@@ -1,6 +1,8 @@
 # Vision: bot del canal #checador (Ajustes → Slack → Vision):
 #   - cada entrada y salida de las baristas (Face ID), con turno, hora y si llegó tarde;
-#   - cada checklist de Procesos cafetería en cuanto se completa (abrir/cerrar mañana y tarde).
+#   - cada checklist de Procesos cafetería en cuanto se completa (abrir/cerrar mañana y tarde);
+#   - a la hora límite (entrada del turno + minutos de Ajustes) revisa abrir mañana y abrir tarde
+#     y avisa qué tareas faltan.
 # Solo manda si tiene su propio webhook: nunca cae al canal de Edna.
 # Nunca bloquea una checada ni un checklist: se manda en segundo plano y los errores solo se registran.
 module ChecadorBot
@@ -10,8 +12,14 @@ module ChecadorBot
 
   module_function
 
+  # Lo de procesos (checklist completo y revisión de abrir) va a #procesos si tiene su link;
+  # si no, a #checador como siempre.
+  PROCESOS_URL_KEY = "procesos_webhook_url".freeze
+
   def url = SlackNotifier.own_url(URL_KEY)
   def configured? = url.present?
+  def procesos_own_url = SlackNotifier.own_url(PROCESOS_URL_KEY)
+  def procesos_url = procesos_own_url || url
 
   # Después de una checada (Attendance::Punch::Result).
   def punch(result)
@@ -41,12 +49,12 @@ module ChecadorBot
 
   # Después de marcar una tarea: si con eso el checklist quedó completo, avisa una vez al día.
   def checklist_progress(checklist, day: Date.current, at: Time.current)
-    return unless configured?
+    return if procesos_url.blank?
     state = Processes::DayChecklist.new(checklist, day)
     return unless state.complete?
     return unless mark_sent(checklist, day)
 
-    SlackNotifier.post_later(checklist_text(state, at), url: url)
+    SlackNotifier.post_later(checklist_text(state, at), url: procesos_url)
   rescue StandardError => e
     Rails.logger.error("[checador] #{e.class}: #{e.message}")
   end
@@ -61,15 +69,25 @@ module ChecadorBot
   end
 
   # true solo la primera vez que se avisa ese checklist ese día.
-  def mark_sent(checklist, day)
+  def mark_sent(checklist, day, key: STATE_KEY)
     Setting.transaction do
-      rec = Setting.lock.find_or_create_by!(key: STATE_KEY) { |s| s.value = "{}" }
+      rec = Setting.lock.find_or_create_by!(key: key) { |s| s.value = "{}" }
       st = (JSON.parse(rec.value.presence || "{}") rescue {})
       sent = st.is_a?(Hash) ? Array(st[day.iso8601]) : []
       next false if sent.include?(checklist)
 
       rec.update!(value: { day.iso8601 => sent + [ checklist ] }.to_json)
       true
+    end
+  end
+
+  def unmark_sent(checklist, day, key:)
+    Setting.transaction do
+      rec = Setting.lock.find_by(key: key)
+      next unless rec
+      st = (JSON.parse(rec.value.presence || "{}") rescue {})
+      sent = st.is_a?(Hash) ? Array(st[day.iso8601]) - [ checklist ] : []
+      rec.update!(value: { day.iso8601 => sent }.to_json)
     end
   end
 
@@ -97,6 +115,7 @@ module ChecadorBot
 
   # Lo llama el scheduler cada minuto (DailyStockReport.tick).
   def tick(now: Time.zone.now)
+    tick_abrir(now) if procesos_url.present?
     return unless configured?
     REPORTS.each do |shift, cfg|
       at = report_time(shift, now.to_date)
@@ -117,6 +136,62 @@ module ChecadorBot
     Rails.logger.error("[vision] #{e.class}: #{e.message}")
   end
 
+  # Revisión de "abrir" a la hora límite: una vez al día por checklist.
+  ABRIR_CHECKS = { "abrir_manana" => "manana", "abrir_tarde" => "tarde" }.freeze
+  ABRIR_STATE_KEY = "vision_abrir_state".freeze
+  # Cuántas tareas pendientes se enlistan; el resto se resume en "y N más".
+  ABRIR_MAX_LINES = 10
+
+  # Hora límite para terminar ese checklist ese día (nil si no aplica: tarde en domingo).
+  def abrir_deadline(checklist, day)
+    shift = ABRIR_CHECKS.fetch(checklist)
+    return nil if day.sunday? && shift == "tarde"
+    AttendancePunch.scheduled_start(shift, day) + Setting.get(:vision_abrir_minutes).to_i.minutes
+  end
+
+  def tick_abrir(now)
+    return unless Setting.get(:vision_abrir_check)
+    day = now.to_date
+    ABRIR_CHECKS.each_key do |checklist|
+      at = abrir_deadline(checklist, day)
+      next if at.nil? || now < at || now >= at + REPORT_WINDOW
+
+      state = Processes::DayChecklist.new(checklist, day)
+      next if state.total.zero?
+      next unless mark_sent(checklist, day, key: ABRIR_STATE_KEY)
+
+      error = SlackNotifier.post(abrir_text(state, at), url: procesos_url)
+      next unless error
+      Rails.logger.error("[vision] abrir #{checklist}: #{error}")
+      unmark_sent(checklist, day, key: ABRIR_STATE_KEY) # reintenta en el siguiente minuto
+    end
+  end
+
+  def abrir_text(state, at)
+    lead = ShiftLead.includes(:barista).find_by(day: state.day, shift: state.shift)&.barista&.name
+    title = state.day.sunday? ? "#{state.label} (domingo)" : state.label
+    if state.complete?
+      done_at = state.checks.values.filter_map(&:done_at).max
+      parts = [ "✅ *#{title}* listo a tiempo" ]
+      parts << "terminado #{clock(done_at)}" if done_at
+      parts << "responsable: #{lead}" if lead
+      return parts.join(" · ")
+    end
+
+    nobody = !AttendancePunch.exists?(day: state.day, shift: state.shift, kind: "entrada")
+    lines = [ "⚠️ *#{title} sin terminar* (revisión de las #{clock(at)})" ]
+    if nobody && state.done_count.zero?
+      lines << "Nadie ha checado entrada y el checklist no ha empezado."
+    else
+      lines << [ ("Responsable: #{lead}" if lead), "van #{state.done_count} de #{state.total}" ].compact.join(" · ")
+    end
+    pending = state.tasks.reject { |t| state.done?(t) }
+    lines << "*Faltan #{pending.size}:*"
+    pending.first(ABRIR_MAX_LINES).each { |t| lines << "• #{t.title.delete_suffix('.')}" }
+    lines << "• y #{pending.size - ABRIR_MAX_LINES} más" if pending.size > ABRIR_MAX_LINES
+    lines.join("\n")
+  end
+
   def arrivals_text(shift, day, at = Time.zone.now)
     turno = ProcessTask.shift_name(shift, day)
     start = AttendancePunch.scheduled_start(shift, day)
@@ -132,8 +207,16 @@ module ChecadorBot
       end
     end
     abrir = Processes::DayChecklist.new(REPORTS.dig(shift, :abrir), day)
-    lines << "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total}" if abrir.total.positive?
+    # Con canal #procesos aparte, el avance del checklist ya no va en #checador.
+    if abrir.total.positive? && procesos_own_url.nil?
+      faltan = abrir.total - abrir.done_count
+      lines << "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total} hechas#{faltan.positive? ? ", faltan #{faltan}" : ''}"
+    end
     lines.join("\n")
+  end
+
+  def procesos_test_text
+    ":white_check_mark: Vision conectado a este canal. Aquí avisaré cuando se complete cada checklist de cafetería y, a la hora límite, si Abrir mañana o Abrir tarde no están completos (con lo que falta)."
   end
 
   # Prueba desde Ajustes: lo de hoy hasta ahorita.

@@ -1,0 +1,61 @@
+<% content_for :title, "Revisar conteo · Endémico" %>
+<% c = Almacen::Counting %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Revisar conteo", active: :procesos_almacen, zone: :frontoffice %>
+  <% if flash[:alert] %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <section class="alm alm--review">
+    <%= render "progress", count: @count %>
+
+    <% unless @count.complete? %>
+      <div class="alm-pending">
+        <p>Faltan <strong><%= @count.total - @count.counted_count %></strong> insumos por contar:
+          <%= @count.pending_items.first(6).map(&:name).join(", ") %><%= "…" if @count.pending_items.size > 6 %></p>
+        <%= link_to "Seguir contando", almacen_contar_path, class: "alm-next" %>
+      </div>
+    <% end %>
+
+    <article class="alm-review">
+      <header class="alm-review-head">
+        <h2 class="alm-review-title">
+          <% if @lines.empty? %>Todo cuadra<% else %><%= @lines.size %> <%= @lines.size == 1 ? "no cuadra" : "no cuadran" %><% end %>
+        </h2>
+        <p class="alm-review-sub"><%= @ok %> insumos cuadran o quedan dentro de la tolerancia.</p>
+      </header>
+
+      <% @lines.each do |l| %>
+        <% ing = l.ingredient %>
+        <div class="alm-diff<%= ' alm-diff--done' if l.reason.present? %>" id="linea-<%= l.id %>">
+          <div class="alm-diff-top">
+            <div>
+              <p class="alm-diff-name"><%= ing.name %></p>
+              <p class="alm-diff-detail">
+                POS <%= c.human(ing, l.system_qty) %> · contado <%= c.human(ing, l.counted_qty) %>
+              </p>
+            </div>
+            <div class="alm-diff-amount alm-diff-amount--<%= l.short? ? 'short' : 'extra' %>">
+              <span><%= c.diff_text(ing, l.diff).upcase_first %></span>
+              <span class="alm-diff-money"><%= l.short? ? "−" : "+" %>$<%= number_with_delimiter(l.estimated_value.abs.round) %></span>
+            </div>
+          </div>
+          <p class="alm-diff-q"><%= l.short? ? "¿Por qué falta?" : "¿Por qué sobra?" %></p>
+          <div class="alm-chips alm-chips--reasons">
+            <% l.reasons.each do |r| %>
+              <%= button_to r, almacen_motivo_path(l.id), method: :patch, params: { reason: r },
+                    class: "alm-reason#{' alm-reason--on' if l.reason == r}", form: { class: "alm-reason-form" } %>
+            <% end %>
+            <% fam = c.groups(@count).find { |_, items| items.include?(ing) }&.first %>
+            <%= link_to "Volver a contar", almacen_contar_path(familia: slug(fam), anchor: "alm-card-#{ing.id}"), class: "alm-recount" %>
+          </div>
+        </div>
+      <% end %>
+    </article>
+
+    <%= button_to almacen_cerrar_path, method: :post, class: "alm-close",
+          disabled: !@count.complete? || @count.missing_reasons.any?, form: { class: "alm-close-form" } do %>
+      Guardar <%= @count.label.downcase %>
+    <% end %>
+    <p class="alm-close-note">Al guardar, el stock del POS queda igual a lo contado y la Matriz se actualiza en el siguiente minuto. Lo que falta se registra como merma.</p>
+  </section>
+</div>

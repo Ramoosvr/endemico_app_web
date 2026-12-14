@@ -142,7 +142,7 @@ class Ingredient < ApplicationRecord
       update_columns(stock: new_stock, updated_at: Time.current)
       movement = inventory_movements.create!(
         kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
-        order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket)
+        order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket, :expires_on)
       )
       StockAlert.ingredient(self, old_stock, new_stock) unless archived?
       movement
@@ -156,6 +156,15 @@ class Ingredient < ApplicationRecord
 
   def below_min?
     stock.to_d < min_stock.to_d
+  end
+
+  # Caducidad (Diego, 13 dic): todo lo que llega lleva fecha, menos lo que no
+  # caduca. tracks_expiry nil = según la sección; true/false lo fija a mano.
+  NO_EXPIRY_SECTIONS = /DESECHABLE|COMPLEMENTO|EQUIPO|LIMPIEZA/i
+  NO_EXPIRY_NAMES = /\bhielo\b/i
+  def expires?
+    return tracks_expiry unless tracks_expiry.nil?
+    !section_label.to_s.match?(NO_EXPIRY_SECTIONS) && !name.to_s.match?(NO_EXPIRY_NAMES)
   end
 
   # Diego (12/12): el pan dulce se renueva mínimo cada 3 días.
