@@ -182,6 +182,8 @@ Rails.application.routes.draw do
       resources :ingredients, param: :id, only: [ :index, :show, :create, :update, :destroy ]
       resources :sales,       only: [ :index ]
       get "ventas" => "sales#index"
+      get "reporte"        => "reportes#day"
+      get "reporte/semana" => "reportes#week"
       post "matriz/sync"  => "matriz#sync"
       get  "matriz/stock" => "matriz#stock"
       post "slack/events" => "slack#events"
