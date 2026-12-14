@@ -208,6 +208,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_050000) do
     t.datetime "matriz_seen_at"
     t.text "preparation_steps"
     t.integer "renew_every_days"
+    t.boolean "daily_count", default: false, null: false
+    t.integer "daily_count_position", default: 0, null: false
+    t.string "count_mode"
+    t.decimal "count_unit_size", precision: 12, scale: 3
+    t.decimal "count_tolerance", precision: 12, scale: 3
+    t.boolean "tracks_expiry"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["category"], name: "index_ingredients_on_category"
     t.index ["external_id"], name: "index_ingredients_on_external_id", unique: true
@@ -232,7 +238,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_050000) do
     t.string "price_review"
     t.datetime "price_reviewed_at"
     t.integer "price_reviewed_by_id"
+    t.date "expires_on"
+    t.datetime "expiry_handled_at"
+    t.integer "expiry_handled_by_id"
+    t.string "expiry_outcome"
     t.index ["arrival_ticket_id"], name: "index_inventory_movements_on_arrival_ticket_id"
+    t.index ["expires_on"], name: "index_inventory_movements_on_expires_on"
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
     t.index ["order_id"], name: "index_inventory_movements_on_order_id"
@@ -249,8 +260,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_050000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "value", precision: 12, scale: 2
+    t.string "motive"
     t.index ["created_at"], name: "index_mermas_on_created_at"
     t.index ["ingredient_id"], name: "index_mermas_on_ingredient_id"
+    t.index ["motive"], name: "index_mermas_on_motive"
     t.index ["user_id"], name: "index_mermas_on_user_id"
   end
 
@@ -543,6 +556,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_050000) do
     t.index ["user_id"], name: "index_shift_leads_on_user_id"
   end
 
+  create_table "stock_count_lines", force: :cascade do |t|
+    t.integer "stock_count_id", null: false
+    t.integer "ingredient_id", null: false
+    t.integer "barista_id"
+    t.integer "user_id"
+    t.decimal "system_qty", precision: 12, scale: 3, null: false
+    t.decimal "counted_qty", precision: 12, scale: 3, null: false
+    t.boolean "confirmed", default: false, null: false
+    t.string "reason"
+    t.decimal "value", precision: 12, scale: 2
+    t.integer "merma_id"
+    t.integer "inventory_movement_id"
+    t.datetime "applied_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["barista_id"], name: "index_stock_count_lines_on_barista_id"
+    t.index ["ingredient_id"], name: "index_stock_count_lines_on_ingredient_id"
+    t.index ["inventory_movement_id"], name: "index_stock_count_lines_on_inventory_movement_id"
+    t.index ["merma_id"], name: "index_stock_count_lines_on_merma_id"
+    t.index ["stock_count_id", "ingredient_id"], name: "index_stock_count_lines_on_stock_count_id_and_ingredient_id", unique: true
+    t.index ["stock_count_id"], name: "index_stock_count_lines_on_stock_count_id"
+    t.index ["user_id"], name: "index_stock_count_lines_on_user_id"
+  end
+
+  create_table "stock_counts", force: :cascade do |t|
+    t.date "day", null: false
+    t.string "kind", null: false
+    t.string "status", default: "abierto", null: false
+    t.integer "barista_id"
+    t.integer "user_id"
+    t.integer "closed_by_id"
+    t.datetime "closed_at"
+    t.integer "items_total", default: 0, null: false
+    t.decimal "merma_value", precision: 12, scale: 2, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["barista_id"], name: "index_stock_counts_on_barista_id"
+    t.index ["closed_by_id"], name: "index_stock_counts_on_closed_by_id"
+    t.index ["day", "kind"], name: "index_stock_counts_on_day_and_kind", unique: true
+    t.index ["user_id"], name: "index_stock_counts_on_user_id"
+  end
+
   create_table "supplier_payments", force: :cascade do |t|
     t.integer "user_id", null: false
     t.decimal "amount", precision: 10, scale: 2, null: false
@@ -614,5 +669,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_050000) do
   add_foreign_key "recipe_lines", "products"
   add_foreign_key "shift_leads", "baristas"
   add_foreign_key "shift_leads", "users"
+  add_foreign_key "stock_count_lines", "baristas"
+  add_foreign_key "stock_count_lines", "ingredients"
+  add_foreign_key "stock_count_lines", "inventory_movements"
+  add_foreign_key "stock_count_lines", "mermas"
+  add_foreign_key "stock_count_lines", "stock_counts"
+  add_foreign_key "stock_count_lines", "users"
+  add_foreign_key "stock_counts", "baristas"
+  add_foreign_key "stock_counts", "users"
+  add_foreign_key "stock_counts", "users", column: "closed_by_id"
   add_foreign_key "supplier_payments", "users"
 end
