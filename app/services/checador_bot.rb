@@ -127,7 +127,8 @@ module ChecadorBot
                        .update_all(value: today, updated_at: Time.current)
       next unless claimed == 1
 
-      error = SlackNotifier.post(arrivals_text(shift, now.to_date, at), url: url)
+      p = arrivals_payload(shift, now.to_date, at)
+      error = SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: url)
       next unless error
       Rails.logger.error("[vision] resumen #{shift}: #{error}")
       Setting.where(key: cfg[:sent_key]).update_all(value: "") # reintenta en el siguiente minuto
@@ -220,6 +221,33 @@ module ChecadorBot
   end
 
   def task_title(task) = task.title.to_s.strip.delete_suffix(".")
+
+  # Resumen de llegadas como tabla: Barista | Entrada | Estado (🟢 a tiempo, 🟡 tolerancia, 🔴 tarde).
+  # text = respaldo si Slack no acepta la tabla.
+  def arrivals_payload(shift, day, at = Time.zone.now)
+    text = arrivals_text(shift, day, at)
+    turno = ProcessTask.shift_name(shift, day)
+    start = AttendancePunch.scheduled_start(shift, day)
+    entradas = AttendancePunch.includes(:barista).where(day: day, shift: shift, kind: "entrada")
+                              .chronological.to_a.uniq(&:barista_id)
+    return { text: text, blocks: nil } if entradas.empty?
+
+    head = "👁️ *Llegadas · #{turno}*\nEntrada #{clock(start)} · tolerancia #{Setting.get(:late_tolerance_minutes)} min"
+    rows = [ %w[Barista Entrada Estado].map { |h| StockAlert.bold_cell(h) } ]
+    rows += entradas.map do |p|
+      icon, label = punctuality(shift, p.punched_at)
+      [ StockAlert.name_cell(p.barista.name, bold: icon == "🔴"), StockAlert.text_cell(clock(p.punched_at)), StockAlert.text_cell("#{icon} #{label}") ]
+    end
+    blocks = [ StockAlert.section(head),
+               { type: "table", column_settings: [ { is_wrapped: true }, { align: "right" }, { is_wrapped: true } ], rows: rows } ]
+    abrir = Processes::DayChecklist.new(REPORTS.dig(shift, :abrir), day)
+    if abrir.total.positive? && procesos_own_url.nil?
+      faltan = abrir.total - abrir.done_count
+      note = "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total} hechas#{faltan.positive? ? ", faltan #{faltan}" : ''}"
+      blocks << { type: "context", elements: [ { type: "mrkdwn", text: note } ] }
+    end
+    { text: text, blocks: blocks }
+  end
 
   def arrivals_text(shift, day, at = Time.zone.now)
     turno = ProcessTask.shift_name(shift, day)
