@@ -155,6 +155,7 @@ Rails.application.routes.draw do
   get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario
   post "reporte-diario" => "reporte_diario#create"
   get "metricas"  => "metricas#index",  as: :metricas
+  get "tiempos"   => "tiempos#index",   as: :tiempos
 
   get "analisis"                 => "analisis#index",          as: :analisis
   get "analisis/orden-compra"    => "analisis#shopping_list",  as: :analisis_shopping_list, defaults: { format: :csv }

@@ -17,6 +17,7 @@ module AppLink
       return order if Order::APP_STATUSES.index(to).to_i <= order_rank
 
       attrs = { app_status: to, app_status_pending: to }
+      attrs[:app_preparing_at] = order.app_preparing_at || Time.current if to == "preparing"
       if %w[ready completed].include?(to)
         attrs[:prepared_at] = order.prepared_at || Time.current
         attrs[:app_ready_at] = order.app_ready_at || Time.current
