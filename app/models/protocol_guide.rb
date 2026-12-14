@@ -28,7 +28,7 @@ class ProtocolGuide
             { say: "¡Hola! Bienvenido a Endémico." },
             { say: "¿Cómo va tu día?" },
             { say: "¿Qué se te antoja hoy? Si quieres, te recomiendo algo.", note: "sonriendo" },
-            { tip: "Si duda: «Nuestro favorito es el Caramel macchiato, $105. Y si hace calor, el Iced dirty chai, $135, está buenísimo.»" }
+            { tip: "Si duda: «Nuestro favorito es la Moka, $95. Y si hace calor, pide la Iced moka, $115: ¡está buenísima!»" }
           ]
         },
         {
@@ -47,7 +47,7 @@ class ProtocolGuide
           lines: [
             { say: "¿Te gustaría acompañarlo con algo?" },
             { say: "Tenemos pan dulce: concha, oreja, strudel, chocolatín o muffin.", note: "$60" },
-            { say: "Un rol de canela con tu {bebida} es la mejor combinación.", note: "$95" },
+            { say: "Un rol de canela con tu moka es la mejor combinación.", note: "$95" },
             { say: "Si vienes con hambre, el sándwich está riquísimo: en baguette, bagel o masa madre.", note: "$135" },
             { say: "También hay pie de guayaba, queso o plátano, y pan de plátano.", note: "$95 · $65" },
             { tip: "Si en el POS sale «agotado», no lo ofrezcas: recomienda otro." }
