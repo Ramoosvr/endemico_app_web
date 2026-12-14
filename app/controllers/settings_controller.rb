@@ -81,7 +81,7 @@ class SettingsController < ApplicationController
     error =
       if last
         p = PacoBot.payment_payload(last, base_url: request.base_url, title: PacoBot.test_text + "\nAsí se ve un pago (el último registrado):")
-        SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: url)
+        SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], retry_blocks: p[:retry_blocks], url: url)
       else
         SlackNotifier.post(PacoBot.test_text, url: url)
       end

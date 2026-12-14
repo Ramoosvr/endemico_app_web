@@ -140,11 +140,12 @@ module StockAlert
   end
 
   def section(text) = { type: "section", text: { type: "mrkdwn", text: text } }
-  def text_cell(text) = { type: "raw_text", text: text.to_s }
+  # Slack rechaza la tabla entera si una celda viene vacía: se usa "—".
+  def text_cell(text) = { type: "raw_text", text: text.to_s.strip.presence || "—" }
   def bold_cell(text) = name_cell(text, bold: true)
 
   def name_cell(text, bold: false)
-    el = { type: "text", text: text.to_s }
+    el = { type: "text", text: text.to_s.strip.presence || "—" }
     el[:style] = { bold: true } if bold
     { type: "rich_text", elements: [ { type: "rich_text_section", elements: [ el ] } ] }
   end

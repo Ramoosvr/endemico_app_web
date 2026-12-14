@@ -25,7 +25,7 @@ module PacoBot
   def payment(payment, base_url:)
     return unless configured?
     p = payment_payload(payment, base_url: base_url)
-    SlackNotifier.post_later(p[:text], blocks: p[:blocks], url: url)
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks], retry_blocks: p[:retry_blocks], url: url)
   rescue StandardError => e
     Rails.logger.error("[paco] payment #{e.class}: #{e.message}")
   end
@@ -41,19 +41,22 @@ module PacoBot
     blocks << StockAlert.section(title) if title
     blocks << StockAlert.section("#{head}\n#{who}")
     if rows.any?
-      blocks << table(rows, total: [ "Llegó", money(payment.entradas_total) ], paid: money(payment.amount))
+      # Total = lo que llegó; "Pagado" solo si es distinto (sobra o falta).
+      paid = payment.amount.to_d == payment.entradas_total.to_d ? nil : money(payment.amount)
+      blocks << table(rows, total: [ "Total", money(payment.entradas_total) ], paid: paid)
     elsif payment.description.present?
       blocks << StockAlert.section("📝 #{payment.description}")
     end
     blocks << StockAlert.section(cuadre(payment))
     photo = photo_url(payment, base_url)
-    blocks += photo_blocks(photo, payment.supplier)
     lines = [ title, head, who ].compact
-    lines += rows.map { |r| "• #{r[0]} #{r[1]} #{r[2]}" }
+    lines += rows.map { |r| text_row(r) }
     lines << "📝 #{payment.description}" if rows.empty? && payment.description.present?
     lines << cuadre(payment)
     lines << "📷 <#{photo}|Ver foto del ticket>" if photo
-    { text: lines.join("\n"), blocks: blocks }
+    { text: lines.join("\n"),
+      blocks: blocks + photo_blocks(photo, payment.supplier, image: slack_image_url(payment.photo, base_url)),
+      retry_blocks: blocks + link_blocks(photo) }
   end
 
   # [insumo, cantidad, costo] de cada entrada ligada, más otros cargos del ticket.
@@ -63,13 +66,16 @@ module PacoBot
                   .map { |t| [ t.extra_note.presence || "Otros cargos", "—", money(t.extra_cost) ] }
   end
 
+  # Cantidad legible: 36000 ml → 36 l, 2720 g → 2.7 kg.
   def entrada_row(e)
-    qty = e.quantity.to_d.round(3).to_s("F").sub(/\.0+\z/, "")
-    [ e.ingredient.name, "#{qty} #{e.ingredient.unit}", money(e.cost) ]
+    [ e.ingredient.name, DailyStockReport.qty(e.quantity, e.ingredient), money(e.cost) ]
   end
 
-  # Tabla de Slack: Insumo | Cantidad | Costo, con renglones de total en negritas.
-  def table(rows, total: nil, paid: nil, header: %w[Insumo Cantidad Costo])
+  # Renglón del texto de respaldo (si Slack no acepta la tabla).
+  def text_row(r) = "• #{r[0]} · #{r[1]} · #{r[2]}"
+
+  # Tabla de Slack: Insumo | Cantidad | Importe, con renglones de total en negritas.
+  def table(rows, total: nil, paid: nil, header: %w[Insumo Cantidad Importe])
     t = [ header.map { |h| StockAlert.bold_cell(h) } ]
     t += rows.map { |r| [ StockAlert.name_cell(r[0]), StockAlert.text_cell(r[1]), StockAlert.text_cell(r[2]) ] }
     t << [ StockAlert.bold_cell(total[0]), StockAlert.text_cell(""), StockAlert.bold_cell(total[1]) ] if total
@@ -77,18 +83,36 @@ module PacoBot
     { type: "table", column_settings: [ { is_wrapped: true }, { align: "right" }, { align: "right" } ], rows: t }
   end
 
-  # La foto se ve en el mensaje; abajo, el link para abrirla en grande.
-  def photo_blocks(photo, supplier)
+  # La foto se ve en el mensaje (versión ligera, para que Slack la acepte);
+  # abajo, el link para abrir la original en grande.
+  def photo_blocks(photo, supplier, image: nil)
     return [] unless photo
-    [ { type: "image", image_url: photo, alt_text: "Ticket de #{supplier}" },
-      { type: "context", elements: [ { type: "mrkdwn", text: "📷 <#{photo}|Ver foto del ticket en grande>" } ] } ]
+    [ { type: "image", image_url: image || photo, alt_text: "Ticket de #{supplier}" } ] + link_blocks(photo)
+  end
+
+  def link_blocks(photo)
+    return [] unless photo
+    [ { type: "context", elements: [ { type: "mrkdwn", text: "📷 <#{photo}|Ver foto del ticket en grande>" } ] } ]
+  end
+
+  # Las fotos del iPad pesan varios MB y Slack rechaza el mensaje entero si no
+  # puede bajar la imagen: le mandamos una copia JPG de máx. 1200 px.
+  def slack_image_url(attachment, base_url)
+    return nil unless attachment&.attached? && base_url.to_s.start_with?("http") && attachment.variable?
+    Rails.application.routes.url_helpers.rails_representation_url(
+      attachment.variant(resize_to_limit: [ 1200, 1200 ], format: :jpeg, saver: { quality: 80 }),
+      disposition: "inline", host: base_url
+    )
+  rescue StandardError => e
+    Rails.logger.error("[paco] foto ligera #{e.class}: #{e.message}")
+    nil
   end
 
   # Alguien corrigió qué entradas cubre un pago ("Ligar entradas").
   def relinked(payment, base_url:)
     return unless configured?
     p = payment_payload(payment, base_url: base_url, title: "🔗 *Se corrigió en qué se fue un pago*")
-    SlackNotifier.post_later(p[:text], blocks: p[:blocks], url: url)
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks], retry_blocks: p[:retry_blocks], url: url)
   rescue StandardError => e
     Rails.logger.error("[paco] relinked #{e.class}: #{e.message}")
   end
@@ -101,9 +125,12 @@ module PacoBot
     head = "📦 *Llegó lo que ya se había pagado a #{payment.supplier}*"
     who = "Pago de #{money(payment.amount)} que hizo *#{payment.user&.name || 'alguien'}* · registró #{entries.first.user&.name || 'alguien'}"
     photo = blob_url(ticket&.photo, base_url)
-    blocks = [ StockAlert.section("#{head}\n#{who}"), table(rows), StockAlert.section(cuadre(payment)) ] + photo_blocks(photo, payment.supplier)
-    text = ([ head, who ] + rows.map { |r| "• #{r[0]} #{r[1]} #{r[2]}" } + [ cuadre(payment) ]).join("\n")
-    SlackNotifier.post_later(text, blocks: blocks, url: url)
+    sum = entries.sum { |e| e.cost.to_d } + (ticket&.extra_cost.to_d.positive? ? ticket.extra_cost.to_d : 0)
+    total = rows.size > 1 ? [ "Total", money(sum) ] : nil
+    base = [ StockAlert.section("#{head}\n#{who}"), table(rows, total: total), StockAlert.section(cuadre(payment)) ]
+    blocks = base + photo_blocks(photo, payment.supplier, image: slack_image_url(ticket&.photo, base_url))
+    text = ([ head, who ] + rows.map { |r| text_row(r) } + [ cuadre(payment) ]).join("\n")
+    SlackNotifier.post_later(text, blocks: blocks, retry_blocks: base + link_blocks(photo), url: url)
   rescue StandardError => e
     Rails.logger.error("[paco] entradas #{e.class}: #{e.message}")
   end
