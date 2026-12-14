@@ -6748,3 +6748,19 @@ select.tk-input {
 @media (prefers-reduced-motion: reduce) {
   .alm-start, .alm-yes, .alm-fix, .alm-save, .alm-step, .alm-card { transition: none; }
 }
+
+/* ---------- TIEMPOS (cuánto tardan las bebidas) ---------- */
+.tmp-filters { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.tmp-periods { display: inline-flex; gap: 4px; padding: 4px; background: var(--cream-soft); border-radius: 999px; border: 1px solid rgba(43,26,16,.06); }
+.tmp-period { padding: 8px 16px; border-radius: 999px; color: var(--ink-soft); font-weight: 600; font-size: 14px; min-height: 36px; display: inline-flex; align-items: center; }
+.tmp-period:hover { text-decoration: none; color: var(--coffee); }
+.tmp-period--on { background: var(--paper); color: var(--terracotta); box-shadow: 0 1px 3px rgba(43,26,16,.12); }
+.tmp-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.tmp-unit { font-family: inherit; font-size: 13px; color: var(--ink-mute); letter-spacing: 0; }
+.tmp-table th.tmp-group { text-align: center; border-bottom: 1px solid rgba(43,26,16,.12); }
+.tmp-table .tmp-sep { border-left: 1px solid rgba(43,26,16,.08); }
+.tmp-table td, .met-table td { font-variant-numeric: tabular-nums; }
+.tmp-n { color: var(--ink-mute); }
+.tmp-foot { margin: 10px 0 0; }
+.tmp-shifts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 600px) { .tmp-shifts { grid-template-columns: 1fr; } }

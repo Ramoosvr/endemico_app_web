@@ -1,0 +1,167 @@
+<% content_for :title, "Tiempos · Endémico" %>
+<% t = @t %>
+<%# 205 s → "3:25" %>
+<% mmss = ->(s) { s ? format("%d:%02d", (s.round / 60), (s.round % 60)) : "—" } %>
+<% meses = %w[_ ene feb mar abr may jun jul ago sep oct nov dic] %>
+<% dias = %w[dom lun mar mié jue vie sáb] %>
+<% corta = ->(d) { "#{d.day} #{meses[d.month]}" } %>
+<% veces = ->(n) { "#{n} #{n == 1 ? 'pedido' : 'pedidos'}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Tiempos", active: :tiempos, zone: :backoffice %>
+
+  <section class="met-intro">
+    <h2>¿Cuánto tardan en salir las bebidas?</h2>
+    <p>
+      Del <strong>cobro</strong> a que la barra toca <strong>“Pedido hecho”</strong> en Pendientes. Es lo que espera el cliente, fila incluida.
+      <strong>Típico</strong> es la mediana: la mitad de los pedidos sale más rápido. <strong>9 de 10</strong> es el tiempo en que salen 9 de cada 10.
+    </p>
+  </section>
+
+  <section class="tmp-filters">
+    <nav class="tmp-periods" aria-label="Periodo">
+      <% { "hoy" => "Hoy", "7" => "7 días", "30" => "30 días" }.each do |key, label| %>
+        <%= link_to label, tiempos_path(periodo: key), class: "tmp-period #{'tmp-period--on' if @period == key}",
+              aria: (@period == key ? { current: "page" } : {}) %>
+      <% end %>
+    </nav>
+    <%= form_with url: tiempos_path, method: :get, local: true, class: "tmp-range" do %>
+      <input type="hidden" name="periodo" value="rango">
+      <label class="rep-filter"><span>Desde</span><input type="date" name="desde" value="<%= @from %>"></label>
+      <label class="rep-filter"><span>Hasta</span><input type="date" name="hasta" value="<%= @to %>"></label>
+      <button type="submit" class="rep-filter-submit">Ver</button>
+    <% end %>
+  </section>
+  <p class="met-note"><%= corta.(t[:from]) %><%= " – #{corta.(t[:to])}" if t[:to] != t[:from] %></p>
+
+  <section class="rep-summary">
+    <% [ [ "Todos los turnos", t[:all] ], [ "Mañana (antes de 2 PM)", t[:shifts]["manana"] ], [ "Tarde", t[:shifts]["tarde"] ], [ "App: preparando → listo", t[:app] ] ].each_with_index do |(label, s), i| %>
+      <div class="rep-summary-card <%= 'rep-summary-card--money' if i.zero? %>">
+        <span class="rep-summary-label"><%= label %></span>
+        <% if s[:count].positive? %>
+          <strong class="rep-summary-value"><%= mmss.(s[:median]) %> <small class="tmp-unit">min</small></strong>
+          <small>típico · 9 de 10 en <%= mmss.(s[:p90]) %> · <%= veces.(s[:count]) %></small>
+        <% else %>
+          <strong class="rep-summary-value">—</strong>
+          <small>todavía sin pedidos</small>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Por bebida</h3>
+    <p class="met-note">
+      <strong>Sola</strong> = pedidos que solo traían esa bebida: es su tiempo exacto.
+      <strong>Con más bebidas</strong> = cuánto tardó el pedido completo cuando venía con otras.
+    </p>
+    <% if t[:drinks].empty? %>
+      <p class="rep-summary-empty">Todavía no hay pedidos marcados como hechos en este periodo.</p>
+    <% else %>
+      <div class="efe-scroll">
+        <table class="pruebas-table met-table tmp-table">
+          <thead>
+            <tr>
+              <th rowspan="2">Bebida</th>
+              <th colspan="5" class="tmp-group">Sola</th>
+              <th colspan="2" class="tmp-group">Con más bebidas</th>
+            </tr>
+            <tr>
+              <th class="met-r">Pedidos</th><th class="met-r">Típico</th><th class="met-r">9 de 10</th>
+              <th class="met-r">Mañana</th><th class="met-r">Tarde</th>
+              <th class="met-r">Pedidos</th><th class="met-r">Típico</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% t[:drinks].each do |d| %>
+              <% s = d[:solo] %>
+              <tr>
+                <td><%= d[:name] %></td>
+                <td class="met-r"><%= s[:count].positive? ? s[:count] : "—" %></td>
+                <td class="met-r"><strong><%= mmss.(s[:median]) %></strong></td>
+                <td class="met-r"><%= mmss.(s[:p90]) %></td>
+                <td class="met-r"><%= mmss.(d[:solo_shifts]["manana"][:median]) %></td>
+                <td class="met-r"><%= mmss.(d[:solo_shifts]["tarde"][:median]) %></td>
+                <td class="met-r tmp-sep"><%= d[:shared][:count].positive? ? d[:shared][:count] : "—" %></td>
+                <td class="met-r"><%= mmss.(d[:shared][:median]) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="met-note tmp-foot">Con pocos pedidos (menos de 5) el tiempo todavía no es confiable.</p>
+    <% end %>
+  </section>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Según cuántas bebidas trae el pedido</h3>
+    <table class="pruebas-table met-table">
+      <thead><tr><th>Pedido</th><th class="met-r">Pedidos</th><th class="met-r">Típico</th><th class="met-r">Promedio</th><th class="met-r">9 de 10</th></tr></thead>
+      <tbody>
+        <% t[:buckets].each do |b| %>
+          <% s = b[:stats] %>
+          <tr>
+            <td><%= b[:label] %></td>
+            <td class="met-r"><%= s[:count].positive? ? s[:count] : "—" %></td>
+            <td class="met-r"><strong><%= mmss.(s[:median]) %></strong></td>
+            <td class="met-r"><%= mmss.(s[:avg]) %></td>
+            <td class="met-r"><%= mmss.(s[:p90]) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <% if t[:days].size > 1 %>
+    <section class="met-block">
+      <h3 class="rep-table-title">Día por día</h3>
+      <table class="pruebas-table met-table">
+        <thead><tr><th>Día</th><th class="met-r">Mañana</th><th class="met-r">Tarde</th><th class="met-r">Todo el día</th></tr></thead>
+        <tbody>
+          <% t[:days].each do |d| %>
+            <tr>
+              <td><%= dias[d[:day].wday] %> <%= corta.(d[:day]) %></td>
+              <% (d[:shifts].values + [ d[:all] ]).each do |s| %>
+                <td class="met-r">
+                  <% if s[:count].positive? %><strong><%= mmss.(s[:median]) %></strong> <small class="tmp-n">· <%= s[:count] %></small><% else %>—<% end %>
+                </td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+
+  <section class="met-block">
+    <h3 class="rep-table-title">Quién estaba en turno</h3>
+    <p class="met-note">Según el checador. Todavía no se sabe qué barista hizo cada bebida, solo quién estaba en el turno.</p>
+    <div class="tmp-shifts">
+      <% Metrics::PrepTimes::SHIFTS.each do |key, label| %>
+        <div>
+          <span class="rep-summary-label"><%= label %></span>
+          <% names = t[:on_shift][key] %>
+          <% if names.any? %>
+            <ul class="rep-summary-list">
+              <% names.each do |name, n| %>
+                <li><strong><%= name %></strong> · <%= n %> <%= n == 1 ? "día" : "días" %></li>
+              <% end %>
+            </ul>
+          <% else %>
+            <p class="rep-summary-empty">Nadie checó en este periodo.</p>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <% dis = t[:discarded] %>
+  <% if dis.values.sum.positive? %>
+    <p class="met-note tmp-foot">
+      No se cuentan:
+      <%= [ ("#{dis[:bulk]} marcados con “Marcar todos”" if dis[:bulk].positive?),
+            ("#{dis[:too_fast]} de menos de 15 segundos" if dis[:too_fast].positive?),
+            ("#{dis[:too_slow]} de más de 30 minutos (se olvidó marcarlos)" if dis[:too_slow].positive?) ].compact.to_sentence(two_words_connector: " y ", last_word_connector: " y ") %>.
+    </p>
+  <% end %>
+</div>
