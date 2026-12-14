@@ -50,7 +50,7 @@
     </article>
 
     <p class="alm-note">
-      Embotellados y postres se cuentan en el corte de caja<% if @corte %> (hoy a las <%= @corte.created_at.strftime("%-l:%M %p").downcase %> ✓)<% end %>.
+      Embotellados, rol, panqué y pie se cuentan en el corte de caja<% if @corte %> (hoy a las <%= @corte.created_at.strftime("%-l:%M %p").downcase %> ✓)<% end %>.
     </p>
 
     <% if admin? %>

@@ -143,6 +143,7 @@ module Almacen
       [ "Salsas y chais", ->(i) { i.section.to_s.start_with?("POLVOS") } ],
       [ "Aderezos", ->(i) { i.section.to_s.start_with?("ADEREZO") } ],
       [ "Alimentos", ->(i) { i.section.to_s.start_with?("ALIMENTO") } ],
+      [ "Pan dulce", ->(i) { i.section.to_s.start_with?("POSTRE") } ],
       [ "Vasos y tapas", ->(i) { i.section.to_s.start_with?("DESECHABLE") || i.external_id == "COM-03" } ],
       [ "Sobres", ->(_) { true } ]
     ].freeze
