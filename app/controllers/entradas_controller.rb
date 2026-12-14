@@ -218,7 +218,7 @@ class EntradasController < ApplicationController
 
   # Un renglón del ticket. [item, nil] o [item_o_nil, error].
   def parse_item(it)
-    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
+    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :per_package, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
     ing = Ingredient.active.find_by(id: it[:ingredient_id])
     if ing.nil? || ing.section_label != it[:section].to_s || brand_of(ing) != it[:brand].to_s
       return [ nil, "Elige sección, insumo y marca de las listas." ]
@@ -242,7 +242,13 @@ class EntradasController < ApplicationController
     end
 
     size = package_size(ing)
-    by_package = it[:mode] == "paquetes" && size
+    # Diego (14/12): vasos y tapas llegan en paquetes de 50 o 100 que Matriz
+    # no trae; el barista escribe cuánto trae cada paquete.
+    if it[:mode] == "paquetes_otro"
+      size = number(it[:per_package])
+      return [ item, "Escribe cuánto trae cada paquete de #{ing.name}." ] if size.nil? || size <= 1 || size > 100_000
+    end
+    by_package = %w[paquetes paquetes_otro].include?(it[:mode]) && size
     total = by_package ? amount * size : amount
     detail = by_package ? "#{fmt(amount)} paq. de #{fmt(size)} #{ing.unit}" : "#{fmt(amount)} #{ing.unit}"
     note = [ "Llegó mercancía: #{detail}", params[:note].to_s.strip.presence ].compact.join(" · ")

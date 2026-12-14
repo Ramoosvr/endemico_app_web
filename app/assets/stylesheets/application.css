@@ -6551,6 +6551,13 @@ select.tk-input {
 .tk-cost { border-top: 1px solid rgba(43, 26, 16, .08); padding-top: 12px; }
 .tk-line-info { color: var(--ink-mute); font-size: 12px; margin-top: -4px; }
 .tk-line-info b { color: var(--terracotta-dark); font-weight: 600; }
+/* Insumos parecidos antes de dar de alta uno nuevo */
+.tk-similar {
+  display: block; width: 100%; min-height: 44px; margin-top: 8px; text-align: left;
+  background: var(--cream); border: 1px solid rgba(43, 26, 16, .14); border-radius: 10px;
+  padding: 10px 12px; font: inherit; font-size: 15px; color: var(--coffee); cursor: pointer;
+}
+.tk-similar--new { background: none; color: var(--ink-mute); }
 .tk-add {
   width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px; cursor: pointer;
   background: transparent; border: 1px dashed rgba(43, 26, 16, .25); color: var(--terracotta-dark); font: inherit; font-size: 14px;

@@ -126,10 +126,13 @@ export default class extends Controller {
     const modes = []
     if (item && item.package) modes.push(["paquetes", `paq. de ${this.num(item.package)} ${item.unit}`])
     if (item) modes.push(["unidades", item.unit])
+    // Paquetes que Matriz no trae (vasos de 50, tapas de 100…): se escribe cuánto trae.
+    if (item) modes.push(["paquetes_otro", item.package ? "otro paquete…" : "paquetes…"])
     const mode = this.field(line, "mode")
     this.fill(mode, modes, null)
     ;["amount", "cost"].forEach((f) => { this.field(line, f).disabled = !item })
     mode.disabled = !item
+    this.field(line, "per_package").value = ""
     // Caducidad: obligatoria salvo en lo que no caduca (desechables, equipo…).
     const expires = !!(item && item.expires)
     line.querySelector("[data-expiry]").hidden = !expires
@@ -151,6 +154,7 @@ export default class extends Controller {
     if (name && ![...sup.options].some((o) => o.value === name)) sup.add(new Option(name, name))
     sup.value = name
     this.newErrorTarget.hidden = true
+    this.newConfirmed = false
     this.newDialogTarget.showModal()
   }
 
@@ -158,7 +162,66 @@ export default class extends Controller {
     this.newDialogTarget.close()
   }
 
+  // Antes de dar de alta, los insumos que se parecen (Diego 14/12: "Frutos del
+  // bosque" se dio de alta y ya existía "Té Frutos Rojos").
+  similarItems(name) {
+    const stop = new Set(["de", "del", "la", "el", "los", "las", "con", "sin", "y", "para", "oz", "te", "pza", "jarabe", "vaso", "tapa", "leche", "salsa", "base"])
+    const words = (s) => this.key(s).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 2 && !stop.has(w))
+                                   .map((w) => w.replace(/(es|s)$/, ""))
+    const mine = new Set(words(name))
+    if (!mine.size) return []
+    const out = []
+    this.catalogValue.forEach((s) => s.items.forEach((i) => {
+      if (words(i.name).some((w) => mine.has(w))) out.push({ ...i, section: s.section })
+    }))
+    // Primero los de la misma sección que eligió el barista.
+    const here = this.newLine ? this.field(this.newLine, "section").value : null
+    out.sort((x, y) => (y.section === here) - (x.section === here))
+    return out.slice(0, 5)
+  }
+
+  useExisting(event) {
+    const id = event.currentTarget.dataset.id
+    const section = this.catalogValue.find((s) => s.items.some((i) => String(i.id) === id))
+    this.newDialogTarget.close()
+    const line = this.newLine
+    if (!line || !section) return
+    const sectionSel = this.field(line, "section")
+    sectionSel.value = section.section
+    this.pickSection({ target: sectionSel })
+    this.field(line, "ingredient_id").value = id
+    this.pickItem({ target: this.field(line, "ingredient_id") })
+  }
+
+  confirmNew() {
+    this.newConfirmed = true
+    this.saveNew()
+  }
+
   async saveNew() {
+    const nameEl = this.newFormTarget.querySelector('[data-n="name"]')
+    const similar = this.newConfirmed ? [] : this.similarItems(nameEl ? nameEl.value : "")
+    if (similar.length) {
+      const err = this.newErrorTarget
+      err.innerHTML = "<strong>¿Es alguno de estos? Ya están en la lista:</strong>"
+      similar.forEach((i) => {
+        const b = document.createElement("button")
+        b.type = "button"
+        b.className = "tk-similar"
+        b.dataset.id = String(i.id)
+        b.dataset.action = "entrada#useExisting"
+        b.textContent = `${i.name} · ${i.section}`
+        err.appendChild(b)
+      })
+      const no = document.createElement("button")
+      no.type = "button"
+      no.className = "tk-similar tk-similar--new"
+      no.dataset.action = "entrada#confirmNew"
+      no.textContent = "No, es otro: darlo de alta"
+      err.appendChild(no)
+      err.hidden = false
+      return
+    }
     const body = new FormData()
     this.newFormTarget.querySelectorAll("[data-n]").forEach((el) => body.append(el.dataset.n, el.value))
     const token = document.querySelector('meta[name="csrf-token"]')
@@ -172,6 +235,7 @@ export default class extends Controller {
       this.newErrorTarget.hidden = false
       return
     }
+    this.newConfirmed = false
     const catalog = this.catalogValue
     let section = catalog.find((s) => s.section === data.section)
     if (!section) {
@@ -200,10 +264,15 @@ export default class extends Controller {
     if (!item || !this.field(line, "brand").value || !(amount > 0) || !(cost > 0)) return null
     const expiresOn = item.expires ? this.field(line, "expires_on").value : null
     if (item.expires && !(expiresOn && expiresOn >= this.field(line, "expires_on").min)) return null
-    const byPackage = this.field(line, "mode").value === "paquetes" && item.package
+    const mode = this.field(line, "mode").value
+    let pkg = mode === "paquetes" && item.package ? item.package : null
+    if (mode === "paquetes_otro") {
+      pkg = parseFloat(this.field(line, "per_package").value)
+      if (!(pkg > 1)) return null
+    }
     return {
       index: line.dataset.index, id: item.id, name: item.name, unit: item.unit, amount, cost,
-      pkg: byPackage ? item.package : null, total: byPackage ? amount * item.package : amount,
+      pkg, total: pkg ? amount * pkg : amount,
       renew: item.renew, stock: item.stock, unitCost: item.unit_cost, expiresOn
     }
   }
@@ -227,11 +296,17 @@ export default class extends Controller {
     this.lines().forEach((line, n) => {
       line.querySelector("[data-num]").textContent = `Insumo ${n + 1}`
       line.querySelector(".tk-remove").hidden = this.lines().length < 2
+      const item = this.itemOf(line)
+      const other = !!item && this.field(line, "mode").value === "paquetes_otro"
+      line.querySelector("[data-per-package]").hidden = !other
+      this.field(line, "per_package").disabled = !other
+      if (item) line.querySelector("[data-per-package-label]").textContent = `¿Cuántos ${item.unit} trae cada paquete?`
       const d = this.lineData(line)
       const info = line.querySelector("[data-info]")
-      const item = this.itemOf(line)
       const diff = d && this.matrizDiff(d, true)
-      info.innerHTML = d ? this.priceLine(d) + (diff ? ` · <b>${diff}</b>` : "")
+      const odd = d && this.looksLikePackages(d)
+      info.innerHTML = odd ? `<b>⚠️ ${odd}</b>`
+                     : d ? this.priceLine(d) + (diff ? ` · <b>${diff}</b>` : "")
                          : (item ? `Hay ${this.num(item.stock)} ${item.unit} en stock` +
                                    (item.expires && !this.field(line, "expires_on").value ? " · falta la caducidad" : "") : "")
       if (d) {
@@ -359,7 +434,9 @@ export default class extends Controller {
       const how = it.pkg ? `${this.num(it.amount)} paq. de ${this.num(it.pkg)} ${it.unit} = ` : ""
       const exp = it.expiresOn ? ` · caduca <strong>${this.dateLabel(it.expiresOn)}</strong>` : ""
       this.line(`• ${how}<strong>${this.num(it.total)} ${it.unit}</strong> de <strong>${this.esc(it.name)}</strong> por <strong>$${this.money(it.cost)}</strong>${exp}<br><small>${this.priceLine(it)}</small>`)
-      const diff = this.matrizDiff(it)
+      const odd = this.looksLikePackages(it)
+      if (odd) this.confirmLoose(it, odd)
+      const diff = odd ? null : this.matrizDiff(it)
       if (diff) this.line(diff, "entrada-warn")
       if (it.pkg && it.amount > 50) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
       if (it.renew && it.stock > 0) this.leftoverQuestion(it)
@@ -404,6 +481,28 @@ export default class extends Controller {
 
   close() {
     this.dialogTarget.close()
+  }
+
+  // Diego (14/12): llegaron 8 paquetes de 50 vasos y se capturaron "8 pza".
+  // Si cada unidad sale 4 veces (o más) más cara que en Matriz, casi seguro
+  // son paquetes: se avisa en el renglón y hay que confirmarlo para guardar.
+  looksLikePackages(it) {
+    if (it.pkg || !(it.unitCost > 0)) return null
+    const paid = it.cost / it.total
+    if (paid < it.unitCost * 4) return null
+    return `Sale a $${this.money(paid)} por ${it.unit} y en Matriz cuesta $${this.money(it.unitCost)}. ` +
+           "¿Llegó en paquetes? En «En» elige «paquetes…» y escribe cuánto trae cada uno."
+  }
+
+  confirmLoose(it, text) {
+    this.line(text, "entrada-warn")
+    const label = document.createElement("label")
+    label.className = "entrada-leftover"
+    const box = document.createElement("input")
+    box.type = "checkbox"
+    box.required = true
+    label.append(box, document.createTextNode(` Sí, de verdad llegaron ${this.num(it.total)} ${it.unit} de ${it.name} (no son paquetes).`))
+    this.summaryTarget.appendChild(label)
   }
 
   // "Sale a $12.50 por paquete · $1.04 por pza" (ml y g: por litro y por kg)
