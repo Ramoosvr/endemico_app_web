@@ -28,6 +28,7 @@ module AppLink
         "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
         "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
       } ],
+      "water" => [ [ "Agua" ], { "regularWater" => [ "Agua normal" ], "coconutWater" => [ "Agua de coco" ] } ],
       "protein" => [ [ "Proteína extra", "Proteína" ], { "vanilla" => [ "Vainilla" ], "chocolate" => [ "Chocolate" ] } ],
       "chaiFlavor" => [ [ "Sabor" ], { "vanilla" => [ "Vainilla" ], "spices" => [ "Especias" ] } ],
       "frappeFlavor" => [ [ "Sabor" ], {
