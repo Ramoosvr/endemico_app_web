@@ -160,7 +160,8 @@ module ChecadorBot
       next if state.total.zero?
       next unless mark_sent(checklist, day, key: ABRIR_STATE_KEY)
 
-      error = SlackNotifier.post(abrir_text(state, at), url: procesos_url)
+      p = abrir_payload(state, at)
+      error = SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: procesos_url)
       next unless error
       Rails.logger.error("[vision] abrir #{checklist}: #{error}")
       unmark_sent(checklist, day, key: ABRIR_STATE_KEY) # reintenta en el siguiente minuto
@@ -191,6 +192,34 @@ module ChecadorBot
     lines << "• y #{pending.size - ABRIR_MAX_LINES} más" if pending.size > ABRIR_MAX_LINES
     lines.join("\n")
   end
+
+  # Sin terminar: encabezado corto + tabla con ❌ / ✅ por tarea (primero las que
+  # faltan, luego las hechas con su hora). Completo: una sola línea.
+  # text = respaldo si Slack no acepta la tabla.
+  def abrir_payload(state, at)
+    text = abrir_text(state, at)
+    return { text: text, blocks: nil } if state.complete?
+
+    lead = ShiftLead.includes(:barista).find_by(day: state.day, shift: state.shift)&.barista&.name
+    title = state.day.sunday? ? "#{state.label} (domingo)" : state.label
+    pending, done = state.tasks.partition { |t| !state.done?(t) }
+    nobody = !AttendancePunch.exists?(day: state.day, shift: state.shift, kind: "entrada")
+    sub = [ ("Responsable: #{lead}" if lead), "revisión de las #{clock(at)}" ].compact.join(" · ")
+    sub = "Nadie ha checado entrada · #{sub}" if nobody && state.done_count.zero?
+    head = "⚠️ *#{title}: faltan #{pending.size} de #{state.total}*\n#{sub}"
+
+    rows = [ [ "✓", "Tarea", "Hora" ].map { |h| StockAlert.bold_cell(h) } ]
+    rows += pending.map { |t| [ StockAlert.text_cell("❌"), StockAlert.name_cell(task_title(t), bold: true), StockAlert.text_cell("—") ] }
+    rows += done.map do |t|
+      done_at = state.check_for(t)&.done_at
+      [ StockAlert.text_cell("✅"), StockAlert.text_cell(task_title(t)), StockAlert.text_cell(done_at ? clock(done_at) : "") ]
+    end
+    blocks = [ StockAlert.section(head),
+               { type: "table", column_settings: [ { align: "center" }, { is_wrapped: true }, { align: "right" } ], rows: rows } ]
+    { text: text, blocks: blocks }
+  end
+
+  def task_title(task) = task.title.to_s.strip.delete_suffix(".")
 
   def arrivals_text(shift, day, at = Time.zone.now)
     turno = ProcessTask.shift_name(shift, day)
