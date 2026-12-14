@@ -8,8 +8,10 @@ class CashCount < ApplicationRecord
   FONDO = 1500.to_d
   # Piezas que se cuentan a mano en cada cierre (códigos de Matriz).
   # POS-211 = Agua de coco embotellada (no "Agua de coco orgánica", ALI-36).
+  # Pies: POS-03 Plátano, POS-05 Guayaba, POS-09 Queso (POS-05 antes era el
+  # "PAN DULCE" archivado; Matriz reusó el código para el Pie Guayaba).
   # AGU-04 = Topo Chico (la que se vende como "Agua mineral"); EMB-02 = San Pellegrino.
-  STOCK_COUNT_CODES = %w[POS-05 POS-04 POS-02 POS-03 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 AGU-04 EMB-02].freeze
+  STOCK_COUNT_CODES = %w[POS-04 POS-02 POS-03 POS-05 POS-09 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 AGU-04 EMB-02].freeze
   # Nota de los ajustes que deja un corte con diferencia en el stock.
   STOCK_ADJUST_NOTE = "Conteo de stock en corte".freeze
 
