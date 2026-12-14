@@ -16,6 +16,9 @@ module Metrics
     SHIFT_SPLIT_HOUR = 14
     SHIFTS = { "manana" => "Mañana", "tarde" => "Tarde" }.freeze
     BUCKETS = [ "1 bebida", "2 bebidas", "3 bebidas", "4 o más" ].freeze
+    WEEKS = 6
+    # Mínimo de pedidos de una bebida sola para entrar a "más lentas / más rápidas".
+    RANK_MIN = 3
 
     Sample = Struct.new(:order_id, :seconds, :shift, :day, :drinks, :drink_names, keyword_init: true)
 
@@ -25,18 +28,36 @@ module Metrics
     end
 
     def call
-      samples, discarded = pos_samples
+      samples, discarded = pos_samples(@from, @to)
+      days_long = (@to.to_date - @from.to_date).to_i + 1
+      prev_from = @from - days_long.days
+      prev_samples, = pos_samples(prev_from, @from - 1.second)
+      drink_rows = drinks(samples)
+      prev_drinks = drinks(prev_samples).index_by { |r| r[:name] }
+      drink_rows.each { |r| r[:prev_median] = prev_drinks[r[:name]]&.dig(:solo, :median) }
+      ranked = drink_rows.select { |r| r[:solo][:count] >= RANK_MIN }.sort_by { |r| r[:solo][:median] }
       {
         from: @from.to_date, to: @to.to_date,
+        prev_from: prev_from.to_date, prev_to: (@from - 1.day).to_date,
         all: stats(samples.map(&:seconds)),
-        shifts: SHIFTS.to_h { |key, _| [ key, stats(samples.select { |s| s.shift == key }.map(&:seconds)) ] },
+        shifts: shift_stats(samples),
+        prev: { all: stats(prev_samples.map(&:seconds)), shifts: shift_stats(prev_samples), app: stats(app_seconds(prev_from, @from - 1.second)) },
         buckets: buckets(samples),
-        drinks: drinks(samples),
+        drinks: drink_rows,
+        fastest: ranked.first(5),
+        slowest: ranked.reverse.first(5),
         days: days(samples),
+        weeks: weeks,
         discarded: discarded,
-        app: stats(app_seconds),
+        app: stats(app_seconds(@from, @to)),
         on_shift: on_shift
       }
+    end
+
+    # Cambio de la mediana contra el periodo anterior, en %. Negativo = más rápido.
+    def self.change(now, before)
+      return nil unless now && before && before.positive?
+      ((now - before) / before * 100).round
     end
 
     # Mediana, promedio, 90% y cuántos. nil si no hay datos.
@@ -65,15 +86,34 @@ module Metrics
 
     def stats(values) = self.class.stats(values)
 
-    def pos_orders
-      Order.completed.where(source: "pos")
-           .where(completed_at: @from..@to)
-           .where.not(prepared_at: nil)
+    def shift_stats(samples)
+      SHIFTS.keys.to_h { |key| [ key, stats(samples.select { |s| s.shift == key }.map(&:seconds)) ] }
+    end
+
+    # Últimas WEEKS semanas (lunes a domingo), la más reciente primero, con su
+    # cambio contra la semana anterior.
+    def weeks
+      this_monday = @to.to_date.beginning_of_week(:monday)
+      first = this_monday - (WEEKS - 1).weeks
+      samples, = pos_samples((first - 1.week).beginning_of_day, @to)
+      by_week = samples.group_by { |s| s.day.beginning_of_week(:monday) }
+      rows = ((first - 1.week)..this_monday).step(7).map do |monday|
+        group = by_week[monday] || []
+        { from: monday, to: monday + 6, all: stats(group.map(&:seconds)), shifts: shift_stats(group) }
+      end
+      rows.each_cons(2) do |before, now|
+        now[:change] = self.class.change(now[:all][:median], before[:all][:median])
+        now[:shift_changes] = SHIFTS.keys.to_h { |k| [ k, self.class.change(now[:shifts][k][:median], before[:shifts][k][:median]) ] }
+      end
+      rows.drop(1).reverse
     end
 
     # [muestras válidas, { bulk:, too_fast:, too_slow: }]
-    def pos_samples
-      orders = pos_orders.includes(order_items: :product).to_a
+    def pos_samples(from, to)
+      orders = Order.completed.where(source: "pos")
+                    .where(completed_at: from..to)
+                    .where.not(prepared_at: nil)
+                    .includes(order_items: :product).to_a
       bulk_marks = orders.group_by(&:prepared_at).select { |_, os| os.size > 1 }.keys.to_set
       discarded = { bulk: 0, too_fast: 0, too_slow: 0 }
 
@@ -138,15 +178,15 @@ module Metrics
       samples.group_by(&:day).sort.reverse.map do |day, group|
         {
           day: day,
-          shifts: SHIFTS.keys.to_h { |k| [ k, stats(group.select { |s| s.shift == k }.map(&:seconds)) ] },
+          shifts: shift_stats(group),
           all: stats(group.map(&:seconds))
         }
       end
     end
 
-    def app_seconds
+    def app_seconds(from, to)
       Order.from_app.where.not(status: "refunded")
-           .where(app_preparing_at: @from..@to)
+           .where(app_preparing_at: from..to)
            .where.not(app_ready_at: nil)
            .pluck(:app_preparing_at, :app_ready_at)
            .map { |start, ready| (ready - start).to_f }
