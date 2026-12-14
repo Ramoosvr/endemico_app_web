@@ -93,6 +93,7 @@ module Api
           costo_insumos: money(n[:sale_cost]),
           cortesias: { piezas: n[:courtesy_items], costo: money(n[:courtesy_cost]) },
           merma: money(n[:merma]),
+          merma_por_motivo: n[:merma_by_motive].to_h.map { |k, v| { motivo: k, costo: money(v) } },
           tickets: n[:orders],
           ticket_promedio: money(n[:ticket]),
           piezas: n[:items],

@@ -13,6 +13,37 @@ class AlmacenController < ApplicationController
     @closed_day = Time.current >= StockCount.deadline_for(Date.current)
     @barista = current_barista
     @corte = CashCount.where(created_at: Date.current.all_day).where.not(stock_counts: nil).order(:created_at).last
+    @expiring = Inventory::Expiry.upcoming
+  end
+
+  # Por caducar: lo que quedaba de una entrada va a merma ("Caducado") o ya
+  # se había usado. Cualquiera del equipo lo puede marcar; queda firmado.
+  def caducidad
+    entry = InventoryMovement.where(kind: "compra", expiry_handled_at: nil).where.not(expires_on: nil).find_by(id: params[:id])
+    return redirect_to(almacen_path, alert: "Eso ya se había marcado.") if entry.nil?
+
+    ing = entry.ingredient
+    outcome = params[:outcome].to_s.presence_in(InventoryMovement::EXPIRY_OUTCOMES.keys)
+    return redirect_to(almacen_path, alert: "Elige qué pasó con #{ing.name}.") if outcome.nil?
+
+    msg = nil
+    InventoryMovement.transaction do
+      if outcome == "merma"
+        amount = BigDecimal(params[:amount].to_s.delete(",").presence || "0") rescue 0.to_d
+        amount = [ amount, ing.reload.stock.to_d ].min
+        if amount <= 0
+          raise ActiveRecord::Rollback
+        end
+        Merma.create!(ingredient: ing, user: current_user, amount: amount, motive: "Caducado",
+                      reason: "Caducado: llegó #{entry.created_at.in_time_zone.strftime('%d/%m')}, caducaba #{entry.expires_on.strftime('%d/%m')}")
+        msg = "#{Almacen::Counting.human(ing, amount)} de #{ing.name} a merma (caducado)."
+      else
+        msg = "#{ing.name}: listo, ya se había usado."
+      end
+      entry.update_columns(expiry_handled_at: Time.current, expiry_handled_by_id: current_user.id, expiry_outcome: outcome)
+    end
+    return redirect_to(almacen_path(anchor: "por-caducar"), alert: "Escribe cuánto se tira de #{ing.name}.") if msg.nil?
+    redirect_to almacen_path(anchor: "por-caducar"), notice: msg
   end
 
   # Elige quién cuenta (se recuerda el resto del día en este iPad).

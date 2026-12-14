@@ -54,6 +54,7 @@ Rails.application.routes.draw do
   post  "procesos/almacen/cerrar"         => "almacen#cerrar",      as: :almacen_cerrar
   get   "procesos/almacen/lista"          => "almacen#lista",       as: :almacen_lista
   patch "procesos/almacen/lista/:id"      => "almacen#update_item", as: :almacen_item
+  post  "procesos/almacen/caducidad/:id"  => "almacen#caducidad",   as: :almacen_caducidad
   get   "procesos/almacen/historial"      => "almacen#historial",   as: :almacen_historial
   get   "procesos/almacen/historial/:id"  => "almacen#detalle",     as: :almacen_detalle
   get   "procesos/historial" => "procesos#historial", as: :procesos_historial

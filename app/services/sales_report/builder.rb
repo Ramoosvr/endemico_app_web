@@ -132,6 +132,9 @@ module SalesReport
         [ "<b>= Utilidad bruta</b>", "<b>#{money(n[:profit])}</b>#{n[:margin] ? " (#{n[:margin]}%)" : ''}" ]
       ]
       out = table([ "Concepto", "Monto" ], rows)
+      if n[:merma_by_motive].present?
+        out << note("Merma por motivo: " + n[:merma_by_motive].map { |k, v| "#{h(k)} #{money(v)}" }.join(" · "))
+      end
       out << note("Costos de Matriz por lo que cada venta sacó del inventario. Aún no resta renta, sueldos ni comisión de Clip.")
       if n[:missing_recipe].any?
         out << note("⚠️ Sin receta (cuentan $0 de costo): " + n[:missing_recipe].map { |k, v| "#{h(k)} (#{v})" }.join(", "))

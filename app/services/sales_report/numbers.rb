@@ -64,7 +64,10 @@ module SalesReport
       revenue = sales.sum { |o| o.total.to_d }
       staff_revenue = sales.select { |o| staff_ids.include?(o.id) }.sum { |o| o.total.to_d }
       public_count = sales.count { |o| !staff_ids.include?(o.id) }
-      merma = Merma.where(created_at: from..to).includes(:ingredient).sum(&:cost).to_d
+      mermas = Merma.where(created_at: from..to).includes(:ingredient).to_a
+      merma = mermas.sum(&:cost).to_d
+      merma_by_motive = mermas.group_by(&:motive).transform_values { |l| l.sum(&:cost).to_d }
+                              .reject { |_, v| v.zero? }.sort_by { |_, v| -v }.to_h
       profit = revenue - sale_cost - courtesy_cost - merma
 
       rows = products.values.map { |p| p.merge(profit: p[:income] - p[:cost]) }
@@ -81,6 +84,7 @@ module SalesReport
         courtesy_count: courtesy_ids.size, courtesy_items: courtesy_items, courtesy_cost: courtesy_cost,
         staff_orders: staff_ids.size, staff_revenue: staff_revenue,
         merma: merma,
+        merma_by_motive: merma_by_motive,
         refunds: Order.refunded.where(refunded_at: from..to).count,
         profit: profit,
         margin: revenue.positive? ? (profit / revenue * 100).round(1) : nil,

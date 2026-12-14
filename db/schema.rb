@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_040000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -213,6 +213,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_020000) do
     t.string "count_mode"
     t.decimal "count_unit_size", precision: 12, scale: 3
     t.decimal "count_tolerance", precision: 12, scale: 3
+    t.boolean "tracks_expiry"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["category"], name: "index_ingredients_on_category"
     t.index ["external_id"], name: "index_ingredients_on_external_id", unique: true
@@ -237,7 +238,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_020000) do
     t.string "price_review"
     t.datetime "price_reviewed_at"
     t.integer "price_reviewed_by_id"
+    t.date "expires_on"
+    t.datetime "expiry_handled_at"
+    t.integer "expiry_handled_by_id"
+    t.string "expiry_outcome"
     t.index ["arrival_ticket_id"], name: "index_inventory_movements_on_arrival_ticket_id"
+    t.index ["expires_on"], name: "index_inventory_movements_on_expires_on"
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
     t.index ["order_id"], name: "index_inventory_movements_on_order_id"
@@ -254,8 +260,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_020000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "value", precision: 12, scale: 2
+    t.string "motive"
     t.index ["created_at"], name: "index_mermas_on_created_at"
     t.index ["ingredient_id"], name: "index_mermas_on_ingredient_id"
+    t.index ["motive"], name: "index_mermas_on_motive"
     t.index ["user_id"], name: "index_mermas_on_user_id"
   end
 

@@ -65,7 +65,7 @@
             <td><%= m.amount.to_f.round(3) %> <%= m.ingredient.unit %></td>
             <td>$<%= format("%.4f", m.ingredient.effective_unit_cost) %> / <%= m.ingredient.unit %></td>
             <td><%= m.cost.zero? ? "sin costo" : "$#{format("%.2f", m.cost)}" %></td>
-            <td><%= m.reason.presence || "—" %></td>
+            <td><strong><%= m.motive %></strong><% if m.reason.present? && m.reason != m.motive %><br><small><%= m.reason.delete_prefix("#{m.motive}: ") %></small><% end %></td>
           </tr>
         <% end %>
       </tbody>

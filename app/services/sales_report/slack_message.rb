@@ -31,6 +31,8 @@ module SalesReport
                                                     filename: "#{report[:title].parameterize}.png")
       image_url = Rails.application.routes.url_helpers.rails_blob_url(blob, disposition: "inline", host: base_url)
       blocks = [ { type: "image", image_url: image_url, alt_text: text.truncate(1900) } ]
+      merma = merma_line(report[:numbers])
+      blocks << context(merma) if merma
       blocks << context("<#{doc_link}|Reporte completo en Drive>") if doc_link
       blocks
     rescue StandardError => e
@@ -74,11 +76,21 @@ module SalesReport
       end
       blocks << section("*Pagos:* #{pay}") if pay.present?
       blocks << section("*Lo más vendido:* #{top}") if top.present?
+      merma = merma_line(n)
+      blocks << section(merma) if merma
       blocks << section(health)
       blocks << context("Utilidad bruta = venta − insumos (Matriz) − cortesías − merma. Sin renta, sueldos ni Clip.#{"  ·  <#{doc_link}|Reporte completo en Drive>" if doc_link}")
 
       text = "#{title.delete('*')}: ventas #{b.money(n[:revenue])}, utilidad #{b.money(n[:profit])}#{" (#{n[:margin]}%)" if n[:margin]}"
       [ text, blocks ]
+    end
+
+    # "🗑️ Merma $320: Caducado $210 · Pan de 2–3 días $110"
+    def merma_line(n)
+      by = n[:merma_by_motive].to_h
+      return nil if by.empty?
+      b = Builder.new
+      "🗑️ *Merma #{b.money(n[:merma])}:* " + by.map { |k, v| "#{k} #{b.money(v)}" }.join(" · ")
     end
 
     def section(text) = { type: "section", text: { type: "mrkdwn", text: text.to_s.truncate(2900) } }

@@ -153,6 +153,10 @@
               <label class="tk-field"><span>En</span><select class="tk-input" data-f="mode" disabled data-action="entrada#refresh"></select></label>
             </div>
           </div>
+          <label class="tk-field tk-expiry" data-expiry hidden>
+            <span>Fecha de caducidad</span>
+            <input class="tk-input" data-f="expires_on" type="date" min="<%= Date.current.iso8601 %>" max="<%= (Date.current + 3.years).iso8601 %>" disabled data-action="input->entrada#refresh change->entrada#refresh">
+          </label>
           <label class="tk-field tk-cost">
             <span>¿Cuánto se pagó por todo esto? ($)</span>
             <input class="tk-input tk-input--big" data-f="cost" type="number" step="0.01" min="0.01" max="100000" inputmode="decimal" placeholder="0.00" disabled data-action="input->entrada#refresh">
@@ -228,7 +232,7 @@
       <% else %>
         <table class="pruebas-table entrada-table">
           <thead>
-            <tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th class="rep-right">Costo</th><th>Proveedor</th><th>Pago</th><th>Quién</th><th>Nota</th><% if admin? %><th></th><% end %></tr>
+            <tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th class="rep-right">Costo</th><th>Caduca</th><th>Proveedor</th><th>Pago</th><th>Quién</th><th>Nota</th><% if admin? %><th></th><% end %></tr>
           </thead>
           <tbody>
             <% @entries.each do |m| %>
@@ -238,6 +242,7 @@
                 <td><%= m.ingredient.name %></td>
                 <td>+<%= number_with_precision(m.quantity, precision: 3, strip_insignificant_zeros: true, delimiter: ",") %> <%= m.ingredient.unit %></td>
                 <td class="rep-right"><%= m.cost ? "$#{number_with_delimiter(format('%.2f', m.cost))}" : "—" %><% if !annulled && m.price_differs? %><br><small class="<%= m.price_diff.positive? ? 'gan-neg' : 'gan-pos' %>"><%= m.price_diff_label %></small><% end %></td>
+                <td><%= m.expires_on ? m.expires_on.strftime("%d/%m/%y") : "—" %></td>
                 <td><%= m.supplier.presence || "—" %></td>
                 <td><%= entrada_payment_label(m, annulled) %><% if m.arrival_ticket&.photo&.attached? %><br><%= link_to "📷 Ticket", rails_blob_path(m.arrival_ticket.photo, disposition: "inline"), target: "_blank", rel: "noopener", class: "prov-link" %><% end %><% if admin? && m.arrival_ticket && m.arrival_ticket.annulled_at.nil? && !annulled %><%= button_to "Anular ticket", anular_ticket_entrada_path(m.arrival_ticket), method: :post, class: "insumo-btn entrada-annul-ticket", form: { data: { turbo_confirm: "¿Anular TODO el ticket de #{m.arrival_ticket.supplier}? Se resta del stock cada insumo que traía." } } %><% end %></td>
                 <td><%= m.user&.name || "—" %></td>

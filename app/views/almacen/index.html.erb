@@ -49,6 +49,43 @@
       <% end %>
     </article>
 
+    <% if @expiring.any? %>
+      <article class="alm-review alm-expiry" id="por-caducar">
+        <header class="alm-review-head">
+          <h2 class="alm-review-title">Por caducar</h2>
+          <p class="alm-review-sub">Lo que vence en los próximos <%= Inventory::Expiry::WINDOW_DAYS %> días. Lo que queda es un cálculo: el POS supone que se usa primero lo más viejo.</p>
+        </header>
+        <% @expiring.each do |lot| %>
+          <% ing = lot.ingredient; d = lot.days_left %>
+          <div class="alm-diff">
+            <div class="alm-diff-top">
+              <div>
+                <p class="alm-diff-name"><%= ing.name %></p>
+                <p class="alm-diff-detail">Llegó <%= lot.entry.created_at.in_time_zone.strftime("%d/%m") %><%= " de #{lot.entry.supplier}" if lot.entry.supplier.present? %> · quedan ~<%= Almacen::Counting.human(ing, lot.left) %></p>
+              </div>
+              <div class="alm-diff-amount alm-diff-amount--short">
+                <span><%= d.negative? ? "Caducó hace #{-d} #{-d == 1 ? 'día' : 'días'}" : (d.zero? ? "Caduca hoy" : (d == 1 ? "Caduca mañana" : "Caduca en #{d} días")) %></span>
+                <span class="alm-diff-money"><%= lot.expires_on.strftime("%d/%m") %> · $<%= number_with_delimiter(lot.value.round) %></span>
+              </div>
+            </div>
+            <div class="alm-chips alm-expiry-actions">
+              <%= form_with url: almacen_caducidad_path(lot.entry), method: :post, class: "alm-expiry-form" do %>
+                <input type="hidden" name="outcome" value="merma">
+                <label class="alm-row-field">
+                  <input type="number" name="amount" class="alm-row-input alm-expiry-qty" step="0.001" min="0.001" inputmode="decimal"
+                         value="<%= lot.left.to_d.round(3).to_s('F').sub(/\.0\z/, '') %>" aria-label="Cantidad a merma en <%= ing.unit %>">
+                  <%= ing.unit %>
+                </label>
+                <button type="submit" class="alm-reason alm-reason--on">A merma (caducado)</button>
+              <% end %>
+              <%= button_to "Ya se usó", almacen_caducidad_path(lot.entry), method: :post, params: { outcome: "usado" },
+                    class: "alm-reason", form: { class: "alm-reason-form" } %>
+            </div>
+          </div>
+        <% end %>
+      </article>
+    <% end %>
+
     <p class="alm-note">
       Embotellados, rol, panqué y pie se cuentan en el corte de caja<% if @corte %> (hoy a las <%= @corte.created_at.strftime("%-l:%M %p").downcase %> ✓)<% end %>.
     </p>
