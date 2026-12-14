@@ -3,6 +3,8 @@ class MermasController < ApplicationController
     @prepared_products = Product.where(active: true, batch_production: true).order(:name).to_a
     @prepared_wastes = PreparedWaste.includes(:product, :user).where(created_at: 30.days.ago..).order(created_at: :desc).limit(50)
     @ingredients = Ingredient.by_section.group_by(&:section_label)
+    # Pan dulce (se renueva cada N días): tarjeta rápida como la de sándwiches.
+    @pan_dulce = Ingredient.by_section.where("renew_every_days > 0").to_a
     range = 30.days.ago..Time.current
     recent = Merma.includes(:ingredient, :user)
                   .where(created_at: range)
