@@ -1,7 +1,7 @@
 # Diego (14/12): el Iced matcha se puede hacer con agua normal o con agua de
 # coco, en la misma cantidad (200 ml).
 # - Grupo nuevo "Agua" en el Iced matcha, antes de Endulzante: "Agua normal"
-#   (preseleccionada) o "Agua de coco".
+#   (preseleccionada) o "Agua de coco" (+$10, como las leches vegetales).
 # - "Agua de coco" descuenta 200 ml de ALI-36 "Agua de coco orgánica" (la de
 #   garrafa en ml; la embotellada POS-211 se vende por pieza). El agua normal
 #   no descuenta nada, como hoy (en Matriz "Agua" es NO DESCONTAR).
@@ -15,7 +15,7 @@ class AddCoconutWaterToIcedMatcha < ActiveRecord::Migration[8.1]
   GROUP = "Agua".freeze
   COCONUT_WATER = "ALI-36".freeze
   ML = 200
-  EXTRA_PRICE = 0
+  EXTRA_PRICE = 10
 
   def up
     product_id = select_value("SELECT id FROM products WHERE LOWER(TRIM(name)) = #{quote(PRODUCT.downcase)} AND active = 1")
