@@ -21,6 +21,7 @@ module Matriz
   #   insumo | Cuchara | NO DESCONTAR
   #   opcion | Leche: Avena | Leche de avena
   #   producto | Coca | Coca | | | 1            (products without a card)
+  #   producto | Pie | POS-03 | | Sabor | 1     (the piece of the flavor picked)
   #   opcion | Shot extra de espresso: Shot extra de espresso | Café en grano | | | 20
   #   preparacion | Pesto | Pesto        (card of something the baristas prepare
   #                                        (aderezo, cold brew) → its insumo;
@@ -133,8 +134,9 @@ module Matriz
           @insumos[nombre.downcase] = { insumo: pos, elegido_en: elige.presence }
         when "producto"
           # Product without a card (bottles, desserts): one ingredient, fixed quantity.
+          # "SE ELIGE EN" (Pie → Sabor): the piece is the one of the flavor picked.
           @recipes << { "producto" => nombre, "tamano" => tamano.presence, "insumo" => pos,
-                        "cantidad" => cantidad, "elegido_en" => nil, "tarjeta" => nombre }
+                        "cantidad" => cantidad, "elegido_en" => elige.to_s.strip.presence, "tarjeta" => nombre }
         when "opcion", "opción"
           grupo, opcion = nombre.split(":", 2).map { |s| s.to_s.strip }
           opcion = grupo if opcion.blank?

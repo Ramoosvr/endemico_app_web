@@ -44,13 +44,14 @@ module AppLink
         "concha" => [ "Concha" ], "oreja" => [ "Oreja" ], "strudel" => [ "Strudel" ],
         "chocolatin" => [ "Chocolatín" ], "muffin" => [ "Muffin" ]
       } ],
+      "pieFlavor" => [ [ "Sabor" ], { "pieGuava" => [ "Guayaba" ], "pieCheese" => [ "Queso" ], "pieBanana" => [ "Plátano", "Platano" ] } ],
       "bread" => [ [ "Pan" ], { "baguette" => [ "Baguette" ], "bagel" => [ "Bagel" ], "sourdough" => [ "Pan de masa madre", "Masa madre" ] } ],
       "dressing" => [ [ "Aderezo" ], { "creamCheese" => [ "Filadelfia", "Queso crema" ], "pesto" => [ "Pesto" ], "chipotle" => [ "Chipotle" ] } ]
     }.freeze
 
     # "Sabor" es el jarabe opcional en lattes y el sabor obligatorio del chai,
-    # del frappé y de tisanas/refreshers. "Pan" es el del sándwich y el del pan dulce.
-    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false, "frappeFlavor" => true, "teaFlavor" => true }.freeze
+    # del frappé, de tisanas/refreshers y del pie. "Pan" es el del sándwich y el del pan dulce.
+    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false, "frappeFlavor" => true, "teaFlavor" => true, "pieFlavor" => true }.freeze
 
     SIZE_GROUP = "tamano".freeze
     COFFEE_GROUP = "cafe".freeze
