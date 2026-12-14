@@ -44,11 +44,21 @@ class MermasController < ApplicationController
       redirect_to merma_path, alert: "La cantidad debe ser mayor que 0." and return
     end
 
+    motive = params[:motive].to_s.presence_in(Merma::MANUAL_MOTIVES)
+    detail = params[:reason].to_s.strip.truncate(200).presence
+    if motive.nil?
+      redirect_to merma_path, alert: "Elige el motivo de la merma." and return
+    end
+    if motive == Merma::OTHER && detail.nil?
+      redirect_to merma_path, alert: "Escribe por qué es merma (elegiste \"Otro\")." and return
+    end
+
     Merma.create!(
       ingredient: ingredient,
       user: current_user,
       amount: amount,
-      reason: params[:reason].to_s.strip.presence
+      motive: motive,
+      reason: [ motive, detail ].compact.join(": ")
     )
 
     redirect_to merma_path, notice: "Merma registrada: #{amount} #{ingredient.unit} de #{ingredient.name}."

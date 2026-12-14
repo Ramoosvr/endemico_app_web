@@ -130,6 +130,12 @@ export default class extends Controller {
     this.fill(mode, modes, null)
     ;["amount", "cost"].forEach((f) => { this.field(line, f).disabled = !item })
     mode.disabled = !item
+    // Caducidad: obligatoria salvo en lo que no caduca (desechables, equipo…).
+    const expires = !!(item && item.expires)
+    line.querySelector("[data-expiry]").hidden = !expires
+    const date = this.field(line, "expires_on")
+    date.disabled = !expires
+    if (!expires) date.value = ""
     this.refresh()
   }
 
@@ -192,11 +198,13 @@ export default class extends Controller {
     const amount = parseFloat(this.field(line, "amount").value)
     const cost = parseFloat(this.field(line, "cost").value)
     if (!item || !this.field(line, "brand").value || !(amount > 0) || !(cost > 0)) return null
+    const expiresOn = item.expires ? this.field(line, "expires_on").value : null
+    if (item.expires && !(expiresOn && expiresOn >= this.field(line, "expires_on").min)) return null
     const byPackage = this.field(line, "mode").value === "paquetes" && item.package
     return {
       index: line.dataset.index, id: item.id, name: item.name, unit: item.unit, amount, cost,
       pkg: byPackage ? item.package : null, total: byPackage ? amount * item.package : amount,
-      renew: item.renew, stock: item.stock, unitCost: item.unit_cost
+      renew: item.renew, stock: item.stock, unitCost: item.unit_cost, expiresOn
     }
   }
 
@@ -224,7 +232,8 @@ export default class extends Controller {
       const item = this.itemOf(line)
       const diff = d && this.matrizDiff(d, true)
       info.innerHTML = d ? this.priceLine(d) + (diff ? ` · <b>${diff}</b>` : "")
-                         : (item ? `Hay ${this.num(item.stock)} ${item.unit} en stock` : "")
+                         : (item ? `Hay ${this.num(item.stock)} ${item.unit} en stock` +
+                                   (item.expires && !this.field(line, "expires_on").value ? " · falta la caducidad" : "") : "")
       if (d) {
         total += d.cost
         complete++
@@ -348,7 +357,8 @@ export default class extends Controller {
     this.line(`Proveedor: <strong>${this.esc(this.supplierName())}</strong>`)
     items.forEach((it) => {
       const how = it.pkg ? `${this.num(it.amount)} paq. de ${this.num(it.pkg)} ${it.unit} = ` : ""
-      this.line(`• ${how}<strong>${this.num(it.total)} ${it.unit}</strong> de <strong>${this.esc(it.name)}</strong> por <strong>$${this.money(it.cost)}</strong><br><small>${this.priceLine(it)}</small>`)
+      const exp = it.expiresOn ? ` · caduca <strong>${this.dateLabel(it.expiresOn)}</strong>` : ""
+      this.line(`• ${how}<strong>${this.num(it.total)} ${it.unit}</strong> de <strong>${this.esc(it.name)}</strong> por <strong>$${this.money(it.cost)}</strong>${exp}<br><small>${this.priceLine(it)}</small>`)
       const diff = this.matrizDiff(it)
       if (diff) this.line(diff, "entrada-warn")
       if (it.pkg && it.amount > 50) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
@@ -427,6 +437,12 @@ export default class extends Controller {
     p.innerHTML = html
     if (cls) p.className = cls
     this.summaryTarget.appendChild(p)
+  }
+
+  // "2026-12-20" → "20 dic 2026"
+  dateLabel(iso) {
+    const [y, m, d] = iso.split("-").map(Number)
+    return new Date(y, m - 1, d).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })
   }
 
   money(x) {

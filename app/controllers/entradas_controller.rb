@@ -57,7 +57,7 @@ class EntradasController < ApplicationController
     render json: { section: ing.section_label,
                    item: { id: ing.id, name: ing.name, brand: brand_of(ing), unit: ing.unit, stock: 0,
                            package: package_size(ing)&.to_f, renew: nil, supplier: StockAlert.tienda(ing),
-                           unit_cost: ing.effective_unit_cost.to_f, code: ing.external_id } }, status: :created
+                           unit_cost: ing.effective_unit_cost.to_f, code: ing.external_id, expires: ing.expires? } }, status: :created
   end
 
   # Admin: anula todo un ticket (cada insumo como en "Anular") y lo saca del pago.
@@ -147,7 +147,7 @@ class EntradasController < ApplicationController
         end
         entries << ing.apply_movement!(i[:total], kind: "compra", user: current_user, note: i[:note].truncate(250),
                                        cost: i[:cost], supplier: supplier, supplier_payment: payment,
-                                       arrival_ticket: ticket)
+                                       arrival_ticket: ticket, expires_on: i[:expires_on])
       end
     end
 
@@ -218,7 +218,7 @@ class EntradasController < ApplicationController
 
   # Un renglón del ticket. [item, nil] o [item_o_nil, error].
   def parse_item(it)
-    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :cost, :leftover).to_h.symbolize_keys : {}
+    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
     ing = Ingredient.active.find_by(id: it[:ingredient_id])
     if ing.nil? || ing.section_label != it[:section].to_s || brand_of(ing) != it[:brand].to_s
       return [ nil, "Elige sección, insumo y marca de las listas." ]
@@ -233,6 +233,14 @@ class EntradasController < ApplicationController
     return [ item, "Escribe cuánto se pagó por todo lo que llegó de #{ing.name}." ] if cost.nil? || cost <= 0
     return [ item, "El costo de #{ing.name} es demasiado alto. Revísalo." ] if cost > 100_000
 
+    expires_on = nil
+    if ing.expires?
+      expires_on = (Date.iso8601(it[:expires_on].to_s) rescue nil)
+      return [ item, "Escribe la fecha de caducidad de #{ing.name}." ] if expires_on.nil?
+      return [ item, "#{ing.name} ya está caducado (#{expires_on.strftime('%d/%m/%Y')}): no se recibe." ] if expires_on < Date.current
+      return [ item, "Revisa la caducidad de #{ing.name}: es más de 3 años." ] if expires_on > Date.current + 3.years
+    end
+
     size = package_size(ing)
     by_package = it[:mode] == "paquetes" && size
     total = by_package ? amount * size : amount
@@ -245,7 +253,7 @@ class EntradasController < ApplicationController
     if ing.renews? && leftover.positive? && !%w[merma sigue].include?(it[:leftover])
       return [ item, "Di qué pasa con #{fmt(leftover)} #{ing.unit} de #{ing.name} que quedaban." ]
     end
-    [ item.merge(total: total, cost: cost, note: note, leftover_merma: ing.renews? && leftover.positive? && it[:leftover] == "merma"), nil ]
+    [ item.merge(total: total, cost: cost, note: note, expires_on: expires_on, leftover_merma: ing.renews? && leftover.positive? && it[:leftover] == "merma"), nil ]
   end
 
   # Aderezos made in the café (Pesto, Chipotle: they have a preparation
@@ -262,7 +270,7 @@ class EntradasController < ApplicationController
           { id: i.id, name: i.name, brand: brand_of(i), unit: i.unit,
             stock: i.stock.to_f.round(3), package: package_size(i)&.to_f,
             renew: i.renew_every_days, supplier: StockAlert.tienda(i),
-            unit_cost: i.effective_unit_cost.to_f }
+            unit_cost: i.effective_unit_cost.to_f, expires: i.expires? }
         end
       }
     end

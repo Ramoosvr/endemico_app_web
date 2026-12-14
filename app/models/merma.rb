@@ -4,6 +4,20 @@ class Merma < ApplicationRecord
 
   validates :amount, numericality: { greater_than: 0 }
 
+  # Motivos que el barista elige al registrar merma a mano (Diego, 13 dic).
+  # "Otro" pide escribir por qué.
+  MANUAL_MOTIVES = [ "Caducado", "Pan de 2–3 días", "Se cayó o derramó", "Error al preparar", "Otro" ].freeze
+  OTHER = "Otro".freeze
+  # Motivos que ponen otras partes del POS (devoluciones, Preparación, conteos).
+  AUTO_MOTIVES = [ "Devolución ya preparada", "Sobrante al preparar", "Regalado sin cobrar",
+                   "Prueba o capacitación", "Diferencia de conteo", "No se sabe", "Sin motivo" ].freeze
+  MOTIVES = (MANUAL_MOTIVES + AUTO_MOTIVES).freeze
+  # Motivo del conteo de Almacén → motivo de merma.
+  COUNT_REASONS = { "Caducó o se echó a perder" => "Caducado", "No sé" => "No se sabe" }.freeze
+
+  before_validation -> { self.motive = self.class.infer_motive(reason) if motive.blank? }
+  validates :motive, inclusion: { in: MOTIVES }
+
   # Set when the stock was already taken out (a refunded drink that had been
   # prepared): the merma is recorded for reports but stock is not touched again.
   attr_accessor :skip_stock
@@ -16,6 +30,30 @@ class Merma < ApplicationRecord
   # Value frozen when recorded; older mermas fall back to today's cost.
   def cost
     value || (amount.to_d * ingredient.effective_unit_cost).round(2)
+  end
+
+  # Saca el motivo del texto que dejó quien registró la merma. También lo usa
+  # la migración para las mermas de antes.
+  def self.infer_motive(reason)
+    text = reason.to_s.strip
+    return "Sin motivo" if text.blank?
+    return "Devolución ya preparada" if text.start_with?("Devolución pedido #")
+    return "Pan de 2–3 días" if text.start_with?("Pan anterior")
+    return "Sobrante al preparar" if text.start_with?("Sobrante de ")
+    if text.start_with?("Conteo de almacén")
+      why = text.split("): ", 2).last.to_s.strip
+      why = COUNT_REASONS.fetch(why, why)
+      return MOTIVES.include?(why) ? why : "Otro"
+    end
+    first = text.split(":", 2).first.strip
+    return first if MOTIVES.include?(first)
+    case text
+    when /caduc|venc|ech[oó] a perder|podri|agri[oa]/i then "Caducado"
+    when /\bpan\b.*d[ií]as/i then "Pan de 2–3 días"
+    when /cay|derram|tir[oó]|rompi/i then "Se cayó o derramó"
+    when /error|mal prepar|quem|equivoc/i then "Error al preparar"
+    else "Otro"
+    end
   end
 
   def from_refund?

@@ -19,7 +19,12 @@ class StockCountLine < ApplicationRecord
   def matches? = diff.zero?
   def needs_reason? = diff.abs > tolerance
   def short? = diff.negative?
-  def reasons = short? ? SHORT_REASONS : EXTRA_REASONS
+  # Pan dulce (se renueva cada N días): también "Pan de 2–3 días".
+  PAN_REASON = "Pan de 2–3 días".freeze
+  def reasons
+    return EXTRA_REASONS unless short?
+    ingredient.renews? ? [ PAN_REASON ] + SHORT_REASONS : SHORT_REASONS
+  end
   def estimated_value = (diff * ingredient.effective_unit_cost.to_d).round(2)
 
   # Es mucha diferencia: el POS pide volver a contar una vez antes de aceptarla.

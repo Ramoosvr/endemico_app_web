@@ -54,6 +54,7 @@ Rails.application.routes.draw do
   post  "procesos/almacen/cerrar"         => "almacen#cerrar",      as: :almacen_cerrar
   get   "procesos/almacen/lista"          => "almacen#lista",       as: :almacen_lista
   patch "procesos/almacen/lista/:id"      => "almacen#update_item", as: :almacen_item
+  post  "procesos/almacen/caducidad/:id"  => "almacen#caducidad",   as: :almacen_caducidad
   get   "procesos/almacen/historial"      => "almacen#historial",   as: :almacen_historial
   get   "procesos/almacen/historial/:id"  => "almacen#detalle",     as: :almacen_detalle
   get   "procesos/historial" => "procesos#historial", as: :procesos_historial
@@ -182,6 +183,8 @@ Rails.application.routes.draw do
       resources :ingredients, param: :id, only: [ :index, :show, :create, :update, :destroy ]
       resources :sales,       only: [ :index ]
       get "ventas" => "sales#index"
+      get "reporte"        => "reportes#day"
+      get "reporte/semana" => "reportes#week"
       post "matriz/sync"  => "matriz#sync"
       get  "matriz/stock" => "matriz#stock"
       post "slack/events" => "slack#events"
