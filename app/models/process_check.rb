@@ -2,6 +2,8 @@
 class ProcessCheck < ApplicationRecord
   belongs_to :process_task
   belongs_to :user, optional: true
+  # Foto de evidencia: obligatoria en las tareas de cerrar (ProcessTask#photo_required?).
+  has_one_attached :photo
 
   validates :day, presence: true
   validates :process_task_id, uniqueness: { scope: :day }

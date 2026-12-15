@@ -20,6 +20,9 @@ class ProcessTask < ApplicationRecord
   scope :active,  -> { where(active: true) }
   scope :ordered, -> { order(:position, :id) }
 
+  # En los cierres cada tarea se marca con foto; sin foto no cuenta como hecha.
+  def photo_required? = checklist.to_s.start_with?("cerrar")
+
   def self.label_for(checklist) = CHECKLISTS.dig(checklist, :label)
   # Turno al que pertenece un checklist. El domingo hay un solo turno: todos son del "manana".
   def self.shift_for(checklist, day = Date.current)

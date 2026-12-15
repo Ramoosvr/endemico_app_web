@@ -1,6 +1,7 @@
 # Procesos > Cafetería: checklists de abrir y cerrar de cada turno.
 # Cada día empiezan vacías; lo de días pasados queda como historial.
 class ProcesosController < ApplicationController
+  MAX_PHOTO = SupplierPayment::MAX_PHOTO
   before_action :require_admin!, only: :historial
   before_action :load_checklist, only: [ :cafeteria, :set_lead ]
 
@@ -37,10 +38,36 @@ class ProcesosController < ApplicationController
   def toggle
     task = ProcessTask.active.find(params[:id])
     check = ProcessCheck.find_or_initialize_by(day: Date.current, process_task: task)
+    # En los cierres solo se marca subiendo la foto (#photo); aquí solo se desmarca.
+    if task.photo_required? && !check.done?
+      return redirect_to(procesos_cafeteria_path(task.checklist), alert: "Tómale foto a «#{task.title}» para marcarla.")
+    end
     check.done_at = check.done? ? nil : Time.current
     check.user = current_user
     check.save!
+    # Al desmarcar se borra la foto: para volver a marcarla hay que tomar otra.
+    check.photo.purge_later if !check.done? && check.photo.attached?
     ChecadorBot.checklist_progress(task.checklist) if check.done?
+    respond_checklist(task)
+  end
+
+  # Sube la foto de una tarea de cierre y la marca como hecha.
+  def photo
+    task = ProcessTask.active.find(params[:id])
+    file = params[:photo]
+    error =
+      if !file.respond_to?(:content_type) then "Toma la foto para marcar «#{task.title}»."
+      elsif !file.content_type.to_s.start_with?("image/") then "La foto debe ser una imagen."
+      elsif file.size > MAX_PHOTO then "La foto pesa más de 15 MB."
+      end
+    return redirect_to(procesos_cafeteria_path(task.checklist), alert: error) if error
+
+    check = ProcessCheck.find_or_initialize_by(day: Date.current, process_task: task)
+    check.photo.attach(file)
+    check.done_at = Time.current
+    check.user = current_user
+    check.save!
+    ChecadorBot.checklist_progress(task.checklist)
     respond_checklist(task)
   end
 

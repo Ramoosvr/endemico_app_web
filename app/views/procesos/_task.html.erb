@@ -1,8 +1,29 @@
 <% check = state.check_for(task) %>
 <% done = check&.done? %>
+<% photo = check&.photo if check&.photo&.attached? %>
 <li class="proc-task<%= ' proc-task--done' if done %>" id="ptask-<%= task.id %>">
+  <% if task.photo_required? && !done && !readonly %>
+    <%# Cierre: la tarea solo se marca tomando y subiendo la foto. %>
+    <%= form_with url: proceso_foto_path(task), method: :post, multipart: true, class: "proc-task-form",
+          data: { controller: "proc-photo" } do %>
+      <label class="proc-task-btn proc-task-btn--photo" data-proc-photo-target="label">
+        <input type="file" name="photo" accept="image/*" capture="environment" class="proc-photo-input"
+               data-action="change->proc-photo#picked" aria-label="Tomar foto: <%= task.title %>">
+        <span class="proc-check proc-check--cam" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="15" height="15"><path d="M3 7.2c0-.9.7-1.6 1.6-1.6h1.6l1.2-1.8h5.2l1.2 1.8h1.6c.9 0 1.6.7 1.6 1.6v7.2c0 .9-.7 1.6-1.6 1.6H4.6c-.9 0-1.6-.7-1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="10.6" r="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </span>
+        <span class="proc-task-num"><%= index + 1 %></span>
+        <span class="proc-task-text">
+          <span class="proc-task-title"><%= task.title %></span>
+          <span class="proc-task-photo-hint" data-proc-photo-target="hint">Toca para tomar foto</span>
+          <% if check&.note.present? %><span class="proc-task-note"><%= check.note %></span><% end %>
+        </span>
+      </label>
+    <% end %>
+  <% else %>
   <%= button_to proceso_hecho_path(task), method: :post, disabled: readonly,
-        class: "proc-task-btn", form: { class: "proc-task-form" },
+        class: "proc-task-btn",
+        form: { class: "proc-task-form", data: (photo ? { turbo_confirm: "¿Desmarcar «#{task.title}»? Se borra la foto y hay que tomar otra." } : {}) },
         aria: { pressed: done ? "true" : "false", label: "#{task.title} — #{done ? 'hecho' : 'pendiente'}" } do %>
     <span class="proc-check" aria-hidden="true">
       <svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -13,6 +34,14 @@
       <% if done %><span class="proc-task-time">Hecho <%= check.done_at.strftime("%-l:%M %p").downcase %></span><% end %>
       <% if check&.note.present? %><span class="proc-task-note"><%= check.note %></span><% end %>
     </span>
+  <% end %>
+  <% end %>
+
+  <% if photo %>
+    <%= link_to rails_blob_path(photo, disposition: "inline"), target: "_blank", rel: "noopener",
+          class: "proc-photo-thumb", aria: { label: "Ver foto: #{task.title}" } do %>
+      <%= image_tag rails_blob_path(photo, disposition: "inline"), alt: "", loading: "lazy" %>
+    <% end %>
   <% end %>
 
   <% unless readonly %>

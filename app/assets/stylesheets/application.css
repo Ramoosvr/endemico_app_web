@@ -6371,6 +6371,14 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 }
 .proc-note-form textarea { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .15); font: inherit; font-size: 16px; resize: vertical; }
 .proc-note-save { justify-self: end; min-height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--terracotta); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+/* Cierres: cada tarea se marca con foto */
+.proc-task-btn--photo { position: relative; }
+.proc-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.proc-check--cam { color: var(--terracotta); border-style: dashed; border-color: rgba(181, 90, 52, .55); }
+.proc-task-photo-hint { font-size: 12px; font-weight: 600; color: var(--terracotta); }
+.proc-task-btn--busy { opacity: .6; pointer-events: none; }
+.proc-photo-thumb { flex: none; align-self: center; width: 48px; height: 48px; margin: 4px 2px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(43, 26, 16, .1); }
+.proc-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .proc-empty { padding: 24px; text-align: center; color: var(--ink-mute); }
 
 .proc-soon { max-width: 520px; margin: 48px auto; display: grid; gap: 10px; text-align: center; }
