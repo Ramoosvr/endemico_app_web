@@ -6605,6 +6605,12 @@ select.tk-input {
 .tk-foot { position: sticky; bottom: 12px; margin-top: 14px; box-shadow: 0 8px 24px rgba(43, 26, 16, .08); z-index: 2; }
 .tk-missing { font-size: 12px; color: var(--ink-mute); }
 .tk-missing.tk-missing--on { color: var(--missing); font-weight: 600; }
+/* Unidad de registro (la de STOCK en Matriz) debajo de la cantidad */
+.tk-unit-hint {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: -2px;
+  padding: 10px 12px; border-radius: 10px; background: var(--cream); color: var(--coffee); font-size: 13px;
+}
+.tk-unit-hint p { margin: 0; flex: 1 1 240px; }
 /* Lo que falta llenar al tocar "Revisar y registrar" */
 .tk-bad > span { color: var(--missing); }
 .tk-bad .tk-input, .tk-input.tk-bad, textarea.tk-bad {

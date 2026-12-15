@@ -10,6 +10,8 @@ class EntradasController < ApplicationController
   PACKAGE_UNITS = { "gr" => "g", "g" => "g", "kg" => "kg", "ml" => "ml", "l" => "l",
                     "pza" => "pza", "pieza" => "pza", "piezas" => "pza" }.freeze
   NO_BRAND = "Sin marca".freeze
+  # Diego (14/12): latas (chipotle) caducan a más de 3 años; arriba de esto casi seguro es un error.
+  MAX_EXPIRY_YEARS = 6
 
   before_action :require_admin!, only: %i[anular anular_ticket diferencias conciliar_precio]
   DIFF_PERIODS = [ 7, 30, 90 ].freeze
@@ -36,7 +38,7 @@ class EntradasController < ApplicationController
     price = number(n[:package_price])
     min = n[:min_stock].present? ? number(n[:min_stock]) : 0
     errors = []
-    errors << "Elige la sección de Matriz" unless section
+    errors << "Elige la sección del inventario" unless section
     errors << "Escribe el artículo" if n[:name].to_s.strip.blank?
     errors << "Escribe la marca (o \"Sin marca\")" if n[:brand].to_s.strip.blank?
     errors << "Escribe cuánto trae el paquete" unless size&.positive?
@@ -100,12 +102,11 @@ class EntradasController < ApplicationController
     return back_with("Un insumo está dos veces en la lista: júntalo en uno.") if ids.uniq.size != ids.size
 
     # La foto del ticket es obligatoria (se toma con la cámara del iPad).
-    return back_with("Di si el ticket es con factura o sin factura.") unless %w[si no].include?(params[:invoice])
     return back_with("Escribe una nota del ticket (ej. llegó todo bien).") if params[:note].to_s.strip.blank?
     extra = params[:extra_cost].present? ? number(params[:extra_cost]) : 0
     return back_with("Revisa el monto de otros cargos.") if extra.nil? || extra.negative?
     ticket = current_user.arrival_tickets.new(supplier: supplier, note: params[:note].to_s.strip.truncate(120).presence,
-                                              invoice: params[:invoice] == "si", extra_cost: extra,
+                                              extra_cost: extra,
                                               extra_note: (params[:extra_note].to_s.squish.truncate(80).presence if extra.positive?))
     ticket.photo.attach(params[:photo]) if params[:photo].present?
     return back_with(ticket.errors.full_messages.join(". ")) unless ticket.valid?
@@ -161,13 +162,13 @@ class EntradasController < ApplicationController
 
     names = entries.map { |e| "+#{fmt(e.quantity)} #{e.ingredient.unit} #{e.ingredient.name}" }.join(", ")
     extra_txt = ticket.extra_cost.positive? ? " + #{ticket.extra_note} $#{fmt(ticket.extra_cost)}" : ""
-    msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}, #{ticket.invoice_label.downcase}): #{names}#{extra_txt}." ]
+    msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}): #{names}#{extra_txt}." ]
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
     msg << "Queda pendiente de pago." if pay == "despues"
     diffs = entries.select(&:price_differs?)
-    msg << "Precio distinto a Matriz: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
+    msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")
   end
 
@@ -220,7 +221,7 @@ class EntradasController < ApplicationController
 
   # Un renglón del ticket. [item, nil] o [item_o_nil, error].
   def parse_item(it)
-    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :per_package, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
+    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
     ing = Ingredient.active.find_by(id: it[:ingredient_id])
     if ing.nil? || ing.section_label != it[:section].to_s || brand_of(ing) != it[:brand].to_s
       return [ nil, "Elige sección, insumo y marca de las listas." ]
@@ -230,7 +231,7 @@ class EntradasController < ApplicationController
       return [ item, "#{ing.name} se prepara aquí: regístralo en Preparación, no en Llegó mercancía." ]
     end
     amount = number(it[:amount])
-    return [ item, "Escribe cuánto llegó de #{ing.name}." ] if amount.nil? || amount <= 0
+    return [ item, "Escribe cuánto llegó de #{ing.name}." ] if amount.nil? || amount <= 0 || amount > 1_000_000
     cost = number(it[:cost])
     return [ item, "Escribe cuánto se pagó por todo lo que llegó de #{ing.name}." ] if cost.nil? || cost <= 0
     return [ item, "El costo de #{ing.name} es demasiado alto. Revísalo." ] if cost > 100_000
@@ -240,19 +241,13 @@ class EntradasController < ApplicationController
       expires_on = (Date.iso8601(it[:expires_on].to_s) rescue nil)
       return [ item, "Escribe la fecha de caducidad de #{ing.name}." ] if expires_on.nil?
       return [ item, "#{ing.name} ya está caducado (#{expires_on.strftime('%d/%m/%Y')}): no se recibe." ] if expires_on < Date.current
-      return [ item, "Revisa la caducidad de #{ing.name}: es más de 3 años." ] if expires_on > Date.current + 3.years
+      return [ item, "Revisa la caducidad de #{ing.name}: es más de #{MAX_EXPIRY_YEARS} años." ] if expires_on > Date.current + MAX_EXPIRY_YEARS.years
     end
 
-    size = package_size(ing)
-    # Diego (14/12): vasos y tapas llegan en paquetes de 50 o 100 que Matriz
-    # no trae; el barista escribe cuánto trae cada paquete.
-    if it[:mode] == "paquetes_otro"
-      size = number(it[:per_package])
-      return [ item, "Escribe cuánto trae cada paquete de #{ing.name}." ] if size.nil? || size <= 1 || size > 100_000
-    end
-    by_package = %w[paquetes paquetes_otro].include?(it[:mode]) && size
-    total = by_package ? amount * size : amount
-    detail = by_package ? "#{fmt(amount)} paq. de #{fmt(size)} #{ing.unit}" : "#{fmt(amount)} #{ing.unit}"
+    # Diego (14/12): todo se registra en la unidad de stock de Matriz
+    # (columna J: g, ml o pza), nunca en paquetes.
+    total = amount
+    detail = "#{fmt(amount)} #{ing.unit}"
     note = [ "Llegó mercancía: #{detail}", params[:note].to_s.strip.presence ].compact.join(" · ")
 
     # Pan dulce (se renueva cada N días): lo que quedaba del pan anterior va a

@@ -93,12 +93,12 @@ class InventoryMovement < ApplicationRecord
     tienda.present? && supplier.present? && SupplierPayment.normalize(tienda) != supplier_key
   end
 
-  # "+$40 (+12.5%) vs Matriz $320"
+  # "+$40 (+12.5%) vs inventario $320"
   def price_diff_label
     return nil unless price_differs?
     sign = price_diff.positive? ? "+" : "−"
     money = ->(x) { "$" + ActiveSupport::NumberHelper.number_to_delimited(format("%.2f", x.to_d.abs)).sub(/\.00\z/, "") }
-    "#{sign}#{money.call(price_diff)} (#{sign}#{price_diff_pct.abs.to_s.sub(/\.0\z/, '')}%) vs Matriz #{money.call(matriz_cost)}"
+    "#{sign}#{money.call(price_diff)} (#{sign}#{price_diff_pct.abs.to_s.sub(/\.0\z/, '')}%) vs inventario #{money.call(matriz_cost)}"
   end
 
   # "4 pza Chocolatín"

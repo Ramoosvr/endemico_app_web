@@ -10,7 +10,7 @@
     <div class="caja-wrap tk-col">
     <header class="caja-head">
       <h2>Registrar lo que llegó</h2>
-      <p class="caja-head-hint">Un ticket por proveedor. Se suma al stock y Matriz se actualiza sola.</p>
+      <p class="caja-head-hint">Un ticket por proveedor. Se suma al stock y el inventario se actualiza solo.</p>
     </header>
 
     <%= form_with url: entradas_path, method: :post, local: true, multipart: true, class: "tk-form",
@@ -71,17 +71,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">4 · Factura</h3>
-            <div class="tk-card">
-              <div class="tk-pills" role="radiogroup" aria-label="Factura" data-entrada-target="invoiceBox">
-                <label class="tk-pill"><input type="radio" name="invoice" value="si" data-action="entrada#refresh"> Con factura</label>
-                <label class="tk-pill"><input type="radio" name="invoice" value="no" data-action="entrada#refresh"> Sin factura</label>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="caja-section-title">5 · Pago</h3>
+            <h3 class="caja-section-title">4 · Pago</h3>
             <div class="tk-card">
               <div class="tk-pills" role="radiogroup" aria-label="Pago" data-entrada-target="payOptions">
                 <label class="tk-pill"><input type="radio" name="pay_kind" value="ahora" data-action="entrada#refresh"> Ya se pagó ahorita</label>
@@ -109,7 +99,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">6 · Foto del ticket</h3>
+            <h3 class="caja-section-title">5 · Foto del ticket</h3>
             <label class="tk-photo" data-entrada-target="photoBox">
               <input type="file" name="photo" accept="image/*" capture="environment"
                      data-entrada-target="photo" data-action="change->entrada#photoPicked">
@@ -119,7 +109,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">7 · Nota</h3>
+            <h3 class="caja-section-title">6 · Nota</h3>
             <textarea name="note" rows="2" maxlength="120" class="caja-notes-input tk-note-input" placeholder="ej. Llegó todo bien · faltó una caja"
                       data-entrada-target="note" data-action="input->entrada#refresh"></textarea>
           </section>
@@ -148,18 +138,15 @@
             <label class="tk-field"><span>Sección</span><select class="tk-input" data-f="section" data-action="entrada#pickSection"></select></label>
             <label class="tk-field"><span>Insumo</span><select class="tk-input" data-f="ingredient_id" disabled data-action="entrada#pickItem"></select></label>
             <label class="tk-field"><span>Marca</span><select class="tk-input" data-f="brand" disabled data-action="entrada#refresh"></select></label>
-            <div class="tk-grid tk-grid--tight">
-              <label class="tk-field"><span>Cantidad</span><input class="tk-input tk-input--num" data-f="amount" type="number" step="0.001" min="0.001" max="100000" inputmode="decimal" placeholder="0" disabled data-action="input->entrada#refresh"></label>
-              <label class="tk-field"><span>En</span><select class="tk-input" data-f="mode" disabled data-action="entrada#refresh"></select></label>
-            </div>
+            <label class="tk-field"><span data-amount-label>Cantidad</span><input class="tk-input tk-input--num" data-f="amount" type="number" step="0.001" min="0.001" max="1000000" inputmode="decimal" placeholder="0" disabled data-action="input->entrada#refresh"></label>
           </div>
-          <label class="tk-field" data-per-package hidden>
-            <span data-per-package-label>¿Cuánto trae cada paquete?</span>
-            <input class="tk-input tk-input--num" data-f="per_package" type="number" step="0.001" min="1" max="100000" inputmode="decimal" placeholder="ej. 50" disabled data-action="input->entrada#refresh">
-          </label>
+          <%# Diego (14/12): todo se registra en la unidad de stock de Matriz (columna J); al barista se le dice «inventario». %>
+          <div class="tk-unit-hint" data-unit-hint hidden>
+            <p data-unit-text></p>
+          </div>
           <label class="tk-field tk-expiry" data-expiry hidden>
             <span>Fecha de caducidad</span>
-            <input class="tk-input" data-f="expires_on" type="date" min="<%= Date.current.iso8601 %>" max="<%= (Date.current + 3.years).iso8601 %>" disabled data-action="input->entrada#refresh change->entrada#refresh">
+            <input class="tk-input" data-f="expires_on" type="date" min="<%= Date.current.iso8601 %>" max="<%= (Date.current + EntradasController::MAX_EXPIRY_YEARS.years).iso8601 %>" disabled data-action="input->entrada#refresh change->entrada#refresh">
           </label>
           <label class="tk-field tk-cost">
             <span>¿Cuánto se pagó por todo esto? ($)</span>
@@ -176,8 +163,8 @@
             <button type="button" class="cmz-close" data-action="entrada#closeNew" aria-label="Cerrar">×</button>
           </header>
           <div class="cmz-body cname-body entrada-new-form" data-entrada-target="newForm">
-            <p class="entrada-hint">Se da de alta en el POS y aparece en Matriz → Inventario en su sección, con su código.</p>
-            <label class="insumo-field"><span>Sección de Matriz</span>
+            <p class="entrada-hint">Se da de alta en el POS y aparece en Inventario en su sección, con su código.</p>
+            <label class="insumo-field"><span>Sección del inventario</span>
               <select data-n="section">
                 <option value="">Elige…</option>
                 <% @matriz_sections.each do |sec| %><option value="<%= sec %>"><%= sec %></option><% end %>
