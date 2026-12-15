@@ -42,6 +42,13 @@ class Ingredient < ApplicationRecord
   has_many :recipe_lines, dependent: :restrict_with_error
   has_many :inventory_movements, dependent: :restrict_with_error
 
+  # Diego (14 dic): "misma cosa, otra marca". Una marca alterna (Yogurt oikos)
+  # cuelga del insumo principal (Yogurt Griego Kirkland), que es el que usan
+  # las recetas. Al vender, primero se acaba la alterna y luego el principal.
+  belongs_to :alternate_of, class_name: "Ingredient", optional: true, inverse_of: :alternates
+  has_many :alternates, class_name: "Ingredient", foreign_key: :alternate_of_id, inverse_of: :alternate_of,
+                        dependent: :nullify
+
   # An archived insumo (old catalog) doesn't hold its name: it is renamed
   # "Lechuga (archivado 43)" so a new "Lechuga" can be created, as Matriz does.
   before_validation :free_name_from_archived, if: -> { name.present? && (new_record? || will_save_change_to_name?) && !archived? }
@@ -54,6 +61,7 @@ class Ingredient < ApplicationRecord
   validates :stock, numericality: true
   validates :min_stock, :cost_per_unit,
             numericality: { greater_than_or_equal_to: 0 }
+  validate :alternate_of_is_a_main_insumo, if: -> { alternate_of_id.present? && will_save_change_to_alternate_of_id? }
 
   # An insumo resold as is (Concha, Pie, refrescos) has its own product in
   # Main: renaming or archiving the insumo carries over to that product.
@@ -63,7 +71,10 @@ class Ingredient < ApplicationRecord
   scope :archived,     -> { where.not(archived_at: nil) }
   scope :ordered,      -> { active.order(Arel.sql("LOWER(name)")) }
   scope :by_section,   -> { active.order(:section_position, :position, Arel.sql("LOWER(name)")) }
-  scope :below_min,    -> { active.where("stock < min_stock") }
+  # Con marcas alternas, lo que hay es el principal más sus alternas.
+  ALTERNATES_STOCK_SQL = "(SELECT COALESCE(SUM(alt.stock), 0) FROM ingredients alt " \
+                         "WHERE alt.alternate_of_id = ingredients.id AND alt.archived_at IS NULL AND alt.stock > 0)".freeze
+  scope :below_min,    -> { active.where("ingredients.stock + #{ALTERNATES_STOCK_SQL} < ingredients.min_stock") }
 
   # Cost of one unit (1 ml, 1 g, 1 pza). Prefers the precise Matriz value.
   def effective_unit_cost
@@ -109,6 +120,21 @@ class Ingredient < ApplicationRecord
     format("%s-%02d", prefix, n)
   end
 
+  def alternate_of_is_a_main_insumo
+    main = alternate_of
+    if main.nil? || main.archived?
+      errors.add(:base, "La marca principal no existe o está archivada")
+    elsif main.id == id
+      errors.add(:base, "Un insumo no puede ser marca alterna de sí mismo")
+    elsif main.alternate?
+      errors.add(:base, "#{main.name} ya es marca alterna de #{main.alternate_of&.name}: liga con ese")
+    elsif persisted? && alternates.exists?
+      errors.add(:base, "Este insumo ya tiene sus propias marcas alternas: no puede ser alterna de otro")
+    elsif main.unit != unit
+      errors.add(:base, "#{main.name} se mide en #{main.unit} y este en #{unit}: deben medirse igual")
+    end
+  end
+
   def free_name_from_archived
     Ingredient.archived.where.not(id: id).where("LOWER(name) = ?", name.downcase).find_each do |old|
       old.update_columns(name: "#{old.name} (archivado #{old.id})")
@@ -151,11 +177,48 @@ class Ingredient < ApplicationRecord
 
   def stock_ratio
     return 1.0 if min_stock.to_d.zero?
-    (stock.to_d / min_stock.to_d).to_f
+    (total_stock / min_stock.to_d).to_f
   end
 
   def below_min?
-    stock.to_d < min_stock.to_d
+    total_stock < min_stock.to_d
+  end
+
+  def alternate?
+    alternate_of_id.present?
+  end
+
+  # Marcas alternas activas, en el orden en que se gastan: primero la que
+  # llegó más reciente.
+  def active_alternates
+    alternates.select { |a| !a.archived? }.sort_by { |a| [ -(a.last_arrival_at || a.created_at).to_f, a.id ] }
+  end
+
+  # Lo que hay de este insumo contando sus marcas alternas (solo las que tienen).
+  def total_stock
+    stock.to_d + active_alternates.sum { |a| [ a.stock.to_d, 0 ].max }
+  end
+
+  # Saca `amount` (positivo) para una venta o preparación. Con marcas alternas
+  # se acaba primero la alterna con stock (Diego 14 dic: "primero se acabe el
+  # nuevo que se metió") y lo que falte sale del principal, aunque quede en
+  # negativo. Una venta puede repartirse: 30 g de oikos + 100 g de Kirkland.
+  # Devuelve los movimientos creados.
+  def consume!(amount, kind:, **opts)
+    left = amount.to_d
+    return [] unless left.positive?
+    movements = []
+    active_alternates.each do |alt|
+      break unless left.positive?
+      alt.with_lock do
+        take = [ left, alt.stock.to_d ].min
+        next unless take.positive?
+        movements << alt.apply_movement!(-take, kind: kind, **opts)
+        left -= take
+      end
+    end
+    movements << apply_movement!(-left, kind: kind, **opts) if left.positive?
+    movements
   end
 
   # Caducidad (Diego, 13 dic): todo lo que llega lleva fecha, menos lo que no

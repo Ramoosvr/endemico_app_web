@@ -240,7 +240,8 @@ class Order < ApplicationRecord
     transaction(requires_new: true) do
       amounts.each do |ingredient, amount|
         next unless amount.positive?
-        ingredient.apply_movement!(-amount, kind: "venta", order: self, order_item: item, user: user)
+        # Con marca alterna (Yogurt oikos) se gasta primero esa.
+        ingredient.consume!(amount, kind: "venta", order: self, order_item: item, user: user)
       end
     end
   end

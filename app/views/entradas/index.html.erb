@@ -172,6 +172,10 @@
             </label>
             <label class="insumo-field"><span>Artículo</span><input type="text" data-n="name" maxlength="80" placeholder="ej. Leche deslactosada"></label>
             <label class="insumo-field"><span>Marca</span><input type="text" data-n="brand" maxlength="60" placeholder="ej. Lala"></label>
+            <label class="insumo-field"><span>¿Es otra marca de algo que ya tenemos?</span>
+              <select data-n="alternate_of_id" data-entrada-target="newAlternate"><option value="">No, es otra cosa</option></select>
+              <small class="entrada-hint">Ej. Yogurt oikos cuando ya está el Yogurt Griego Kirkland: se gasta primero esta marca y luego la de siempre.</small>
+            </label>
             <div class="insumo-field-row">
               <label class="insumo-field"><span>Cantidad por paquete</span><input type="number" data-n="package_size" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 1000"></label>
               <label class="insumo-field"><span>Unidad</span>

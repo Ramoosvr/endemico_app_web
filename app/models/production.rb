@@ -210,7 +210,7 @@ class Production < ApplicationRecord
     self.class.piece_amounts(product, bread_choice, extras).each do |ingredient, amount|
       used = amount.to_d * quantity
       next unless used.positive?
-      ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
+      ingredient.consume!(used, kind: "produccion", user: user, note: note_text)
     end
     product.with_lock { product.update!(stock: product.stock.to_i + quantity) }
   end
@@ -231,7 +231,7 @@ class Production < ApplicationRecord
       next if line.ingredient.archived?
       used = (line.quantity_per_gram.to_d * grams.to_d).round(3)
       next unless used.positive?
-      line.ingredient.apply_movement!(-used, kind: "produccion", user: user, note: note_text)
+      line.ingredient.consume!(used, kind: "produccion", user: user, note: note_text)
     end
     # 4) The new batch is the stock now.
     out.apply_movement!(grams.to_d, kind: "produccion", user: user, note: note_text)
