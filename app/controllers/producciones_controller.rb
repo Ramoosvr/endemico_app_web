@@ -18,7 +18,8 @@ class ProduccionesController < ApplicationController
       if params[:kind] == "aderezo"
         Production.new(kind: "aderezo", user: current_user,
                        output_ingredient: Production.aderezos.find_by(id: params[:ingredient_id]),
-                       leftover_grams: grams_param(:leftover_grams), grams: grams_param(:grams))
+                       leftover_grams: grams_param(:leftover_grams), grams: grams_param(:grams),
+                       leftover_destination: params[:leftover_destination])
       else
         product = Product.find_by(id: params[:product_id])
         Production.new(kind: "sandwich", user: current_user, product: product,
@@ -52,14 +53,14 @@ class ProduccionesController < ApplicationController
     Rails.logger.error("[remy] #{e.class}: #{e.message}")
   end
 
-  # "✅ *Perla* preparó *Pesto*: hay 435 g. Sobrante a merma: 20 g."
+  # "✅ *Perla* preparó *Pesto*: salieron 435 g, sobrante se queda 20 g. Hay 455 g."
   def remy_text(p)
     who = "*#{current_user.name.to_s.capitalize}*"
     if p.aderezo?
       unit = Production.unit_for(p.output_ingredient)
       fmt = ->(n) { n.to_d.round(1).to_s.sub(/\.0\z/, "") }
-      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{fmt.(p.leftover_grams)} #{unit}." : ""
-      "✅ #{who} preparó *#{p.output_ingredient.name}*: hay #{fmt.(p.grams)} #{unit}.#{left}"
+      left = p.leftover_text ? ", #{p.leftover_text}" : ""
+      "✅ #{who} preparó *#{p.output_ingredient.name}*: salieron #{fmt.(p.grams)} #{unit}#{left}. Hay #{fmt.(p.output_ingredient.reload.stock)} #{unit}."
     else
       "✅ #{who} preparó *#{p.label}*. Preparados ahora: #{p.product.stock}."
     end
@@ -74,8 +75,8 @@ class ProduccionesController < ApplicationController
   def success_text(p)
     if p.aderezo?
       unit = Production.unit_for(p.output_ingredient)
-      left = p.leftover_grams.to_d.positive? ? " Sobrante a merma: #{p.leftover_grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{unit}." : ""
-      "Listo: #{p.output_ingredient.name} queda en #{p.grams.to_d.round(1).to_s.sub(/\.0\z/, '')} #{unit}.#{left}"
+      left = p.leftover_text ? " (#{p.leftover_text})" : ""
+      "Listo: #{p.output_ingredient.name} queda en #{p.output_ingredient.reload.stock.to_d.round(1).to_s.sub(/\.0\z/, '')} #{unit}#{left}."
     else
       "Listo: #{p.label}. Preparados ahora: #{p.product.reload.stock}."
     end

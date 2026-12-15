@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -530,6 +530,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_190000) do
     t.decimal "leftover_grams", precision: 12, scale: 3
     t.integer "bread_choice_id"
     t.json "extra_choice_ids"
+    t.boolean "leftover_kept", default: false, null: false
     t.index ["created_at"], name: "index_productions_on_created_at"
     t.index ["product_id"], name: "index_productions_on_product_id"
     t.index ["user_id"], name: "index_productions_on_user_id"

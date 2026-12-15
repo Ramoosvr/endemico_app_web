@@ -16,27 +16,52 @@ module StockAlert
   MAX_ROWS = 40
   NO_STORE = %w[pendiente sin\ tienda - n/a].freeze
   PENDING = :stock_alert_pending
+  PREP_PENDING = :stock_alert_prep_pending
 
   module_function
 
   def ingredient(ing, before, after)
     return unless after < before
-    min = ing.min_stock.to_d
-    crossed_min = min.positive? && before > min && after <= min
-    ran_out = before.positive? && after <= 0
-    return unless crossed_min || ran_out
+    return unless crossed?(ing, before, after)
 
     if DailyStockReport.preparation_ids.include?(ing.id)
-      text = if after <= 0
-        ":rotating_light: Se acabó *#{ing.name}*. Hay que prepararlo."
-      else
-        ":stew: Hay que preparar *#{ing.name}*: quedan #{DailyStockReport.qty(after, ing)} (mínimo #{DailyStockReport.qty(min, ing)})."
-      end
-      return deliver(text, url: SlackNotifier.chef_url)
+      # Al registrar una Preparación el stock pasa un instante por 0 (sobrante
+      # a merma / ajuste) antes de sumar el lote nuevo. Remy solo avisa si con
+      # el stock FINAL de la transacción de verdad se cruzó la línea.
+      pending = (Thread.current[PREP_PENDING] ||= {})
+      pending[ing.id] ||= before
+      ActiveRecord.after_all_transactions_commit { flush_preparations }
+      return
     end
 
     (Thread.current[PENDING] ||= Set.new) << ing.id
     ActiveRecord.after_all_transactions_commit { flush }
+  end
+
+  def crossed?(ing, before, after)
+    min = ing.min_stock.to_d
+    crossed_min = min.positive? && before > min && after <= min
+    ran_out = before.positive? && after <= 0
+    crossed_min || ran_out
+  end
+
+  # Chef's alerts for what is prepared in the café, judged on the stock after
+  # the whole transaction (stock before it started vs stock now).
+  def flush_preparations
+    pending = Thread.current[PREP_PENDING]
+    Thread.current[PREP_PENDING] = nil
+    return if pending.blank?
+    Ingredient.where(id: pending.keys).find_each do |ing|
+      before = pending[ing.id].to_d
+      after = ing.stock.to_d
+      next unless after < before && crossed?(ing, before, after)
+      text = if after <= 0
+        ":rotating_light: Se acabó *#{ing.name}*. Hay que prepararlo."
+      else
+        ":stew: Hay que preparar *#{ing.name}*: quedan #{DailyStockReport.qty(after, ing)} (mínimo #{DailyStockReport.qty(ing.min_stock, ing)})."
+      end
+      SlackNotifier.post_later(text, url: SlackNotifier.chef_url)
+    end
   end
 
   # Sends one list for every insumo that crossed in this transaction.
