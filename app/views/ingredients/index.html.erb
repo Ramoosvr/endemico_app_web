@@ -39,6 +39,8 @@
     </p>
   <% end %>
 
+  <p class="stock-valuation-note"><%= link_to "Costo por lote (PEPS) →", lotes_path %></p>
+
   <div class="insumos-layout">
     <section class="insumos-list" data-controller="stock-filter">
       <%= render "por_comprar", ingredients: @ingredients %>

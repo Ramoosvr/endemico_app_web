@@ -41,6 +41,7 @@ class Ingredient < ApplicationRecord
   has_many :option_choice_ingredients, dependent: :destroy
   has_many :recipe_lines, dependent: :restrict_with_error
   has_many :inventory_movements, dependent: :restrict_with_error
+  has_many :cost_lots, dependent: :restrict_with_error
 
   # Diego (14 dic): "misma cosa, otra marca". Una marca alterna (Yogurt oikos)
   # cuelga del insumo principal (Yogurt Griego Kirkland), que es el que usan
@@ -170,6 +171,7 @@ class Ingredient < ApplicationRecord
         kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
         order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket, :expires_on)
       )
+      Inventory::Lots.record!(self, movement)
       StockAlert.ingredient(self, old_stock, new_stock) unless archived?
       movement
     end

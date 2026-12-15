@@ -10,7 +10,7 @@
   <div class="pruebas-wrap">
     <section class="pruebas-intro">
       <h2>Lo que llegó a otro precio que Matriz</h2>
-      <p>Ganancias usa el costo de Matriz. Si se pagó más caro, la utilidad real es menor por esa diferencia; si se pagó más barato, es mayor. Concilia cada una: <strong>Fue de una vez</strong> (se queda como gasto de más o de menos) o <strong>Actualizar Matriz</strong> (el precio cambió; queda pendiente hasta que Matriz traiga el precio nuevo). Esto no se manda a Slack.</p>
+      <p>La utilidad ya usa lo que de verdad se pagó: cada llegada es un lote y las ventas se costean del lote más viejo (PEPS). Aquí ves lo que llegó a otro precio que Matriz. Si el cambio es de 50% o menos, Matriz se actualiza sola al último precio pagado. Si brinca más, casi siempre es un error al capturar: revisa la entrada y elige <strong>Fue de una vez</strong> (Matriz no cambia) o <strong>Actualizar Matriz</strong> (se escribe solo en la hoja). Esto no se manda a Slack.</p>
       <p class="dif-periods">
         <% EntradasController::DIFF_PERIODS.each do |d| %>
           <%= link_to "Últimos #{d} días", diferencias_entradas_path(dias: d), class: "prov-method-option#{' dif-period--on' if d == @days}" %>
@@ -21,7 +21,7 @@
     <div class="dif-summary">
       <div><span>Se pagó de más</span><strong class="gan-neg"><%= money.call(@more) %></strong></div>
       <div><span>Se pagó de menos</span><strong class="gan-pos"><%= money.call(@less) %></strong></div>
-      <div><span>Efecto en la utilidad</span><strong class="<%= (@more + @less).positive? ? 'gan-neg' : 'gan-pos' %>"><%= (@more + @less).positive? ? "−" : "+" %><%= money.call(@more + @less) %></strong></div>
+      <div><span>Diferencia total vs Matriz</span><strong class="<%= (@more + @less).positive? ? 'gan-neg' : 'gan-pos' %>"><%= (@more + @less).positive? ? "+" : "−" %><%= money.call(@more + @less) %></strong></div>
       <div><span>Por conciliar</span><strong><%= @pending %></strong></div>
     </div>
 
@@ -45,11 +45,12 @@
                 <% if e.price_review %>
                   <strong><%= InventoryMovement::PRICE_REVIEWS[e.price_review] %></strong>
                   <% if e.price_review == "actualizar_matriz" %>
-                    <br><small><%= e.matriz_updated? ? "✅ Matriz ya tiene el precio nuevo" : "⏳ Falta cambiarlo en Matriz" %></small>
+                    <br><small><%= if e.ingredient.pending_package_price then "⏳ Se está escribiendo en Matriz" elsif e.matriz_updated? then "✅ Matriz ya tiene el precio nuevo" else "Matriz ya cambió a otro precio" end %></small>
                   <% end %>
-                  <br><small><%= e.price_reviewed_by&.name %> · <%= e.price_reviewed_at&.in_time_zone&.strftime("%d/%m") %></small>
+                  <br><small><%= e.price_reviewed_by&.name || "Automático" %> · <%= e.price_reviewed_at&.in_time_zone&.strftime("%d/%m") %></small>
                   <%= button_to "Deshacer", conciliar_precio_entrada_path(e), params: { review: "deshacer", dias: @days }, class: "insumo-btn" %>
                 <% else %>
+                  <% if e.price_diff_pct.abs > 50 %><small class="gan-neg">Brincó más de 50%: revisa que esté bien capturado.</small><% end %>
                   <div class="dif-actions">
                     <% InventoryMovement::PRICE_REVIEWS.each do |key, label| %>
                       <%= button_to label, conciliar_precio_entrada_path(e), params: { review: key, dias: @days }, class: "insumo-btn" %>

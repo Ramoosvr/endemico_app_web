@@ -1,0 +1,53 @@
+<% content_for :title, "Costo por lote · Endémico" %>
+<% money = ->(x) { "$#{number_with_delimiter(format('%.2f', x.to_d))}" } %>
+<% unit_money = ->(x) { x.to_d >= 1 ? money.(x) : "$#{format('%.4f', x.to_d)}" } %>
+<% qty = ->(x) { number_with_delimiter(x.to_d == x.to_d.round ? x.to_i : x.to_d.round(2).to_f) } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Costo por lote", active: :insumos, zone: :backoffice %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>Primeras entradas, primeras salidas (PEPS)</h2>
+      <p>Cada llegada es un lote con lo que de verdad se pagó. Las ventas, mermas y conteos se costean del lote <strong>en uso</strong> (el más viejo con algo); cuando se acaba, sigue el siguiente a su precio. Lo mismo está en Matriz, pestaña "Costo por lote".</p>
+      <%= form_with url: lotes_path, method: :get, class: "dif-periods", data: { turbo: false } do %>
+        <select name="insumo" class="tk-input" onchange="this.form.submit()" aria-label="Insumo">
+          <option value="">Todos los insumos</option>
+          <% @ingredients.each do |i| %><option value="<%= i.id %>" <%= "selected" if i == @ingredient %>><%= i.name %></option><% end %>
+        </select>
+        <%= link_to "Con algo", lotes_path(insumo: @ingredient&.id), class: "prov-method-option#{' dif-period--on' unless @all}" %>
+        <%= link_to "Todos (historial)", lotes_path(insumo: @ingredient&.id, ver: "todos"), class: "prov-method-option#{' dif-period--on' if @all}" %>
+      <% end %>
+    </section>
+
+    <div class="dif-summary">
+      <div><span>Valor del stock por lotes</span><strong><%= money.(@value_left) %></strong></div>
+    </div>
+
+    <% if @lots.empty? %>
+      <p class="pos-empty">No hay lotes con esos filtros.</p>
+    <% else %>
+      <table class="pruebas-table">
+        <thead>
+          <tr><th>Llegó</th><th>Insumo</th><th>Origen</th><th class="rep-right">Llegó</th><th class="rep-right">Queda</th><th class="rep-right">Precio por unidad</th><th class="rep-right">Valor que queda</th><th>Caduca</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          <% @lots.each do |l| %>
+            <% status = l.status(@in_use[l.ingredient_id]) %>
+            <tr>
+              <td><%= l.received_at.in_time_zone.strftime("%d/%m/%y %H:%M") %></td>
+              <td><%= l.ingredient.name %><br><small><%= l.ingredient.external_id %></small></td>
+              <td><%= l.origin_label %><% if l.supplier.present? %><br><small><%= l.supplier %></small><% end %></td>
+              <td class="rep-right"><%= qty.(l.quantity) %> <%= l.ingredient.unit %></td>
+              <td class="rep-right"><%= qty.(l.remaining) %> <%= l.ingredient.unit %></td>
+              <td class="rep-right"><%= unit_money.(l.unit_cost) %></td>
+              <td class="rep-right"><%= money.(l.value_left) %></td>
+              <td><%= l.expires_on&.strftime("%d/%m/%y") || "—" %></td>
+              <td><strong class="<%= 'gan-pos' if status == 'En uso' %>"><%= status %></strong><% if l.exhausted_at %><br><small>se acabó <%= l.exhausted_at.in_time_zone.strftime("%d/%m") %></small><% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </div>
+</div>

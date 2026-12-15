@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_070100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_080000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -182,6 +182,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_070100) do
     t.index ["user_id"], name: "index_cash_withdrawals_on_user_id"
   end
 
+  create_table "cost_lot_draws", force: :cascade do |t|
+    t.integer "cost_lot_id", null: false
+    t.integer "inventory_movement_id", null: false
+    t.decimal "quantity", precision: 12, scale: 3, null: false
+    t.decimal "unit_cost", precision: 16, scale: 6, null: false
+    t.datetime "created_at", null: false
+    t.index ["cost_lot_id"], name: "index_cost_lot_draws_on_cost_lot_id"
+    t.index ["inventory_movement_id"], name: "index_cost_lot_draws_on_inventory_movement_id"
+  end
+
+  create_table "cost_lots", force: :cascade do |t|
+    t.integer "ingredient_id", null: false
+    t.integer "inventory_movement_id"
+    t.string "origin", null: false
+    t.string "supplier"
+    t.datetime "received_at", null: false
+    t.decimal "quantity", precision: 12, scale: 3, null: false
+    t.decimal "remaining", precision: 12, scale: 3, null: false
+    t.decimal "unit_cost", precision: 16, scale: 6, default: "0.0", null: false
+    t.date "expires_on"
+    t.datetime "exhausted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ingredient_id", "received_at", "id"], name: "index_cost_lots_on_ingredient_id_and_received_at_and_id"
+    t.index ["ingredient_id"], name: "index_cost_lots_on_ingredient_id"
+    t.index ["inventory_movement_id"], name: "index_cost_lots_on_inventory_movement_id"
+  end
+
   create_table "ingredients", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -215,6 +243,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_070100) do
     t.decimal "count_tolerance", precision: 12, scale: 3
     t.boolean "tracks_expiry"
     t.integer "alternate_of_id"
+    t.decimal "pending_package_price", precision: 10, scale: 2
+    t.datetime "pending_price_at"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["alternate_of_id"], name: "index_ingredients_on_alternate_of_id"
     t.index ["category"], name: "index_ingredients_on_category"
@@ -639,6 +669,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_070100) do
   add_foreign_key "cash_deposits", "users", column: "annulled_by_user_id"
   add_foreign_key "cash_withdrawals", "users"
   add_foreign_key "cash_withdrawals", "users", column: "annulled_by_user_id"
+  add_foreign_key "cost_lot_draws", "cost_lots"
+  add_foreign_key "cost_lot_draws", "inventory_movements"
+  add_foreign_key "cost_lots", "ingredients"
+  add_foreign_key "cost_lots", "inventory_movements"
   add_foreign_key "ingredients", "ingredients", column: "alternate_of_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify
