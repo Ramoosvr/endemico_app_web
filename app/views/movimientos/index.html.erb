@@ -1,0 +1,100 @@
+<% content_for :title, "Ingresos y egresos · Endémico" %>
+<% money = ->(v) { "#{v.to_d.negative? ? '−' : ''}$#{number_with_delimiter(format('%.2f', v.to_d.abs))}" } %>
+<% mes = ->(d) { "#{ProcesosHelper::MESES[d.month - 1].capitalize} #{d.year}" } %>
+<% d = @data %>
+<% kinds = d.by_kind %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Ingresos y egresos", active: :movimientos, zone: :backoffice %>
+
+  <% if d.rows.empty? %>
+    <p class="pos-empty">Todavía no hay ventas ni pagos registrados.</p>
+  <% else %>
+    <section class="rep-summary">
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">Ingresos</span>
+        <strong class="rep-summary-value mov-in"><%= money.(d.ingresos) %></strong>
+        <ul class="rep-summary-list">
+          <li>Ventas <strong><%= money.(kinds[:venta].to_d) %></strong></li>
+          <li>Efectivo externo <strong><%= money.(kinds[:externo].to_d) %></strong></li>
+        </ul>
+      </div>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">Egresos</span>
+        <strong class="rep-summary-value mov-out"><%= money.(d.egresos) %></strong>
+        <ul class="rep-summary-list">
+          <li>Proveedores <strong><%= money.(kinds[:proveedor].to_d) %></strong></li>
+          <li>Retiros <strong><%= money.(kinds[:retiro].to_d) %></strong></li>
+          <li>Devoluciones <strong><%= money.(kinds[:devolucion].to_d) %></strong></li>
+        </ul>
+      </div>
+      <div class="rep-summary-card rep-summary-card--money">
+        <span class="rep-summary-label">Diferencia</span>
+        <strong class="rep-summary-value"><%= money.(d.neto) %></strong>
+        <small>ingresos menos egresos</small>
+      </div>
+    </section>
+    <p class="met-note">
+      Desde el inicio (<%= d.started_at.in_time_zone.strftime("%d/%m/%Y") %>), en pesos. Las ventas se juntan por día con lo cobrado por método; los dólares van en su equivalente en pesos y las cortesías no cuentan.
+      Los retiros incluyen lo que se lleva al banco. Pasar dinero de caja a sobres no es ingreso ni egreso.
+    </p>
+
+    <section class="rep-filters">
+      <div class="gan-ranges">
+        <% MovimientosController::FILTERS.each do |key, label| %>
+          <%= link_to label, movimientos_path(ver: key, mes: @month&.strftime("%Y-%m")),
+                class: "gan-range #{'gan-range--active' if @filter == key}" %>
+        <% end %>
+      </div>
+      <%= form_with url: movimientos_path, method: :get, local: true, class: "rep-filters-form" do %>
+        <input type="hidden" name="ver" value="<%= @filter %>">
+        <label class="rep-filter">
+          <span>Mes</span>
+          <select name="mes" onchange="this.form.requestSubmit()">
+            <option value="">Todos los meses</option>
+            <% @month_options.each do |m| %>
+              <option value="<%= m.strftime('%Y-%m') %>" <%= 'selected' if m == @month %>><%= mes.(m) %></option>
+            <% end %>
+          </select>
+        </label>
+      <% end %>
+    </section>
+
+    <% @months.each do |m| %>
+      <% rows = m[:rows].select { |r| show_row?(r) } %>
+      <% next if rows.empty? %>
+      <section class="met-block">
+        <header class="mov-month">
+          <h3 class="rep-table-title"><%= mes.(m[:month]) %></h3>
+          <span class="mov-month-sum">
+            <span class="mov-in">+<%= money.(m[:ingresos]) %></span>
+            <span class="mov-out">−<%= money.(m[:egresos]) %></span>
+            <strong><%= money.(m[:neto]) %></strong>
+          </span>
+        </header>
+        <div class="mov-scroll">
+          <table class="pruebas-table met-table mov-table">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Pago</th><th class="met-r">Monto</th></tr></thead>
+            <tbody>
+              <% rows.each do |r| %>
+                <tr>
+                  <td class="efe-date"><%= r.at.in_time_zone.strftime(r.kind == :venta ? "%d/%m" : "%d/%m %H:%M") %></td>
+                  <td><span class="mov-kind mov-kind--<%= r.ingreso? ? 'in' : 'out' %>"><%= Finance::Movimientos::KINDS[r.kind] %></span></td>
+                  <td>
+                    <strong class="mov-label"><%= r.label %></strong>
+                    <% if r.detail.present? %><small class="mov-detail"><%= r.detail %></small><% end %>
+                    <% if r.kind == :proveedor && r.record.photo.attached? %>
+                      <%= link_to "📷 Ticket", rails_blob_path(r.record.photo, disposition: "inline"), target: "_blank", rel: "noopener", class: "prov-link" %>
+                    <% end %>
+                  </td>
+                  <td><%= r.method %></td>
+                  <td class="met-r <%= r.ingreso? ? 'mov-in' : 'mov-out' %>"><%= r.ingreso? ? '+' : '−' %><%= money.(r.amount) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% end %>
+  <% end %>
+</div>

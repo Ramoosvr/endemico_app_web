@@ -6371,6 +6371,21 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 }
 .proc-note-form textarea { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .15); font: inherit; font-size: 16px; resize: vertical; }
 .proc-note-save { justify-self: end; min-height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--terracotta); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+/* Backoffice > Ingresos y egresos */
+.mov-in { color: #4d5e23; }
+.mov-out { color: var(--terracotta-dark); }
+.mov-month { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mov-month-sum { display: flex; gap: 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.mov-month-sum strong { color: var(--coffee); }
+.mov-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mov-table td { vertical-align: top; }
+.mov-table .met-r { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.mov-kind { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mov-kind--in { background: #e9efd6; color: #4d5e23; }
+.mov-kind--out { background: var(--cream-soft); color: var(--terracotta-dark); }
+.mov-label { display: block; font-weight: 600; color: var(--coffee); }
+.mov-detail { display: block; color: var(--ink-mute); font-size: 12px; line-height: 1.4; }
+
 /* Cierres: cada tarea se marca con foto */
 .proc-task-btn--photo { position: relative; }
 .proc-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
