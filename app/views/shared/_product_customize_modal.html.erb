@@ -16,6 +16,7 @@
     </header>
 
     <div class="cmz-body">
+      <%= render "pruebas/courtesy_for" if courtesy %>
       <% packaging = Ingredient::PACKAGING_CATEGORIES %>
       <% defaults = product.product_ingredients.select { |pi| pi.default_included && !packaging.include?(pi.ingredient.category) } %>
       <% extras   = product.product_ingredients.reject { |pi| pi.default_included } %>

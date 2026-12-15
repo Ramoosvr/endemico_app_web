@@ -14,6 +14,8 @@ export default class extends Controller {
     this.titleTarget.textContent = `Registrar ${name} como ${label}`
     this.submitTarget.textContent = `Registrar ${label}`
 
+    this.resetWho(this.dialogTarget, reason)
+
     const textarea = this.dialogTarget.querySelector("textarea[name='note']")
     if (textarea) textarea.value = ""
 
@@ -37,8 +39,31 @@ export default class extends Controller {
     if (title) title.textContent = `· ${label}`
     const submit = dialog.querySelector("[data-courtesy-submit]")
     if (submit) submit.textContent = `Registrar ${label}`
+    this.resetWho(dialog, reason)
     if (typeof dialog.showModal === "function") dialog.showModal()
     else dialog.setAttribute("open", "")
+  }
+
+  // "¿Para quién?" solo sale en cortesías y arranca sin nadie elegido.
+  resetWho(dialog, reason) {
+    const section = dialog.querySelector("[data-courtesy-for]")
+    if (!section) return
+    section.hidden = reason === "prueba"
+    section.querySelectorAll("input[name='courtesy_for']").forEach(input => { input.checked = false })
+    const error = section.querySelector("[data-courtesy-for-error]")
+    if (error) error.hidden = true
+  }
+
+  // Una cortesía no se registra sin elegir para quién es.
+  checkWho(event) {
+    const section = event.target.querySelector("[data-courtesy-for]")
+    if (!section || section.hidden) return
+    if (section.querySelector("input[name='courtesy_for']:checked")) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const error = section.querySelector("[data-courtesy-for-error]")
+    if (error) error.hidden = false
+    section.scrollIntoView({ block: "center", behavior: "smooth" })
   }
 
   close() {

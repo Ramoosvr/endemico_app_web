@@ -6,7 +6,7 @@
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
-  <div class="pruebas-wrap" data-controller="pruebas">
+  <div class="pruebas-wrap" data-controller="pruebas" data-action="submit->pruebas#checkWho">
     <section class="pruebas-intro">
       <h2>Consumo interno</h2>
       <p>Toca un producto para registrarlo como <strong>prueba</strong> o <strong>cortesía</strong>. Se elige igual que en un pedido (tamaño, sabor, leche, extras), se descuenta del stock lo que de verdad se sirvió y queda guardado como corte con método "cortesía", pero no suma a ventas.</p>
@@ -53,6 +53,7 @@
           <button type="button" class="cmz-close" data-action="click->pruebas#close" aria-label="Cerrar">×</button>
         </header>
         <div class="cmz-body cname-body">
+          <%= render "pruebas/courtesy_for" %>
           <label class="cname-label" for="pruebas_note">¿Por qué? (opcional pero recomendado)</label>
           <textarea id="pruebas_note" name="note" rows="3" class="cname-input" style="font-size:16px; font-family: inherit;" placeholder="ej. muestra de chef, cliente insatisfecho, test de nueva receta…"></textarea>
         </div>
@@ -77,7 +78,7 @@
         </div>
         <table class="pruebas-table">
           <thead>
-            <tr><th>Fecha</th><th>Admin</th><th>Tipo</th><th>Producto</th><th>Motivo</th></tr>
+            <tr><th>Fecha</th><th>Admin</th><th>Tipo</th><th>Para</th><th>Producto</th><th>Motivo</th></tr>
           </thead>
           <tbody>
             <% @recent.each do |o| %>
@@ -89,6 +90,7 @@
                 <td><%= o.completed_at.strftime("%d/%m %H:%M") %></td>
                 <td><%= o.user&.name %></td>
                 <td><span class="pruebas-tag pruebas-tag--<%= is_prueba ? 'test' : 'courtesy' %>"><%= is_prueba ? "Prueba" : "Cortesía" %></span></td>
+                <td><%= is_prueba ? "—" : (o.customer_name.presence || "—") %></td>
                 <td>
                   <%= item&.product&.name %><%= " ×#{item.quantity}" if item && item.quantity.to_i > 1 %>
                   <% mods = item ? item.modifier_lines : [] %>
