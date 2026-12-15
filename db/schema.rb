@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_070100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -214,7 +214,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_090000) do
     t.decimal "count_unit_size", precision: 12, scale: 3
     t.decimal "count_tolerance", precision: 12, scale: 3
     t.boolean "tracks_expiry"
+    t.integer "alternate_of_id"
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
+    t.index ["alternate_of_id"], name: "index_ingredients_on_alternate_of_id"
     t.index ["category"], name: "index_ingredients_on_category"
     t.index ["external_id"], name: "index_ingredients_on_external_id", unique: true
   end
@@ -637,6 +639,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_090000) do
   add_foreign_key "cash_deposits", "users", column: "annulled_by_user_id"
   add_foreign_key "cash_withdrawals", "users"
   add_foreign_key "cash_withdrawals", "users", column: "annulled_by_user_id"
+  add_foreign_key "ingredients", "ingredients", column: "alternate_of_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify
   add_foreign_key "mermas", "ingredients"
