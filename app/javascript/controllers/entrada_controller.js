@@ -274,7 +274,7 @@ export default class extends Controller {
     label.textContent = item ? `¿${item.unit === "pza" ? "Cuántas" : "Cuántos"} ${this.unitWord(item.unit)} llegaron?` : "Cantidad"
     if (!item) return
     const word = this.unitWord(item.unit)
-    let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en el inventario. Escribe el total que llegó.`
+    let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en el inventario. Escribe el total que llegó, no los paquetes.`
     if (item.package) {
       const pkg = `${this.num(item.package)} ${this.esc(item.unit)}`
       text += ` Ej.: 2 paquetes de ${pkg} = <strong>${this.num(item.package * 2)}</strong>.`
