@@ -3,7 +3,8 @@
 # Insumos: when one reaches its mínimo (or runs out), Slack gets the whole
 # list of insumos at their mínimo right now as a table
 # (Insumo | Tienda | Hay | Mínimo | Pedir), sorted by tienda.
-# The ones that just crossed are marked 🆕. Several crossings in one sale
+# The ones that just crossed are marked 🆕. What ROZ already has as
+# "pedido" is left out (one line says how many are on their way). Several crossings in one sale
 # send a single list. Only crossing alerts: an insumo already at its mínimo
 # does not trigger again until it is restocked above it and drops again.
 #
@@ -44,11 +45,11 @@ module StockAlert
     Thread.current[PENDING] = nil
     return if ids.empty?
     rows = list_rows(new_ids: ids)
+    return if rows.nil?
     p = list_payload(new_ids: ids, rows: rows)
-    return unless p
-    SlackNotifier.post_later(p[:text], blocks: p[:blocks])
-    # ROZ pone en "Por pedir" TODO lo de la lista de Edna (no solo lo que acaba de
-    # cruzar); lo que ya estaba pendiente no se repite.
+    SlackNotifier.post_later(p[:text], blocks: p[:blocks]) if p
+    # ROZ recibe TODA la lista de Edna (también lo ya pedido) para saber qué
+    # sigue en su mínimo; él decide qué falta pedir.
     Roz.track_alert(rows.map { |r| r[:ing].id })
   end
 
@@ -74,9 +75,15 @@ module StockAlert
   # { text:, blocks: } for Slack: a title and a table
   # (Insumo | Tienda | Hay | Mínimo | Pedir). text is the plain version
   # (notification preview, and what is sent if Slack rejects the table).
+  # Lo que alguien ya marcó como pedido en ROZ no sale en la tabla: solo una
+  # línea "N ya pedidos, en espera de que lleguen". nil si no queda nada.
   def list_payload(new_ids: [], intro: nil, rows: nil)
     rows ||= list_rows(new_ids: new_ids)
     return nil if rows.nil?
+    ordered = Roz.ordered_ids
+    waiting = rows.count { |r| ordered.include?(r[:ing].id) }
+    rows = rows.reject { |r| ordered.include?(r[:ing].id) }
+    return nil if rows.empty?
 
     shown = rows.first(MAX_ROWS)
     title = ":warning: *Insumos en su mínimo* (#{rows.size})"
@@ -97,9 +104,12 @@ module StockAlert
                 rows: table }
     notes = [ "🆕 = acaba de llegar a su mínimo", "Pedir = para #{Inventory::Usage.coverage_days} días" ]
     notes << "…y #{rows.size - MAX_ROWS} más en Métricas" if rows.size > MAX_ROWS
+    waiting_note = "📦 #{waiting} ya #{waiting == 1 ? 'pedido' : 'pedidos'}, en espera de que #{waiting == 1 ? 'llegue' : 'lleguen'}" if waiting.positive?
+    notes << waiting_note if waiting_note
     blocks << { type: "context", elements: [ { type: "mrkdwn", text: notes.join("  ·  ") } ] }
 
     lines = rows.map { |r| line_for(r) }
+    lines << waiting_note if waiting_note
     text = ([ intro, title ].compact + lines).join("\n")
     { text: text, blocks: blocks }
   end

@@ -59,6 +59,21 @@ class SlackNotifier
     post(text, url: url)
   end
 
+  # Web API de Slack con el token de un bot (chat.postMessage, chat.update).
+  # Devuelve el JSON de Slack; si falla, { "ok" => false, "error" => "…" }.
+  def self.api(method, body, token:)
+    uri = URI("https://slack.com/api/#{method}")
+    http = Net::HTTP.new(uri.host, uri.port)
+    http.use_ssl = true
+    http.open_timeout = 5
+    http.read_timeout = 8
+    res = http.post(uri.path, body.to_json, "Content-Type" => "application/json; charset=utf-8",
+                                            "Authorization" => "Bearer #{token}")
+    JSON.parse(res.body.to_s)
+  rescue StandardError => e
+    { "ok" => false, "error" => "#{e.class}: #{e.message}" }
+  end
+
   # Fire and forget.
   def self.post_later(text, blocks: nil, url: webhook_url, retry_blocks: nil)
     return if url.blank? || Rails.env.test?

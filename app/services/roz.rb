@@ -6,9 +6,15 @@ require "openssl"
 # 1. Cuando Edna avisa que un insumo llegó a su mínimo, ROZ lo anota con lo
 #    que había que pedir y manda la lista "Por pedir" con una casilla por
 #    insumo que se marca en Slack (Interactivity → /api/v1/slack/interactions).
+#    La lista trae SIEMPRE todo lo que falta pedir (lo nuevo con 🆕); lo que
+#    ya se pidió o ya llegó no se repite. Edna también lo quita de su tabla.
 # 2. Si a las N horas (Ajustes, 2 por defecto) quedan casillas sin marcar,
-#    ROZ pregunta "¿Ya se pidió?" y etiqueta a quien compra. Al quedar todo
-#    marcado contesta "¡Gracias! Quedo en espera de que lleguen."
+#    ROZ pregunta "¿Ya se pidió?" con todo lo que falta pedir y etiqueta a
+#    quien compra. Al quedar todo marcado contesta "¡Gracias! Quedo en
+#    espera de que lleguen."
+#    Con token de bot (Ajustes → ROZ) cada mensaje se guarda (roz_state
+#    "messages") y una marca se pinta en TODOS los mensajes donde sale ese
+#    insumo (chat.update). Sin token, va por webhook como antes.
 # 3. Cuando se registra "Llegó mercancía", ROZ junta lo que llega en la misma
 #    vuelta y, 10 minutos después del último registro, manda una tabla:
 #    Insumo | Se pidió | Llegó | Cómo llegó.
@@ -19,27 +25,59 @@ module Roz
   STATE_KEY = "roz_state".freeze
   BATCH_QUIET = 10.minutes
   FORGET_AFTER = 7.days
+  MESSAGE_KEEP = 3.days
+  MAX_MESSAGES = 30
 
   module_function
 
-  # Edna acaba de avisar de estos insumos.
+  # Edna acaba de avisar. ids = TODA su lista de insumos en su mínimo.
+  # ROZ manda "Por pedir" con todo lo que falta pedir (lo nuevo con 🆕), solo
+  # si hay algo nuevo; lo que ya se pidió o ya llegó no se repite.
   def track_alert(ids, now: Time.current)
-    fresh = []
-    blocks = nil
+    msg = nil
     update_state do |st|
+      prune_not_low(st, ids)
+      fresh = []
       Ingredient.where(id: ids).find_each do |ing|
         next if st["pending"].key?(ing.id.to_s)
         st["pending"][ing.id.to_s] = { "at" => now.iso8601, "pedir" => pedir_qty(ing).to_s,
                                        "pedir_txt" => StockAlert.pedir(ing).to_s, "reminded" => false }
         fresh << ing.id
       end
-      blocks = checklist_blocks(fresh, st) if fresh.any?
+      open = open_ids(st)
+      next if fresh.empty? || open.empty?
+      title = ":clipboard: *Por pedir* (#{open.size}) · márcalos cuando ya estén pedidos"
+      # Si todo es nuevo no hace falta marcar nada con 🆕.
+      fresh = [] if fresh.size >= open.size
+      title += "\n🆕 = nuevo en esta lista" if fresh.any?
+      msg = { "title" => title, "ids" => open, "fresh" => fresh }
     end
-    return if fresh.empty?
-    title = ":clipboard: *Por pedir* (#{fresh.size}) · márcalos cuando ya estén pedidos"
-    SlackNotifier.post_later(checklist_text(title, fresh), blocks: [ StockAlert.section(title) ] + blocks, url: SlackNotifier.roz_url)
+    deliver_later(msg) if msg
   rescue StandardError => e
     Rails.logger.error("[roz] track_alert #{e.class}: #{e.message}")
+  end
+
+  # Lo que sigue sin pedir (ids), en el orden en que Edna lo avisó.
+  def open_ids(st)
+    st["pending"].select { |_, v| v["pedido_por"].blank? }.keys.map(&:to_i)
+  end
+
+  # Ids que ya alguien marcó como pedidos y aún no llegan (Edna los quita).
+  def ordered_ids
+    st = read_state
+    st["pending"].select { |_, v| v["pedido_por"].present? }.keys.map(&:to_i).to_set
+  rescue StandardError
+    Set.new
+  end
+
+  # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste), sale de
+  # lo pendiente. low_ids = lo que hoy está en su mínimo.
+  def prune_not_low(st, low_ids)
+    low = low_ids.map(&:to_s).to_set
+    gone = st["pending"].keys.reject { |id| low.include?(id) }
+    return if gone.empty?
+    still_out = Ingredient.where(id: gone).where("stock <= 0").pluck(:id).map(&:to_s).to_set
+    gone.each { |id| st["pending"].delete(id) unless still_out.include?(id) }
   end
 
   # Llegó mercancía: amount en la unidad del insumo. Llamar ANTES de sumar
@@ -86,38 +124,47 @@ module Roz
     Rails.logger.error("[roz] llegadas: #{error}") if error
     # Conectado con Paco: si algo llegó sin pago, Paco avisa que hay que pagarlo.
     PacoBot.arrivals_unpaid(rows.map { |r| r["id"] }, since: since)
+    # En las listas de antes, lo que llegó ahora dice "📦 Ya llegó".
+    sync_messages(rows.map { |r| r["id"] })
   end
 
+  # A las N horas de cada aviso de Edna, si algo de ese aviso sigue sin
+  # marcar, pregunta "¿Ya se pidió?" con TODO lo que falta pedir.
   def send_reminders(now)
-    due = []
-    blocks = nil
     hours = [ Setting.get(:roz_reminder_hours).to_i, 1 ].max
+    due = ->(v) { !v["reminded"] && now - Time.zone.parse(v["at"]) >= hours.hours }
+    return unless read_state["pending"].values.any?(&due)
+
+    low = StockAlert.list_rows.to_a.map { |r| r[:ing].id }
+    msg = nil
     update_state do |st|
       st["pending"].delete_if { |_, v| now - Time.zone.parse(v["at"]) > FORGET_AFTER }
-      st["pending"].each do |id, v|
-        next if v["reminded"] || now - Time.zone.parse(v["at"]) < hours.hours
+      prune_not_low(st, low)
+      ask = false
+      st["pending"].each_value do |v|
+        next unless due.call(v)
         v["reminded"] = true
-        due << id.to_i if v["pedido_por"].blank?
+        ask ||= v["pedido_por"].blank?
       end
-      blocks = checklist_blocks(due, st) if due.any?
+      open = open_ids(st)
+      next unless ask && open.any?
+      mentions = Setting.get(:roz_mentions).to_s.strip
+      title = ":hourglass_flowing_sand: *¿Ya se pidió?* #{mentions}".strip +
+              "\nFalta pedir #{open.size} #{open.size == 1 ? 'cosa' : 'cosas'}. Marca lo que ya se pidió:"
+      msg = { "title" => title, "ids" => open, "fresh" => [] }
     end
-    return if due.empty?
-    mentions = Setting.get(:roz_mentions).to_s.strip
-    title = ":hourglass_flowing_sand: *¿Ya se pidió?* #{mentions}".strip
-    sub = "Edna avisó hace #{hours} #{hours == 1 ? 'hora' : 'horas'}. Marca lo que ya se pidió:"
-    error = SlackNotifier.post_with_fallback(checklist_text("#{title}\n#{sub}", due),
-                                             blocks: [ StockAlert.section("#{title}\n#{sub}") ] + blocks, url: SlackNotifier.roz_url)
-    Rails.logger.error("[roz] recordatorio: #{error}") if error
+    deliver(msg) if msg
   end
 
   # Casillas (de 10 en 10, el máximo de Slack). El block_id lleva los ids
   # para saber qué insumos trae cada grupo cuando alguien marca.
-  def checklist_blocks(ids, st)
+  def checklist_blocks(ids, st, fresh: [])
+    fresh = fresh.map(&:to_i).to_set
     ings = Ingredient.where(id: ids).index_by(&:id)
     ids = ids.select { |id| ings[id] }
-    ids.sort_by! { |id| [ StockAlert.tienda(ings[id]) ? 0 : 1, StockAlert.tienda(ings[id]).to_s.downcase, ings[id].name.downcase ] }
+    ids = ids.sort_by { |id| [ StockAlert.tienda(ings[id]) ? 0 : 1, StockAlert.tienda(ings[id]).to_s.downcase, ings[id].name.downcase ] }
     ids.each_slice(10).map do |chunk|
-      options = chunk.map { |id| option_for(ings[id], st["pending"][id.to_s]) }
+      options = chunk.map { |id| option_for(ings[id], st["pending"][id.to_s], fresh: fresh.include?(id)) }
       checked = options.each_with_index.select { |_, i| (v = st["pending"][chunk[i].to_s]).nil? || v["pedido_por"].present? }.map(&:first)
       box = { type: "checkboxes", action_id: "roz_pedido", options: options }
       box[:initial_options] = checked if checked.any?
@@ -126,7 +173,7 @@ module Roz
   end
 
   # v: lo pendiente del insumo, o nil si ya llegó.
-  def option_for(ing, v)
+  def option_for(ing, v, fresh: false)
     tienda = StockAlert.tienda(ing) || "sin tienda"
     pedir = v && v["pedir_txt"].presence
     desc =
@@ -134,12 +181,84 @@ module Roz
       elsif v["pedido_por"].present? then "✅ Pedido por <@#{v['pedido_por']}>"
       else "#{tienda}#{pedir ? " · pedir #{pedir}" : ''}"
       end
-    { text: { type: "mrkdwn", text: "*#{ing.name}*" }, description: { type: "mrkdwn", text: desc }, value: ing.id.to_s }
+    { text: { type: "mrkdwn", text: "*#{ing.name}*#{' 🆕' if fresh}" }, description: { type: "mrkdwn", text: desc }, value: ing.id.to_s }
   end
 
   def checklist_text(title, ids)
     names = Ingredient.where(id: ids).pluck(:name)
     ([ title ] + names.map { |n| "☐ #{n}" }).join("\n")
+  end
+
+  DONE_TEXT = "✅ Todo pedido. Quedo en espera de que lleguen.".freeze
+
+  # Título + casillas (+ "Todo pedido" cuando ya no falta nada).
+  def message_blocks(msg, st)
+    ids = msg["ids"].map(&:to_i)
+    blocks = [ StockAlert.section(msg["title"]) ] + checklist_blocks(ids, st, fresh: Array(msg["fresh"]))
+    blocks << { type: "context", block_id: "roz_footer", elements: [ { type: "mrkdwn", text: DONE_TEXT } ] } if all_done?(ids, st)
+    blocks
+  end
+
+  def deliver_later(msg)
+    return if Rails.env.test?
+    Thread.new do
+      Rails.application.executor.wrap { deliver(msg) }
+    rescue StandardError => e
+      Rails.logger.error("[roz] deliver #{e.class}: #{e.message}")
+    end
+  end
+
+  # Con token de bot se manda por la API para guardar el mensaje y poder
+  # marcarlo después; sin token (o si falla), por el webhook como antes.
+  def deliver(msg)
+    st = read_state
+    blocks = message_blocks(msg, st)
+    text = checklist_text(msg["title"], msg["ids"])
+    token, channel = bot(st)
+    if token && channel
+      res = SlackNotifier.api("chat.postMessage", { channel: channel, text: text, blocks: blocks }, token: token)
+      if res["ok"]
+        update_state { |s| remember(s, res["channel"], res["ts"], msg) }
+        return
+      end
+      Rails.logger.error("[roz] chat.postMessage: #{res['error']}")
+    end
+    error = SlackNotifier.post_with_fallback(text, blocks: blocks, url: SlackNotifier.roz_url)
+    Rails.logger.error("[roz] lista: #{error}") if error
+  end
+
+  # [token, canal] o nil si ROZ no tiene token de bot.
+  def bot(st = read_state)
+    token = Setting.get(:roz_bot_token).to_s.strip
+    return nil unless token.start_with?("xoxb-")
+    channel = Setting.get(:roz_channel).to_s.strip.presence || st["channel"].presence
+    channel ? [ token, channel ] : nil
+  end
+
+  # Guarda un mensaje con casillas para poder actualizarlo después.
+  def remember(st, channel, ts, msg, now: Time.current)
+    return if channel.blank? || ts.blank?
+    st["messages"].reject! { |m| m["ts"] == ts }
+    st["messages"] << msg.slice("title", "ids", "fresh").merge("ch" => channel, "ts" => ts, "at" => now.iso8601)
+    st["messages"].reject! { |m| now - Time.zone.parse(m["at"]) > MESSAGE_KEEP }
+    st["messages"] = st["messages"].last(MAX_MESSAGES)
+  end
+
+  # Vuelve a pintar los mensajes guardados que traen alguno de estos insumos
+  # (menos skip_ts, que ya se actualizó), para que una marca se vea en todos.
+  def sync_messages(ids, skip_ts: nil)
+    st = read_state
+    token, = bot(st)
+    return if token.nil?
+    ids = ids.map(&:to_i).to_set
+    st["messages"].reverse_each.select { |m| m["ts"] != skip_ts && m["ids"].any? { |id| ids.include?(id.to_i) } }
+                  .first(MAX_MESSAGES).each do |m|
+      res = SlackNotifier.api("chat.update", { channel: m["ch"], ts: m["ts"], text: checklist_text(m["title"], m["ids"]),
+                                              blocks: message_blocks(m, st) }, token: token)
+      Rails.logger.error("[roz] chat.update #{m['ts']}: #{res['error']}") unless res["ok"]
+    end
+  rescue StandardError => e
+    Rails.logger.error("[roz] sync #{e.class}: #{e.message}")
   end
 
   # Alguien marcó o desmarcó casillas en Slack (payload de block_actions).
@@ -150,9 +269,13 @@ module Roz
 
     msg_blocks = Array(payload.dig("message", "blocks"))
     msg_ids = msg_blocks.filter_map { |b| b["block_id"].to_s.delete_prefix("roz:").split(",").map(&:to_i) if b["block_id"].to_s.start_with?("roz:") }.flatten
+    ts = payload.dig("container", "message_ts").presence || payload.dig("message", "ts")
+    channel = payload.dig("container", "channel_id").presence || payload.dig("channel", "id")
     was_done = done = false
     new_blocks = nil
+    changed = []
     update_state do |st|
+      st["channel"] = channel if channel.present?
       was_done = all_done?(msg_ids, st)
       acts.each do |a|
         ids = a["block_id"].delete_prefix("roz:").split(",").map(&:to_i)
@@ -162,23 +285,36 @@ module Roz
           if selected.include?(id) && v["pedido_por"].blank?
             v["pedido_por"] = user
             v["pedido_at"] = now.iso8601
+            changed << id
           elsif !selected.include?(id) && v["pedido_por"].present?
             v.delete("pedido_por")
             v.delete("pedido_at")
+            changed << id
           end
         end
       end
       done = all_done?(msg_ids, st)
+      stored = st["messages"].find { |m| m["ts"] == ts }
+      fresh = stored ? Array(stored["fresh"]) : []
       new_blocks = msg_blocks.reject { |b| b["block_id"] == "roz_footer" }.map do |b|
-        b["block_id"].to_s.start_with?("roz:") ? checklist_blocks(b["block_id"].delete_prefix("roz:").split(",").map(&:to_i), st).first : b
+        b["block_id"].to_s.start_with?("roz:") ? checklist_blocks(b["block_id"].delete_prefix("roz:").split(",").map(&:to_i), st, fresh: fresh).first : b
       end
-      new_blocks << { type: "context", block_id: "roz_footer", elements: [ { type: "mrkdwn", text: "✅ Todo pedido. Quedo en espera de que lleguen." } ] } if done
+      new_blocks << { type: "context", block_id: "roz_footer", elements: [ { type: "mrkdwn", text: DONE_TEXT } ] } if done
+      # Un mensaje de antes (mandado por webhook) también se guarda para
+      # poder marcarlo cuando marquen en otro.
+      if stored.nil? && msg_ids.any?
+        title = msg_blocks.find { |b| b["type"] == "section" }&.dig("text", "text").to_s
+        remember(st, channel, ts, { "title" => title, "ids" => msg_ids, "fresh" => [] }, now: now) if title.present?
+      end
     end
 
     url = payload["response_url"].to_s
     return unless url.start_with?("https://hooks.slack.com/")
     respond(url, { replace_original: true, text: payload.dig("message", "text").to_s, blocks: new_blocks.compact })
     respond(url, { replace_original: false, response_type: "in_channel", text: "¡Gracias <@#{user}>! Quedo en espera de que lleguen. 📦" }) if done && !was_done
+  ensure
+    # La marca también en los demás mensajes de ROZ donde sale ese insumo.
+    sync_messages(changed, skip_ts: ts) if changed.present?
   end
 
   def all_done?(ids, st)
@@ -259,10 +395,22 @@ module Roz
     Setting.transaction do
       rec = Setting.lock.find_or_create_by!(key: STATE_KEY) { |s| s.value = "{}" }
       st = (JSON.parse(rec.value.presence || "{}") rescue {})
-      st["pending"] ||= {}
-      st["arrivals"] ||= []
+      normalize(st)
       yield st
       rec.update!(value: st.to_json)
     end
+  end
+
+  def normalize(st)
+    st["pending"] ||= {}
+    st["arrivals"] ||= []
+    st["messages"] ||= []
+    st
+  end
+
+  # Sin candado, solo para leer.
+  def read_state
+    raw = Setting.find_by(key: STATE_KEY)&.value
+    normalize((JSON.parse(raw.presence || "{}") rescue {}))
   end
 end

@@ -36,6 +36,8 @@ class Setting < ApplicationRecord
     "roz_mentions"             => "<@U0CNW4WELMU> <@U0CH147GKAP>",
     "roz_reminder_hours"       => "2",
     "roz_signing_secret"       => "",
+    "roz_bot_token"            => "",
+    "roz_channel"              => "C0CS6AW5ZFE",
     "paco_webhook_url"         => "",
     "shift_cutoff_hour"        => "12",
     "shift_morning_start"      => "06:00",
