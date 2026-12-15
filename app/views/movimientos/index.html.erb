@@ -78,7 +78,11 @@
             <tbody>
               <% rows.each do |r| %>
                 <tr>
-                  <td class="efe-date"><%= r.at.in_time_zone.strftime(r.kind == :venta ? "%d/%m" : "%d/%m %H:%M") %></td>
+                  <% t = r.at.in_time_zone %>
+                  <td class="efe-date">
+                    <strong class="mov-day"><%= fecha_corta(t.to_date) %> <%= t.year %></strong>
+                    <small class="mov-time"><%= r.kind == :venta ? "todo el día" : t.strftime("%-l:%M %P").strip %></small>
+                  </td>
                   <td><span class="mov-kind mov-kind--<%= r.ingreso? ? 'in' : 'out' %>"><%= Finance::Movimientos::KINDS[r.kind] %></span></td>
                   <td>
                     <strong class="mov-label"><%= r.label %></strong>

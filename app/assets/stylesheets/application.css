@@ -6379,6 +6379,8 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .mov-month-sum strong { color: var(--coffee); }
 .mov-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .mov-table td { vertical-align: top; }
+.mov-day { display: block; font-weight: 600; color: var(--coffee); text-transform: capitalize; }
+.mov-time { display: block; color: var(--ink-mute); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mov-table .met-r { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
 .mov-kind { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .mov-kind--in { background: #e9efd6; color: #4d5e23; }
