@@ -22,8 +22,14 @@
       <span>· en sobres <strong>$<%= number_with_delimiter(format('%.2f', @week.available)) %></strong></span>
     <% end %>
 
-    <%= form_with model: @cash_count, url: cash_counts_path, local: true, class: "caja-form" do |f| %>
+    <%= form_with model: @cash_count, url: cash_counts_path, local: true, class: "caja-form",
+          data: { controller: "form-draft", form_draft_key_value: "#{@kind}:#{@shift}" } do |f| %>
       <%= f.hidden_field :kind, value: @kind %>
+
+      <div class="caja-draft" data-form-draft-target="notice" hidden>
+        <span>📝 Se recuperó lo que llevabas capturado.</span>
+        <button type="button" class="caja-draft-reset" data-action="form-draft#discard">Empezar de nuevo</button>
+      </div>
 
       <header class="caja-head">
         <h2>Corte de <%= @kind == "apertura" ? "entrada" : "cierre" %></h2>
