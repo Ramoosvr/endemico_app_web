@@ -272,30 +272,16 @@ export default class extends Controller {
     const label = line.querySelector("[data-amount-label]")
     box.hidden = !item
     label.textContent = item ? `¿${item.unit === "pza" ? "Cuántas" : "Cuántos"} ${this.unitWord(item.unit)} llegaron?` : "Cantidad"
-    const add = line.querySelector("[data-unit-add]")
-    add.hidden = true
     if (!item) return
     const word = this.unitWord(item.unit)
-    let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en la Matriz. Escribe el total que llegó.`
+    let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en el inventario. Escribe el total que llegó.`
     if (item.package) {
       const pkg = `${this.num(item.package)} ${this.esc(item.unit)}`
       text += ` Ej.: 2 paquetes de ${pkg} = <strong>${this.num(item.package * 2)}</strong>.`
-      add.textContent = `+ 1 paquete (${this.num(item.package)} ${item.unit})`
-      add.hidden = false
     } else if (item.unit === "pza") {
       text += " Ej.: 4 paquetes de 50 vasos = <strong>200</strong>."
     }
     line.querySelector("[data-unit-text]").innerHTML = text
-  }
-
-  // Suma un paquete de Matriz a la cantidad (para no hacer la cuenta a mano).
-  addPackage(event) {
-    const line = event.target.closest("[data-line]")
-    const item = this.itemOf(line)
-    if (!item || !item.package) return
-    const amount = this.field(line, "amount")
-    amount.value = String(Math.round(((parseFloat(amount.value) || 0) + item.package) * 1000) / 1000)
-    this.refresh()
   }
 
   // ── "No está en la lista": alta de insumo con los datos de Matriz ──
@@ -696,7 +682,7 @@ export default class extends Controller {
     if (!(it.unitCost > 0)) return null
     const paid = it.cost / it.total
     if (paid < it.unitCost * 4) return null
-    return `Sale a $${this.money(paid)} por ${it.unit} y en Matriz cuesta $${this.money(it.unitCost)}. ` +
+    return `Sale a $${this.money(paid)} por ${it.unit} y en el inventario cuesta $${this.money(it.unitCost)}. ` +
            `¿Escribiste paquetes? Se registra en ${this.unitWord(it.unit, 2)}: suma lo que trae cada paquete.`
   }
 
@@ -726,8 +712,8 @@ export default class extends Controller {
     const diff = it.cost - matriz
     if (Math.abs(diff) < 1 || Math.abs(diff) / matriz <= 0.02) return null
     const pct = Math.abs(diff / matriz * 100).toFixed(1).replace(/\.0$/, "")
-    if (short) return `${diff > 0 ? "+" : "−"}${pct}% vs Matriz`
-    return `En Matriz ${this.esc(it.name)} cuesta $${this.money(matriz)}: ${diff > 0 ? "más caro" : "más barato"} por <strong>$${this.money(Math.abs(diff))}</strong> (${pct}%). Se va a registrar la diferencia.`
+    if (short) return `${diff > 0 ? "+" : "−"}${pct}% vs inventario`
+    return `En el inventario ${this.esc(it.name)} cuesta $${this.money(matriz)}: ${diff > 0 ? "más caro" : "más barato"} por <strong>$${this.money(Math.abs(diff))}</strong> (${pct}%). Se va a registrar la diferencia.`
   }
 
   fill(select, options, placeholder) {

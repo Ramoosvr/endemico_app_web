@@ -10,7 +10,7 @@
     <div class="caja-wrap tk-col">
     <header class="caja-head">
       <h2>Registrar lo que llegó</h2>
-      <p class="caja-head-hint">Un ticket por proveedor. Se suma al stock y Matriz se actualiza sola.</p>
+      <p class="caja-head-hint">Un ticket por proveedor. Se suma al stock y el inventario se actualiza solo.</p>
     </header>
 
     <%= form_with url: entradas_path, method: :post, local: true, multipart: true, class: "tk-form",
@@ -150,10 +150,9 @@
             <label class="tk-field"><span>Marca</span><select class="tk-input" data-f="brand" disabled data-action="entrada#refresh"></select></label>
             <label class="tk-field"><span data-amount-label>Cantidad</span><input class="tk-input tk-input--num" data-f="amount" type="number" step="0.001" min="0.001" max="1000000" inputmode="decimal" placeholder="0" disabled data-action="input->entrada#refresh"></label>
           </div>
-          <%# Diego (14/12): todo se registra en la unidad de STOCK de Matriz (columna J). %>
+          <%# Diego (14/12): todo se registra en la unidad de stock de Matriz (columna J); al barista se le dice «inventario». %>
           <div class="tk-unit-hint" data-unit-hint hidden>
             <p data-unit-text></p>
-            <button type="button" class="tk-unit-add" data-unit-add data-action="entrada#addPackage" hidden></button>
           </div>
           <label class="tk-field tk-expiry" data-expiry hidden>
             <span>Fecha de caducidad</span>
@@ -174,8 +173,8 @@
             <button type="button" class="cmz-close" data-action="entrada#closeNew" aria-label="Cerrar">×</button>
           </header>
           <div class="cmz-body cname-body entrada-new-form" data-entrada-target="newForm">
-            <p class="entrada-hint">Se da de alta en el POS y aparece en Matriz → Inventario en su sección, con su código.</p>
-            <label class="insumo-field"><span>Sección de Matriz</span>
+            <p class="entrada-hint">Se da de alta en el POS y aparece en Inventario en su sección, con su código.</p>
+            <label class="insumo-field"><span>Sección del inventario</span>
               <select data-n="section">
                 <option value="">Elige…</option>
                 <% @matriz_sections.each do |sec| %><option value="<%= sec %>"><%= sec %></option><% end %>

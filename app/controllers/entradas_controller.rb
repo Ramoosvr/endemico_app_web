@@ -38,7 +38,7 @@ class EntradasController < ApplicationController
     price = number(n[:package_price])
     min = n[:min_stock].present? ? number(n[:min_stock]) : 0
     errors = []
-    errors << "Elige la sección de Matriz" unless section
+    errors << "Elige la sección del inventario" unless section
     errors << "Escribe el artículo" if n[:name].to_s.strip.blank?
     errors << "Escribe la marca (o \"Sin marca\")" if n[:brand].to_s.strip.blank?
     errors << "Escribe cuánto trae el paquete" unless size&.positive?
@@ -167,7 +167,7 @@ class EntradasController < ApplicationController
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
     msg << "Queda pendiente de pago." if pay == "despues"
     diffs = entries.select(&:price_differs?)
-    msg << "Precio distinto a Matriz: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
+    msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")
   end
 
