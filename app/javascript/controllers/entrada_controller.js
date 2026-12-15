@@ -10,7 +10,7 @@ export default class extends Controller {
                     "linesBox", "lines", "rest", "total", "missing", "template",
                     "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier",
                     "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
-                    "review", "dialog", "summary", "extraBox", "extraNote", "extraCost", "invoiceBox",
+                    "review", "dialog", "summary", "extraBox", "extraNote", "extraCost",
                     "newDialog", "newForm", "newError"]
   static values = { catalog: Array, payments: Array, newUrl: String }
 
@@ -48,7 +48,7 @@ export default class extends Controller {
         ["section", "ingredient_id", "brand", "amount", "expires_on", "cost"].map((f) => [f, val(this.field(l, f))])
       )),
       extra_kind: this.checked("extra_kind"), extraNote: this.extraNoteTarget.value, extraCost: this.extraCostTarget.value,
-      invoice: this.checked("invoice"), pay_kind: this.checked("pay_kind"), payEarlier: this.payEarlierTarget.value,
+      pay_kind: this.checked("pay_kind"), payEarlier: this.payEarlierTarget.value,
       paidWith: this.paidWithTarget.value, payAmount: this.payAmountTarget.value, payAuto: this.payAmountTarget.dataset.auto,
       note: this.noteTarget.value
     }
@@ -101,7 +101,6 @@ export default class extends Controller {
     if (!this.lines().length) this.addLine()
     const radio = (name, v) => { const r = v && this.element.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true }
     radio("extra_kind", d.extra_kind)
-    radio("invoice", d.invoice)
     radio("pay_kind", d.pay_kind)
     this.extraNoteTarget.value = d.extraNote || ""
     this.extraCostTarget.value = d.extraCost || ""
@@ -473,7 +472,6 @@ export default class extends Controller {
     if (complete < this.lines().length || !complete) missing.push("datos de cada insumo")
     if (dup) missing.push("juntar insumos repetidos")
     if (!extraKind || (extraOn && !(extra > 0 && this.extraNoteTarget.value.trim()))) missing.push("otros cargos")
-    if (!this.invoice()) missing.push("factura")
     if (!this.payReady()) missing.push("pago")
     if (!this.photoTarget.files.length) missing.push("foto")
     if (!this.noteTarget.value.trim()) missing.push("nota")
@@ -517,7 +515,6 @@ export default class extends Controller {
       this.bad(this.extraNoteTarget, !this.extraNoteTarget.value.trim())
       this.bad(this.extraCostTarget, !(parseFloat(this.extraCostTarget.value) > 0))
     }
-    this.bad(this.invoiceBoxTarget, !this.invoice())
     const k = this.checked("pay_kind")
     this.bad(this.payOptionsTarget, !k)
     if (k === "antes") this.bad(this.payEarlierTarget, !this.payEarlierTarget.value)
@@ -532,11 +529,6 @@ export default class extends Controller {
   checked(name) {
     const r = this.element.querySelector(`input[name="${name}"]:checked`)
     return r ? r.value : null
-  }
-
-  invoice() {
-    const v = this.checked("invoice")
-    return v ? (v === "si" ? "Con factura" : "Sin factura") : null
   }
 
   key(s) {
@@ -635,7 +627,7 @@ export default class extends Controller {
     })
     const extra = this.checked("extra_kind") === "si" ? (parseFloat(this.extraCostTarget.value) || 0) : 0
     if (extra > 0) this.line(`• Otros cargos: ${this.esc(this.extraNoteTarget.value.trim())} <strong>$${this.money(extra)}</strong>`)
-    this.line(`Total del ticket: <strong>$${this.money(this.total)}</strong> · ${this.esc(this.invoice().toLowerCase())}`)
+    this.line(`Total del ticket: <strong>$${this.money(this.total)}</strong>`)
 
     const c = this.payValueTarget.value
     if (c === "ahora") {
