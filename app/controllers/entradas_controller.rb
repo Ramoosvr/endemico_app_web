@@ -102,12 +102,11 @@ class EntradasController < ApplicationController
     return back_with("Un insumo está dos veces en la lista: júntalo en uno.") if ids.uniq.size != ids.size
 
     # La foto del ticket es obligatoria (se toma con la cámara del iPad).
-    return back_with("Di si el ticket es con factura o sin factura.") unless %w[si no].include?(params[:invoice])
     return back_with("Escribe una nota del ticket (ej. llegó todo bien).") if params[:note].to_s.strip.blank?
     extra = params[:extra_cost].present? ? number(params[:extra_cost]) : 0
     return back_with("Revisa el monto de otros cargos.") if extra.nil? || extra.negative?
     ticket = current_user.arrival_tickets.new(supplier: supplier, note: params[:note].to_s.strip.truncate(120).presence,
-                                              invoice: params[:invoice] == "si", extra_cost: extra,
+                                              extra_cost: extra,
                                               extra_note: (params[:extra_note].to_s.squish.truncate(80).presence if extra.positive?))
     ticket.photo.attach(params[:photo]) if params[:photo].present?
     return back_with(ticket.errors.full_messages.join(". ")) unless ticket.valid?
@@ -163,7 +162,7 @@ class EntradasController < ApplicationController
 
     names = entries.map { |e| "+#{fmt(e.quantity)} #{e.ingredient.unit} #{e.ingredient.name}" }.join(", ")
     extra_txt = ticket.extra_cost.positive? ? " + #{ticket.extra_note} $#{fmt(ticket.extra_cost)}" : ""
-    msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}, #{ticket.invoice_label.downcase}): #{names}#{extra_txt}." ]
+    msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}): #{names}#{extra_txt}." ]
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier

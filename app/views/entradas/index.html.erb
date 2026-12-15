@@ -71,17 +71,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">4 · Factura</h3>
-            <div class="tk-card">
-              <div class="tk-pills" role="radiogroup" aria-label="Factura" data-entrada-target="invoiceBox">
-                <label class="tk-pill"><input type="radio" name="invoice" value="si" data-action="entrada#refresh"> Con factura</label>
-                <label class="tk-pill"><input type="radio" name="invoice" value="no" data-action="entrada#refresh"> Sin factura</label>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="caja-section-title">5 · Pago</h3>
+            <h3 class="caja-section-title">4 · Pago</h3>
             <div class="tk-card">
               <div class="tk-pills" role="radiogroup" aria-label="Pago" data-entrada-target="payOptions">
                 <label class="tk-pill"><input type="radio" name="pay_kind" value="ahora" data-action="entrada#refresh"> Ya se pagó ahorita</label>
@@ -109,7 +99,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">6 · Foto del ticket</h3>
+            <h3 class="caja-section-title">5 · Foto del ticket</h3>
             <label class="tk-photo" data-entrada-target="photoBox">
               <input type="file" name="photo" accept="image/*" capture="environment"
                      data-entrada-target="photo" data-action="change->entrada#photoPicked">
@@ -119,7 +109,7 @@
           </section>
 
           <section>
-            <h3 class="caja-section-title">7 · Nota</h3>
+            <h3 class="caja-section-title">6 · Nota</h3>
             <textarea name="note" rows="2" maxlength="120" class="caja-notes-input tk-note-input" placeholder="ej. Llegó todo bien · faltó una caja"
                       data-entrada-target="note" data-action="input->entrada#refresh"></textarea>
           </section>
