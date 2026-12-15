@@ -159,7 +159,7 @@
           </label>
           <label class="tk-field tk-expiry" data-expiry hidden>
             <span>Fecha de caducidad</span>
-            <input class="tk-input" data-f="expires_on" type="date" min="<%= Date.current.iso8601 %>" max="<%= (Date.current + 3.years).iso8601 %>" disabled data-action="input->entrada#refresh change->entrada#refresh">
+            <input class="tk-input" data-f="expires_on" type="date" min="<%= Date.current.iso8601 %>" max="<%= (Date.current + EntradasController::MAX_EXPIRY_YEARS.years).iso8601 %>" disabled data-action="input->entrada#refresh change->entrada#refresh">
           </label>
           <label class="tk-field tk-cost">
             <span>¿Cuánto se pagó por todo esto? ($)</span>

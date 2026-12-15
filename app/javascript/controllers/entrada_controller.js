@@ -16,6 +16,130 @@ export default class extends Controller {
 
   connect() {
     this.seq = 0
+    // Diego (14/12): "Sí, registrar" no hacía nada. El navegador frenaba el
+    // envío por un campo fuera de rango (caducidad de más de 3 años) que está
+    // detrás del diálogo y no lo podía enseñar. Ahora se cierra el diálogo y
+    // se marca en rojo el campo con lo que dice el navegador.
+    this.onInvalid = (event) => this.invalidField(event)
+    this.element.addEventListener("invalid", this.onInvalid, true)
+    this.onSubmit = () => this.saveDraft(true)
+    this.element.addEventListener("submit", this.onSubmit)
+    this.restoreDraft()
+  }
+
+  disconnect() {
+    this.element.removeEventListener("invalid", this.onInvalid, true)
+    this.element.removeEventListener("submit", this.onSubmit)
+  }
+
+  // ── Borrador (Diego 14/12): lo que ya se llenó no se pierde si la página se
+  // recarga o el registro no pasa. Se guarda en este iPad y se borra solo
+  // cuando el ticket se registró bien o se toca "Cancelar". La foto no se
+  // puede guardar: hay que tomarla otra vez. ──
+
+  static DRAFT_KEY = "entrada-ticket-borrador-v1"
+
+  draftData() {
+    const val = (el) => (el ? el.value : "")
+    return {
+      at: Date.now(),
+      supplierPick: this.supplierPickTarget.value, supplierOther: this.supplierOtherTarget.value,
+      lines: this.lines().map((l) => Object.fromEntries(
+        ["section", "ingredient_id", "brand", "mode", "amount", "per_package", "expires_on", "cost"].map((f) => [f, val(this.field(l, f))])
+      )),
+      extra_kind: this.checked("extra_kind"), extraNote: this.extraNoteTarget.value, extraCost: this.extraCostTarget.value,
+      invoice: this.checked("invoice"), pay_kind: this.checked("pay_kind"), payEarlier: this.payEarlierTarget.value,
+      paidWith: this.paidWithTarget.value, payAmount: this.payAmountTarget.value, payAuto: this.payAmountTarget.dataset.auto,
+      note: this.noteTarget.value
+    }
+  }
+
+  saveDraft(submitting = false) {
+    if (this.restoring || this.ticketTarget.hidden) return
+    try {
+      const d = this.draftData()
+      if (!d.supplierPick && !d.lines.some((l) => l.ingredient_id)) return
+      d.submitting = submitting
+      localStorage.setItem(this.constructor.DRAFT_KEY, JSON.stringify(d))
+    } catch (e) { /* sin espacio o modo privado: no pasa nada */ }
+  }
+
+  clearDraft() {
+    try { localStorage.removeItem(this.constructor.DRAFT_KEY) } catch (e) { /* nada */ }
+  }
+
+  restoreDraft() {
+    let d = null
+    try { d = JSON.parse(localStorage.getItem(this.constructor.DRAFT_KEY) || "null") } catch (e) { d = null }
+    if (!d) return
+    // Se registró bien: ya no hace falta.
+    if (d.submitting && document.querySelector(".pos-flash--ok")) { this.clearDraft(); return }
+    if (Date.now() - d.at > 3 * 24 * 3600 * 1000) { this.clearDraft(); return }
+
+    this.restoring = true
+    this.start()
+    const setVal = (el, v) => { if (el && v != null) el.value = v }
+    if ([...this.supplierPickTarget.options].some((o) => o.value === d.supplierPick)) this.supplierPickTarget.value = d.supplierPick
+    this.supplierOtherTarget.value = d.supplierOther || ""
+    this.pickSupplier()
+    this.linesTarget.innerHTML = ""
+    ;(d.lines || []).forEach((saved) => {
+      this.addLine()
+      const line = this.lines()[this.lines().length - 1]
+      const sec = this.field(line, "section")
+      if (![...sec.options].some((o) => o.value === saved.section)) return
+      sec.value = saved.section
+      this.pickSection({ target: sec })
+      const ing = this.field(line, "ingredient_id")
+      if (![...ing.options].some((o) => o.value === saved.ingredient_id)) return
+      ing.value = saved.ingredient_id
+      this.pickItem({ target: ing })
+      ;["brand", "mode"].forEach((f) => {
+        const el = this.field(line, f)
+        if ([...el.options].some((o) => o.value === saved[f])) el.value = saved[f]
+      })
+      ;["amount", "per_package", "expires_on", "cost"].forEach((f) => setVal(this.field(line, f), saved[f]))
+    })
+    if (!this.lines().length) this.addLine()
+    const radio = (name, v) => { const r = v && this.element.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true }
+    radio("extra_kind", d.extra_kind)
+    radio("invoice", d.invoice)
+    radio("pay_kind", d.pay_kind)
+    this.extraNoteTarget.value = d.extraNote || ""
+    this.extraCostTarget.value = d.extraCost || ""
+    this.refresh()
+    if ([...this.payEarlierTarget.options].some((o) => o.value === d.payEarlier)) this.payEarlierTarget.value = d.payEarlier
+    this.paidWithTarget.value = d.paidWith || ""
+    this.payAmountTarget.value = d.payAmount || ""
+    this.payAmountTarget.dataset.auto = d.payAuto || "1"
+    this.noteTarget.value = d.note || ""
+    this.restoring = false
+    this.refresh()
+    this.draftNotice = d.submitting
+      ? "Se recuperó el ticket que no se pudo registrar. Revisa el aviso de arriba, toma la foto otra vez y vuelve a registrar."
+      : "Se recuperó el ticket que estaba a medias. Toma la foto otra vez."
+    this.missingTarget.textContent = this.draftNotice
+    this.missingTarget.classList.add("tk-missing--on")
+  }
+
+  invalidField(event) {
+    const el = event.target
+    if (this.dialogTarget.contains(el)) return // las preguntas del diálogo las enseña el navegador
+    event.preventDefault()
+    if (this.reported) return
+    this.reported = true
+    setTimeout(() => { this.reported = false }, 0)
+    if (this.dialogTarget.open) this.dialogTarget.close()
+    this.showMissing = true
+    this.refresh()
+    this.bad(el, true)
+    const box = el.closest(".tk-field, .tk-pills, .tk-photo") || el
+    const name = box.querySelector(":scope > span")
+    const line = el.closest("[data-line]")
+    const where = [line && line.querySelector("[data-num]")?.textContent, name && name.textContent.trim()].filter(Boolean).join(" · ")
+    this.missingTarget.textContent = `Revisa ${where || "este campo"}: ${el.validationMessage}`
+    this.missingTarget.classList.add("tk-missing--on")
+    box.scrollIntoView({ behavior: "smooth", block: "center" })
   }
 
   // ── Ticket ──
@@ -34,6 +158,7 @@ export default class extends Controller {
       this.extraCostTarget, this.extraNoteTarget, this.noteTarget].forEach((el) => { el.value = "" })
     this.payAmountTarget.dataset.auto = "1"
     this.clearPhoto()
+    this.clearDraft()
     this.showMissing = false
     this.element.querySelectorAll(".tk-bad").forEach((el) => el.classList.remove("tk-bad"))
     this.ticketTarget.hidden = true
@@ -265,7 +390,8 @@ export default class extends Controller {
     const cost = parseFloat(this.field(line, "cost").value)
     if (!item || !this.field(line, "brand").value || !(amount > 0) || !(cost > 0)) return null
     const expiresOn = item.expires ? this.field(line, "expires_on").value : null
-    if (item.expires && !(expiresOn && expiresOn >= this.field(line, "expires_on").min)) return null
+    const exp = this.field(line, "expires_on")
+    if (item.expires && !(expiresOn && expiresOn >= exp.min && expiresOn <= exp.max)) return null
     const mode = this.field(line, "mode").value
     let pkg = mode === "paquetes" && item.package ? item.package : null
     if (mode === "paquetes_otro") {
@@ -350,6 +476,7 @@ export default class extends Controller {
     this.missingTarget.classList.toggle("tk-missing--on", !!(this.showMissing && missing.length))
     this.missingList = missing
     if (this.showMissing) this.markMissing()
+    this.saveDraft()
   }
 
   // ── Lo que falta, en rojo (Diego 14/12: el botón siempre prendido) ──
@@ -376,7 +503,7 @@ export default class extends Controller {
       if (f("mode").value === "paquetes_otro") this.bad(f("per_package"), !(parseFloat(f("per_package").value) > 1))
       if (item.expires) {
         const d = f("expires_on").value
-        this.bad(f("expires_on"), !(d && d >= f("expires_on").min))
+        this.bad(f("expires_on"), !(d && d >= f("expires_on").min && d <= f("expires_on").max))
       }
     })
     if (!this.supplierName()) return

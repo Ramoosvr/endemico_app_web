@@ -10,6 +10,8 @@ class EntradasController < ApplicationController
   PACKAGE_UNITS = { "gr" => "g", "g" => "g", "kg" => "kg", "ml" => "ml", "l" => "l",
                     "pza" => "pza", "pieza" => "pza", "piezas" => "pza" }.freeze
   NO_BRAND = "Sin marca".freeze
+  # Diego (14/12): latas (chipotle) caducan a más de 3 años; arriba de esto casi seguro es un error.
+  MAX_EXPIRY_YEARS = 6
 
   before_action :require_admin!, only: %i[anular anular_ticket diferencias conciliar_precio]
   DIFF_PERIODS = [ 7, 30, 90 ].freeze
@@ -238,7 +240,7 @@ class EntradasController < ApplicationController
       expires_on = (Date.iso8601(it[:expires_on].to_s) rescue nil)
       return [ item, "Escribe la fecha de caducidad de #{ing.name}." ] if expires_on.nil?
       return [ item, "#{ing.name} ya está caducado (#{expires_on.strftime('%d/%m/%Y')}): no se recibe." ] if expires_on < Date.current
-      return [ item, "Revisa la caducidad de #{ing.name}: es más de 3 años." ] if expires_on > Date.current + 3.years
+      return [ item, "Revisa la caducidad de #{ing.name}: es más de #{MAX_EXPIRY_YEARS} años." ] if expires_on > Date.current + MAX_EXPIRY_YEARS.years
     end
 
     size = package_size(ing)
