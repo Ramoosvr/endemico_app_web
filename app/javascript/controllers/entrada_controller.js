@@ -34,6 +34,8 @@ export default class extends Controller {
       this.extraCostTarget, this.extraNoteTarget, this.noteTarget].forEach((el) => { el.value = "" })
     this.payAmountTarget.dataset.auto = "1"
     this.clearPhoto()
+    this.showMissing = false
+    this.element.querySelectorAll(".tk-bad").forEach((el) => el.classList.remove("tk-bad"))
     this.ticketTarget.hidden = true
     this.startTarget.hidden = false
     this.startTarget.scrollIntoView({ block: "center" })
@@ -329,7 +331,9 @@ export default class extends Controller {
     this.total = total
     this.totalTarget.textContent = `$${this.money(total)}`
 
-    this.restTarget.hidden = !(supplier && complete > 0)
+    // Diego (14/12): todo el ticket se ve desde que hay proveedor, aunque un
+    // renglón esté incompleto (antes se escondía y no se sabía qué faltaba).
+    this.restTarget.hidden = !supplier
     this.renderPay(supplier)
     this.renderPayNow()
 
@@ -343,7 +347,55 @@ export default class extends Controller {
     if (!this.photoTarget.files.length) missing.push("foto")
     if (!this.noteTarget.value.trim()) missing.push("nota")
     this.missingTarget.textContent = missing.length ? `Falta: ${missing.join(", ")}` : "Todo listo ✓"
-    this.reviewTarget.disabled = missing.length > 0
+    this.missingTarget.classList.toggle("tk-missing--on", !!(this.showMissing && missing.length))
+    this.missingList = missing
+    if (this.showMissing) this.markMissing()
+  }
+
+  // ── Lo que falta, en rojo (Diego 14/12: el botón siempre prendido) ──
+
+  bad(el, on) {
+    const box = el && (el.closest(".tk-field, .tk-pills, .tk-photo") || el)
+    if (box && on) box.classList.add("tk-bad")
+  }
+
+  markMissing() {
+    this.element.querySelectorAll(".tk-bad").forEach((el) => el.classList.remove("tk-bad"))
+    if (!this.supplierName()) {
+      this.bad(this.supplierPickTarget.value === "__otro__" ? this.supplierOtherTarget : this.supplierPickTarget, true)
+    }
+    this.lines().forEach((line) => {
+      const item = this.itemOf(line)
+      const f = (n) => this.field(line, n)
+      this.bad(f("section"), !f("section").value)
+      this.bad(f("ingredient_id"), !item)
+      if (!item) return
+      this.bad(f("brand"), !f("brand").value)
+      this.bad(f("amount"), !(parseFloat(f("amount").value) > 0))
+      this.bad(f("cost"), !(parseFloat(f("cost").value) > 0))
+      if (f("mode").value === "paquetes_otro") this.bad(f("per_package"), !(parseFloat(f("per_package").value) > 1))
+      if (item.expires) {
+        const d = f("expires_on").value
+        this.bad(f("expires_on"), !(d && d >= f("expires_on").min))
+      }
+    })
+    if (!this.supplierName()) return
+    const extraKind = this.checked("extra_kind")
+    this.bad(this.extraBoxTarget.previousElementSibling, !extraKind)
+    if (extraKind === "si") {
+      this.bad(this.extraNoteTarget, !this.extraNoteTarget.value.trim())
+      this.bad(this.extraCostTarget, !(parseFloat(this.extraCostTarget.value) > 0))
+    }
+    this.bad(this.invoiceBoxTarget, !this.invoice())
+    const k = this.checked("pay_kind")
+    this.bad(this.payOptionsTarget, !k)
+    if (k === "antes") this.bad(this.payEarlierTarget, !this.payEarlierTarget.value)
+    if (k === "ahora") {
+      this.bad(this.paidWithTarget, !this.paidWithTarget.value)
+      this.bad(this.payAmountTarget, !(parseFloat(this.payAmountTarget.value) > 0))
+    }
+    this.bad(this.photoBoxTarget, !this.photoTarget.files.length)
+    this.bad(this.noteTarget, !this.noteTarget.value.trim())
   }
 
   checked(name) {
@@ -424,8 +476,17 @@ export default class extends Controller {
   // ── Confirmación ──
 
   review() {
+    this.showMissing = true
     this.refresh()
-    if (this.reviewTarget.disabled) return
+    if (this.missingList.length) {
+      const first = this.element.querySelector(".tk-bad")
+      if (first) {
+        first.scrollIntoView({ behavior: "smooth", block: "center" })
+        const input = first.matches("input, select, textarea") ? first : first.querySelector("input:not([type=radio]):not([type=file]), select, textarea")
+        if (input && !input.disabled) input.focus({ preventScroll: true })
+      }
+      return
+    }
     const items = this.lines().map((l) => this.lineData(l))
 
     this.summaryTarget.innerHTML = ""
