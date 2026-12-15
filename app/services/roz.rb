@@ -15,6 +15,8 @@ require "openssl"
 #    Con token de bot (Ajustes → ROZ) cada mensaje se guarda (roz_state
 #    "messages") y una marca se pinta en TODOS los mensajes donde sale ese
 #    insumo (chat.update). Sin token, va por webhook como antes.
+#    2 minutos después de la última marca, Edna vuelve a mandar lo que falta
+#    pedir, o "Ya no falta nada por pedir".
 # 3. Cuando se registra "Llegó mercancía", ROZ junta lo que llega en la misma
 #    vuelta y, 10 minutos después del último registro, manda una tabla:
 #    Insumo | Se pidió | Llegó | Cómo llegó.
@@ -27,6 +29,9 @@ module Roz
   FORGET_AFTER = 7.days
   MESSAGE_KEEP = 3.days
   MAX_MESSAGES = 30
+  # Edna vuelve a mandar lo que falta pedir este tiempo después de la última
+  # marca (así no manda una lista por cada casilla).
+  EDNA_REFRESH_AFTER = 2.minutes
 
   module_function
 
@@ -104,6 +109,33 @@ module Roz
     return if SlackNotifier.roz_url.blank?
     send_arrivals(now)
     send_reminders(now)
+    send_edna_refresh(now)
+  end
+
+  # Después de que marcan algo como pedido, Edna manda otra vez su tabla con
+  # lo que falta pedir; si ya no falta nada, lo dice.
+  def send_edna_refresh(now)
+    due = false
+    update_state do |st|
+      at = st["edna_refresh_at"].presence && Time.zone.parse(st["edna_refresh_at"])
+      next if at.nil? || now < at
+      st.delete("edna_refresh_at")
+      due = true
+    end
+    return unless due
+    url = SlackNotifier.webhook_url
+    return if url.blank?
+    payload = StockAlert.list_payload(intro: ":arrows_counterclockwise: *Lo que falta pedir* (ya sin lo que marcaron como pedido)")
+    error =
+      if payload
+        SlackNotifier.post_with_fallback(payload[:text], blocks: payload[:blocks], url: url)
+      else
+        waiting = ordered_ids.size
+        text = ":white_check_mark: *Ya no falta nada por pedir.*"
+        text += " #{waiting} #{waiting == 1 ? 'cosa pedida' : 'cosas pedidas'}, en espera de que #{waiting == 1 ? 'llegue' : 'lleguen'}." if waiting.positive?
+        SlackNotifier.post(text, url: url)
+      end
+    Rails.logger.error("[roz] edna refresh: #{error}") if error
   end
 
   def send_arrivals(now)
@@ -294,6 +326,7 @@ module Roz
         end
       end
       done = all_done?(msg_ids, st)
+      st["edna_refresh_at"] = (now + EDNA_REFRESH_AFTER).iso8601 if changed.any?
       stored = st["messages"].find { |m| m["ts"] == ts }
       fresh = stored ? Array(stored["fresh"]) : []
       new_blocks = msg_blocks.reject { |b| b["block_id"] == "roz_footer" }.map do |b|
