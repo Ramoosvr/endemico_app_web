@@ -14,12 +14,12 @@
     <div class="prep-grid">
       <section class="prep-card">
         <h2>Aderezos y cold brew</h2>
-        <p class="prep-hint">Al preparar un lote nuevo, lo que sobró del anterior se va a merma y el stock queda en lo que salió.</p>
+        <p class="prep-hint">Al preparar un lote nuevo, si sobró algo del anterior eliges si se queda o se va a merma.</p>
 
         <% if @aderezos.empty? %>
           <p class="pos-empty">No hay nada para preparar. Agrégalo desde Productos → Sándwich → grupo Aderezo, o con su tarjeta en Matriz (“Actualizar recetas”).</p>
         <% else %>
-          <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form" do %>
+          <%= form_with url: produccion_path, method: :post, local: true, class: "insumo-form", data: { controller: "leftover" } do %>
             <%= hidden_field_tag :kind, "aderezo" %>
             <fieldset class="prov-method">
               <span class="prep-label">¿Qué preparaste?</span>
@@ -50,7 +50,8 @@
               <label class="insumo-field">
                 <span>¿Cuánto sobró del anterior? (g o ml)</span>
                 <%= number_field_tag :leftover_grams, nil, min: 0, max: Production::MAX_GRAMS, step: "any", required: true,
-                      inputmode: "decimal", placeholder: "si no sobró, pon 0" %>
+                      inputmode: "decimal", placeholder: "si no sobró, pon 0",
+                      data: { leftover_target: "grams", action: "input->leftover#toggle" } %>
               </label>
               <label class="insumo-field">
                 <span>¿Cuánto salió? (g o ml)</span>
@@ -58,6 +59,22 @@
                       inputmode: "decimal", placeholder: "ej. 435 g de pesto o 2000 ml de cold brew" %>
               </label>
             </div>
+
+            <fieldset class="prov-method" data-leftover-target="choice" hidden>
+              <span class="prep-label">¿Qué pasa con lo que sobró?</span>
+              <div class="prov-method-options">
+                <label class="prov-method-option">
+                  <%= radio_button_tag :leftover_destination, "keep", false, data: { leftover_target: "radio" } %>
+                  Se queda
+                  <small class="prod-stock">se suma a lo que salió</small>
+                </label>
+                <label class="prov-method-option">
+                  <%= radio_button_tag :leftover_destination, "merma", false, data: { leftover_target: "radio" } %>
+                  A merma
+                  <small class="prod-stock">se tira</small>
+                </label>
+              </div>
+            </fieldset>
 
             <div class="insumo-form-actions">
               <%= submit_tag "Registrar preparación", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
@@ -159,7 +176,7 @@
                 <% if pr.aderezo? %>
                   <td><strong><%= pr.output_ingredient&.name %></strong></td>
                   <% u = Production.unit_for(pr.output_ingredient) %>
-                  <td><%= fmt_g.(pr.grams) %> <%= u %> · sobrante a merma <%= fmt_g.(pr.leftover_grams) %> <%= u %></td>
+                  <td><%= fmt_g.(pr.grams) %> <%= u %><%= " · #{pr.leftover_text}" if pr.leftover_text %></td>
                 <% else %>
                   <td><strong><%= pr.product ? sandwich_label.(pr.product) : "—" %></strong></td>
                   <td><%= pr.quantity %><%= " · #{pr.detail_text}" if pr.detail_text.present? %></td>

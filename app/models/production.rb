@@ -5,9 +5,10 @@
 #   preparados del producto. Al venderlo solo se descuenta el aderezo que se
 #   eligió (Order#complete!).
 # - "aderezo": "Pesto, salieron 435 g, sobraron 40 g" o "Cold Brew preparado,
-#   salieron 2000 ml". El sobrante del lote anterior va a merma, se descuentan
-#   los insumos de la tarjeta de Matriz (por gramo o ml) y el stock queda en lo
-#   que salió. Los campos se llaman grams pero van en la unidad del insumo.
+#   salieron 2000 ml". El barista elige si el sobrante del lote anterior se
+#   queda (el stock queda en sobrante + lo que salió) o se va a merma (el stock
+#   queda en lo que salió). Se descuentan los insumos de la tarjeta de Matriz
+#   (por gramo o ml). Los campos se llaman grams pero van en la unidad del insumo.
 class Production < ApplicationRecord
   MAX_QUANTITY = 200
   MAX_GRAMS = 20_000
@@ -36,7 +37,11 @@ class Production < ApplicationRecord
     validates :leftover_grams, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_GRAMS,
                                                message: "Escribe cuánto sobró del anterior (0 si no sobró nada)" }
     validate :aderezo_has_recipe, on: :create
+    validate :leftover_destination_chosen, on: :create
   end
+
+  # Set by the form: "keep" / "merma". Required only when something was left.
+  attr_accessor :leftover_destination
 
   scope :recent, -> { order(created_at: :desc, id: :desc) }
 
@@ -203,6 +208,12 @@ class Production < ApplicationRecord
     "Preparación ##{id}: #{label}"
   end
 
+  # "sobrante se queda 150 g" / "sobrante a merma 150 g" / nil when nothing was left.
+  def leftover_text
+    return unless aderezo? && leftover_grams.to_d.positive?
+    "sobrante #{leftover_kept ? 'se queda' : 'a merma'} #{fmt(leftover_grams)} #{self.class.unit_for(output_ingredient)}"
+  end
+
   private
 
   def apply_sandwich!
@@ -218,13 +229,18 @@ class Production < ApplicationRecord
   def apply_aderezo!
     out = output_ingredient
     out.reload
-    # 1) What was left of the old batch goes to merma.
-    if leftover_grams.to_d.positive?
+    left = leftover_grams.to_d
+    # Los movimientos intermedios pueden dejar el stock en 0 un instante; Remy
+    # solo avisa con el stock final (ver StockAlert.ingredient).
+    if left.positive? && !leftover_kept
+      # 1) What was left of the old batch goes to merma.
       Merma.create!(ingredient: out, user: user, amount: leftover_grams, reason: leftover_reason, skip_stock: true)
-      out.apply_movement!(-leftover_grams.to_d, kind: "merma", user: user, note: "#{note_text} · sobrante a merma")
+      out.apply_movement!(-left, kind: "merma", user: user, note: "#{note_text} · sobrante a merma")
+      left = 0.to_d
     end
-    # 2) Whatever the system still had beyond that was a counting gap.
-    gap = out.reload.stock.to_d
+    # 2) The system stock is set to what is really left (kept leftover or 0):
+    #    the difference was a counting gap.
+    gap = out.reload.stock.to_d - left
     out.apply_movement!(-gap, kind: "ajuste", user: user, note: "#{note_text} · diferencia con el sistema") unless gap.zero?
     # 3) The ingredients of the new batch, by gram.
     PreparationLine.where(output_ingredient_id: out.id).includes(:ingredient).ordered.each do |line|
@@ -263,6 +279,15 @@ class Production < ApplicationRecord
     return if extra_choice_ids.nil? || product.nil?
     allowed = self.class.prep_groups(product).flat_map(&:option_choices).map(&:id)
     errors.add(:base, "Esa verdura no es de este sándwich") if (Array(extra_choice_ids).map(&:to_i) - allowed).any?
+  end
+
+  def leftover_destination_chosen
+    return unless leftover_grams.to_d.positive?
+    case leftover_destination.to_s
+    when "keep" then self.leftover_kept = true
+    when "merma" then self.leftover_kept = false
+    else errors.add(:base, "Elige si lo que sobró se queda o se va a merma")
+    end
   end
 
   def aderezo_has_recipe
