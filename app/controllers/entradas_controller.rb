@@ -220,7 +220,7 @@ class EntradasController < ApplicationController
 
   # Un renglón del ticket. [item, nil] o [item_o_nil, error].
   def parse_item(it)
-    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :mode, :per_package, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
+    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
     ing = Ingredient.active.find_by(id: it[:ingredient_id])
     if ing.nil? || ing.section_label != it[:section].to_s || brand_of(ing) != it[:brand].to_s
       return [ nil, "Elige sección, insumo y marca de las listas." ]
@@ -230,7 +230,7 @@ class EntradasController < ApplicationController
       return [ item, "#{ing.name} se prepara aquí: regístralo en Preparación, no en Llegó mercancía." ]
     end
     amount = number(it[:amount])
-    return [ item, "Escribe cuánto llegó de #{ing.name}." ] if amount.nil? || amount <= 0
+    return [ item, "Escribe cuánto llegó de #{ing.name}." ] if amount.nil? || amount <= 0 || amount > 1_000_000
     cost = number(it[:cost])
     return [ item, "Escribe cuánto se pagó por todo lo que llegó de #{ing.name}." ] if cost.nil? || cost <= 0
     return [ item, "El costo de #{ing.name} es demasiado alto. Revísalo." ] if cost > 100_000
@@ -243,16 +243,10 @@ class EntradasController < ApplicationController
       return [ item, "Revisa la caducidad de #{ing.name}: es más de #{MAX_EXPIRY_YEARS} años." ] if expires_on > Date.current + MAX_EXPIRY_YEARS.years
     end
 
-    size = package_size(ing)
-    # Diego (14/12): vasos y tapas llegan en paquetes de 50 o 100 que Matriz
-    # no trae; el barista escribe cuánto trae cada paquete.
-    if it[:mode] == "paquetes_otro"
-      size = number(it[:per_package])
-      return [ item, "Escribe cuánto trae cada paquete de #{ing.name}." ] if size.nil? || size <= 1 || size > 100_000
-    end
-    by_package = %w[paquetes paquetes_otro].include?(it[:mode]) && size
-    total = by_package ? amount * size : amount
-    detail = by_package ? "#{fmt(amount)} paq. de #{fmt(size)} #{ing.unit}" : "#{fmt(amount)} #{ing.unit}"
+    # Diego (14/12): todo se registra en la unidad de stock de Matriz
+    # (columna J: g, ml o pza), nunca en paquetes.
+    total = amount
+    detail = "#{fmt(amount)} #{ing.unit}"
     note = [ "Llegó mercancía: #{detail}", params[:note].to_s.strip.presence ].compact.join(" · ")
 
     # Pan dulce (se renueva cada N días): lo que quedaba del pan anterior va a

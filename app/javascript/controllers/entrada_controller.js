@@ -45,7 +45,7 @@ export default class extends Controller {
       at: Date.now(),
       supplierPick: this.supplierPickTarget.value, supplierOther: this.supplierOtherTarget.value,
       lines: this.lines().map((l) => Object.fromEntries(
-        ["section", "ingredient_id", "brand", "mode", "amount", "per_package", "expires_on", "cost"].map((f) => [f, val(this.field(l, f))])
+        ["section", "ingredient_id", "brand", "amount", "expires_on", "cost"].map((f) => [f, val(this.field(l, f))])
       )),
       extra_kind: this.checked("extra_kind"), extraNote: this.extraNoteTarget.value, extraCost: this.extraCostTarget.value,
       invoice: this.checked("invoice"), pay_kind: this.checked("pay_kind"), payEarlier: this.payEarlierTarget.value,
@@ -94,11 +94,9 @@ export default class extends Controller {
       if (![...ing.options].some((o) => o.value === saved.ingredient_id)) return
       ing.value = saved.ingredient_id
       this.pickItem({ target: ing })
-      ;["brand", "mode"].forEach((f) => {
-        const el = this.field(line, f)
-        if ([...el.options].some((o) => o.value === saved[f])) el.value = saved[f]
-      })
-      ;["amount", "per_package", "expires_on", "cost"].forEach((f) => setVal(this.field(line, f), saved[f]))
+      const brand = this.field(line, "brand")
+      if ([...brand.options].some((o) => o.value === saved.brand)) brand.value = saved.brand
+      ;["amount", "expires_on", "cost"].forEach((f) => setVal(this.field(line, f), saved[f]))
     })
     if (!this.lines().length) this.addLine()
     const radio = (name, v) => { const r = v && this.element.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true }
@@ -250,22 +248,53 @@ export default class extends Controller {
     const brand = this.field(line, "brand")
     this.fill(brand, item ? [[item.brand, item.brand]] : [], item ? null : "Marca")
     brand.disabled = !item
-    const modes = []
-    if (item && item.package) modes.push(["paquetes", `paq. de ${this.num(item.package)} ${item.unit}`])
-    if (item) modes.push(["unidades", item.unit])
-    // Paquetes que Matriz no trae (vasos de 50, tapas de 100…): se escribe cuánto trae.
-    if (item) modes.push(["paquetes_otro", item.package ? "otro paquete…" : "paquetes…"])
-    const mode = this.field(line, "mode")
-    this.fill(mode, modes, null)
     ;["amount", "cost"].forEach((f) => { this.field(line, f).disabled = !item })
-    mode.disabled = !item
-    this.field(line, "per_package").value = ""
+    this.renderUnitHint(line, item)
     // Caducidad: obligatoria salvo en lo que no caduca (desechables, equipo…).
     const expires = !!(item && item.expires)
     line.querySelector("[data-expiry]").hidden = !expires
     const date = this.field(line, "expires_on")
     date.disabled = !expires
     if (!expires) date.value = ""
+    this.refresh()
+  }
+
+  // ── Unidad (Diego 14/12): todo en la unidad de STOCK de Matriz, columna J ──
+
+  unitWord(unit, n = 2) {
+    const w = { g: ["gramo", "gramos"], ml: ["mililitro", "mililitros"], pza: ["pieza", "piezas"],
+                kg: ["kilo", "kilos"], l: ["litro", "litros"] }[unit]
+    return w ? w[n === 1 ? 0 : 1] : unit
+  }
+
+  renderUnitHint(line, item) {
+    const box = line.querySelector("[data-unit-hint]")
+    const label = line.querySelector("[data-amount-label]")
+    box.hidden = !item
+    label.textContent = item ? `¿${item.unit === "pza" ? "Cuántas" : "Cuántos"} ${this.unitWord(item.unit)} llegaron?` : "Cantidad"
+    const add = line.querySelector("[data-unit-add]")
+    add.hidden = true
+    if (!item) return
+    const word = this.unitWord(item.unit)
+    let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en la Matriz. Escribe el total que llegó.`
+    if (item.package) {
+      const pkg = `${this.num(item.package)} ${this.esc(item.unit)}`
+      text += ` Ej.: 2 paquetes de ${pkg} = <strong>${this.num(item.package * 2)}</strong>.`
+      add.textContent = `+ 1 paquete (${this.num(item.package)} ${item.unit})`
+      add.hidden = false
+    } else if (item.unit === "pza") {
+      text += " Ej.: 4 paquetes de 50 vasos = <strong>200</strong>."
+    }
+    line.querySelector("[data-unit-text]").innerHTML = text
+  }
+
+  // Suma un paquete de Matriz a la cantidad (para no hacer la cuenta a mano).
+  addPackage(event) {
+    const line = event.target.closest("[data-line]")
+    const item = this.itemOf(line)
+    if (!item || !item.package) return
+    const amount = this.field(line, "amount")
+    amount.value = String(Math.round(((parseFloat(amount.value) || 0) + item.package) * 1000) / 1000)
     this.refresh()
   }
 
@@ -392,15 +421,9 @@ export default class extends Controller {
     const expiresOn = item.expires ? this.field(line, "expires_on").value : null
     const exp = this.field(line, "expires_on")
     if (item.expires && !(expiresOn && expiresOn >= exp.min && expiresOn <= exp.max)) return null
-    const mode = this.field(line, "mode").value
-    let pkg = mode === "paquetes" && item.package ? item.package : null
-    if (mode === "paquetes_otro") {
-      pkg = parseFloat(this.field(line, "per_package").value)
-      if (!(pkg > 1)) return null
-    }
     return {
       index: line.dataset.index, id: item.id, name: item.name, unit: item.unit, amount, cost,
-      pkg, total: pkg ? amount * pkg : amount,
+      pkg: null, total: amount,
       renew: item.renew, stock: item.stock, unitCost: item.unit_cost, expiresOn
     }
   }
@@ -425,10 +448,6 @@ export default class extends Controller {
       line.querySelector("[data-num]").textContent = `Insumo ${n + 1}`
       line.querySelector(".tk-remove").hidden = this.lines().length < 2
       const item = this.itemOf(line)
-      const other = !!item && this.field(line, "mode").value === "paquetes_otro"
-      line.querySelector("[data-per-package]").hidden = !other
-      this.field(line, "per_package").disabled = !other
-      if (item) line.querySelector("[data-per-package-label]").textContent = `¿Cuántos ${item.unit} trae cada paquete?`
       const d = this.lineData(line)
       const info = line.querySelector("[data-info]")
       const diff = d && this.matrizDiff(d, true)
@@ -500,7 +519,6 @@ export default class extends Controller {
       this.bad(f("brand"), !f("brand").value)
       this.bad(f("amount"), !(parseFloat(f("amount").value) > 0))
       this.bad(f("cost"), !(parseFloat(f("cost").value) > 0))
-      if (f("mode").value === "paquetes_otro") this.bad(f("per_package"), !(parseFloat(f("per_package").value) > 1))
       if (item.expires) {
         const d = f("expires_on").value
         this.bad(f("expires_on"), !(d && d >= f("expires_on").min && d <= f("expires_on").max))
@@ -675,11 +693,11 @@ export default class extends Controller {
   // Si cada unidad sale 4 veces (o más) más cara que en Matriz, casi seguro
   // son paquetes: se avisa en el renglón y hay que confirmarlo para guardar.
   looksLikePackages(it) {
-    if (it.pkg || !(it.unitCost > 0)) return null
+    if (!(it.unitCost > 0)) return null
     const paid = it.cost / it.total
     if (paid < it.unitCost * 4) return null
     return `Sale a $${this.money(paid)} por ${it.unit} y en Matriz cuesta $${this.money(it.unitCost)}. ` +
-           "¿Llegó en paquetes? En «En» elige «paquetes…» y escribe cuánto trae cada uno."
+           `¿Escribiste paquetes? Se registra en ${this.unitWord(it.unit, 2)}: suma lo que trae cada paquete.`
   }
 
   confirmLoose(it, text) {
