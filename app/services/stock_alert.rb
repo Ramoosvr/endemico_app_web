@@ -61,7 +61,8 @@ module StockAlert
     items = Ingredient.active.where("ingredients.min_stock > 0 AND ingredients.stock + #{Ingredient::ALTERNATES_STOCK_SQL} <= ingredients.min_stock").to_a
     items |= Ingredient.active.where(id: new_ids.to_a).where("stock <= 0").to_a
     prep = DailyStockReport.preparation_ids
-    items.reject! { |i| prep.include?(i.id) }
+    paused = Roz.paused_ids # por el momento ya no se piden
+    items.reject! { |i| prep.include?(i.id) || paused.include?(i.id) }
     return nil if items.empty?
 
     daily = Inventory::Usage.daily(items.map(&:id))

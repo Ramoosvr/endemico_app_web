@@ -21,6 +21,11 @@ require "openssl"
 #    vuelta y, 10 minutos después del último registro, manda una tabla:
 #    Insumo | Se pidió | Llegó | Cómo llegó.
 #
+# 5. "Ya no se pide por el momento" (roz_state "paused"): Edna y ROZ no lo
+#    listan aunque esté en su mínimo, sin tocar su mínimo. En cuanto se
+#    registra "Llegó mercancía" de ese insumo vuelve solo: si llegó es
+#    porque se volvió a pedir.
+#
 # Lo pendiente se guarda en Ajustes (clave roz_state) para sobrevivir a
 # reinicios. Nada de esto puede frenar una venta: errores solo al log.
 module Roz
@@ -78,6 +83,7 @@ module Roz
   # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste, o le
   # pusieron mínimo 0 porque ya no se pide), sale de lo pendiente. low_ids = lo que hoy está en su mínimo.
   def prune_not_low(st, low_ids)
+    st["paused"].each_key { |id| st["pending"].delete(id) }
     low = low_ids.map(&:to_s).to_set
     gone = st["pending"].keys.reject { |id| low.include?(id) }
     return if gone.empty?
@@ -86,11 +92,30 @@ module Roz
     gone.each { |id| st["pending"].delete(id) unless still_out.include?(id) }
   end
 
+  # Ids que por el momento ya no se piden (Edna y ROZ los saltan).
+  def paused_ids
+    read_state["paused"].keys.map(&:to_i).to_set
+  rescue StandardError
+    Set.new
+  end
+
+  # Ya no se piden por el momento: salen de lo pendiente y de las listas
+  # hasta que se registre que llegaron.
+  def pause!(ids, now: Time.current)
+    update_state do |st|
+      ids.each do |id|
+        st["paused"][id.to_s] = now.iso8601
+        st["pending"].delete(id.to_s)
+      end
+    end
+  end
+
   # Llegó mercancía: amount en la unidad del insumo. Llamar ANTES de sumar
   # al stock, para saber cuánto había que pedir.
   def record_arrival(ing, amount, now: Time.current)
     update_state do |st|
       st["batch_since"] = (now - 1.minute).iso8601 if st["arrivals"].empty?
+      st["paused"].delete(ing.id.to_s) # si llegó, se volvió a pedir
       pend = st["pending"].delete(ing.id.to_s)
       pedido = pend ? pend["pedir"] : (ing.stock.to_d <= ing.min_stock.to_d ? pedir_qty(ing).to_s : "")
       row = st["arrivals"].find { |a| a["id"] == ing.id }
@@ -439,6 +464,7 @@ module Roz
     st["pending"] ||= {}
     st["arrivals"] ||= []
     st["messages"] ||= []
+    st["paused"] ||= {}
     st
   end
 
