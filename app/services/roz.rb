@@ -15,9 +15,16 @@ require "openssl"
 #    Con token de bot (Ajustes → ROZ) cada mensaje se guarda (roz_state
 #    "messages") y una marca se pinta en TODOS los mensajes donde sale ese
 #    insumo (chat.update). Sin token, va por webhook como antes.
+#    2 minutos después de la última marca, Edna vuelve a mandar lo que falta
+#    pedir, o "Ya no falta nada por pedir".
 # 3. Cuando se registra "Llegó mercancía", ROZ junta lo que llega en la misma
 #    vuelta y, 10 minutos después del último registro, manda una tabla:
 #    Insumo | Se pidió | Llegó | Cómo llegó.
+#
+# 5. "Ya no se pide por el momento" (roz_state "paused"): Edna y ROZ no lo
+#    listan aunque esté en su mínimo, sin tocar su mínimo. En cuanto se
+#    registra "Llegó mercancía" de ese insumo vuelve solo: si llegó es
+#    porque se volvió a pedir.
 #
 # Lo pendiente se guarda en Ajustes (clave roz_state) para sobrevivir a
 # reinicios. Nada de esto puede frenar una venta: errores solo al log.
@@ -27,6 +34,9 @@ module Roz
   FORGET_AFTER = 7.days
   MESSAGE_KEEP = 3.days
   MAX_MESSAGES = 30
+  # Edna vuelve a mandar lo que falta pedir este tiempo después de la última
+  # marca (así no manda una lista por cada casilla).
+  EDNA_REFRESH_AFTER = 2.minutes
 
   module_function
 
@@ -70,14 +80,34 @@ module Roz
     Set.new
   end
 
-  # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste), sale de
-  # lo pendiente. low_ids = lo que hoy está en su mínimo.
+  # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste, o le
+  # pusieron mínimo 0 porque ya no se pide), sale de lo pendiente. low_ids = lo que hoy está en su mínimo.
   def prune_not_low(st, low_ids)
+    st["paused"].each_key { |id| st["pending"].delete(id) }
     low = low_ids.map(&:to_s).to_set
     gone = st["pending"].keys.reject { |id| low.include?(id) }
     return if gone.empty?
-    still_out = Ingredient.where(id: gone).where("stock <= 0").pluck(:id).map(&:to_s).to_set
+    # Sigue si se acabó y tiene mínimo; mínimo 0 en la Matriz = ya no se pide.
+    still_out = Ingredient.where(id: gone).where("stock <= 0 AND min_stock > 0").pluck(:id).map(&:to_s).to_set
     gone.each { |id| st["pending"].delete(id) unless still_out.include?(id) }
+  end
+
+  # Ids que por el momento ya no se piden (Edna y ROZ los saltan).
+  def paused_ids
+    read_state["paused"].keys.map(&:to_i).to_set
+  rescue StandardError
+    Set.new
+  end
+
+  # Ya no se piden por el momento: salen de lo pendiente y de las listas
+  # hasta que se registre que llegaron.
+  def pause!(ids, now: Time.current)
+    update_state do |st|
+      ids.each do |id|
+        st["paused"][id.to_s] = now.iso8601
+        st["pending"].delete(id.to_s)
+      end
+    end
   end
 
   # Llegó mercancía: amount en la unidad del insumo. Llamar ANTES de sumar
@@ -85,6 +115,7 @@ module Roz
   def record_arrival(ing, amount, now: Time.current)
     update_state do |st|
       st["batch_since"] = (now - 1.minute).iso8601 if st["arrivals"].empty?
+      st["paused"].delete(ing.id.to_s) # si llegó, se volvió a pedir
       pend = st["pending"].delete(ing.id.to_s)
       pedido = pend ? pend["pedir"] : (ing.stock.to_d <= ing.min_stock.to_d ? pedir_qty(ing).to_s : "")
       row = st["arrivals"].find { |a| a["id"] == ing.id }
@@ -104,6 +135,33 @@ module Roz
     return if SlackNotifier.roz_url.blank?
     send_arrivals(now)
     send_reminders(now)
+    send_edna_refresh(now)
+  end
+
+  # Después de que marcan algo como pedido, Edna manda otra vez su tabla con
+  # lo que falta pedir; si ya no falta nada, lo dice.
+  def send_edna_refresh(now)
+    due = false
+    update_state do |st|
+      at = st["edna_refresh_at"].presence && Time.zone.parse(st["edna_refresh_at"])
+      next if at.nil? || now < at
+      st.delete("edna_refresh_at")
+      due = true
+    end
+    return unless due
+    url = SlackNotifier.webhook_url
+    return if url.blank?
+    payload = StockAlert.list_payload(intro: ":arrows_counterclockwise: *Lo que falta pedir* (ya sin lo que marcaron como pedido)")
+    error =
+      if payload
+        SlackNotifier.post_with_fallback(payload[:text], blocks: payload[:blocks], url: url)
+      else
+        waiting = ordered_ids.size
+        text = ":white_check_mark: *Ya no falta nada por pedir.*"
+        text += " #{waiting} #{waiting == 1 ? 'cosa pedida' : 'cosas pedidas'}, en espera de que #{waiting == 1 ? 'llegue' : 'lleguen'}." if waiting.positive?
+        SlackNotifier.post(text, url: url)
+      end
+    Rails.logger.error("[roz] edna refresh: #{error}") if error
   end
 
   def send_arrivals(now)
@@ -294,6 +352,7 @@ module Roz
         end
       end
       done = all_done?(msg_ids, st)
+      st["edna_refresh_at"] = (now + EDNA_REFRESH_AFTER).iso8601 if changed.any?
       stored = st["messages"].find { |m| m["ts"] == ts }
       fresh = stored ? Array(stored["fresh"]) : []
       new_blocks = msg_blocks.reject { |b| b["block_id"] == "roz_footer" }.map do |b|
@@ -405,6 +464,7 @@ module Roz
     st["pending"] ||= {}
     st["arrivals"] ||= []
     st["messages"] ||= []
+    st["paused"] ||= {}
     st
   end
 
