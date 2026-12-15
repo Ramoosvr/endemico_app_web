@@ -231,7 +231,8 @@ export default class extends Controller {
     const line = event.target.closest("[data-line]")
     const section = this.catalogValue.find((s) => s.section === event.target.value)
     const sel = this.field(line, "ingredient_id")
-    this.fill(sel, section ? section.items.map((i) => [i.id, i.name]) : [], "Insumo…")
+    // Diego 15/12: cada insumo dice desde la lista en qué unidad se registra.
+    this.fill(sel, section ? section.items.map((i) => [i.id, `${i.name} · ${this.unitWord(i.unit)}`]) : [], "Insumo…")
     if (section) sel.add(new Option("➕ No está en la lista…", "__nuevo__"))
     sel.disabled = !section
     this.pickItem({ target: sel })
@@ -270,6 +271,10 @@ export default class extends Controller {
     const box = line.querySelector("[data-unit-hint]")
     const label = line.querySelector("[data-amount-label]")
     box.hidden = !item
+    const suffix = line.querySelector("[data-amount-unit]")
+    suffix.hidden = !item
+    suffix.textContent = item ? item.unit : ""
+    this.field(line, "amount").placeholder = item ? `0 ${item.unit}` : "0"
     label.textContent = item ? `¿${item.unit === "pza" ? "Cuántas" : "Cuántos"} ${this.unitWord(item.unit)} llegaron?` : "Cantidad"
     if (!item) return
     const word = this.unitWord(item.unit)

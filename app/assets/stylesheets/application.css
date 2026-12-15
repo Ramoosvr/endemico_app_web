@@ -6602,6 +6602,10 @@ select.tk-input {
 .tk-input:focus { outline: none; border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(196, 115, 76, .14); }
 .tk-input:disabled { opacity: .55; }
 .tk-input--num { font-variant-numeric: tabular-nums; }
+/* Cantidad con su unidad pegada (g, ml, pza): Diego 15/12 */
+.tk-amount { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tk-amount .tk-input { flex: 1 1 auto; min-width: 0; }
+.tk-amount-unit { font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .tk-input--big { font-family: Georgia, serif; font-size: 22px; font-variant-numeric: tabular-nums; }
 .tk-expiry[hidden] { display: none; }
 .tk-cost { border-top: 1px solid rgba(43, 26, 16, .08); padding-top: 12px; }
