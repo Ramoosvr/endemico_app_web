@@ -75,13 +75,14 @@ module Roz
     Set.new
   end
 
-  # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste), sale de
-  # lo pendiente. low_ids = lo que hoy está en su mínimo.
+  # Si un insumo ya no está en su mínimo (llegó por conteo o ajuste, o le
+  # pusieron mínimo 0 porque ya no se pide), sale de lo pendiente. low_ids = lo que hoy está en su mínimo.
   def prune_not_low(st, low_ids)
     low = low_ids.map(&:to_s).to_set
     gone = st["pending"].keys.reject { |id| low.include?(id) }
     return if gone.empty?
-    still_out = Ingredient.where(id: gone).where("stock <= 0").pluck(:id).map(&:to_s).to_set
+    # Sigue si se acabó y tiene mínimo; mínimo 0 en la Matriz = ya no se pide.
+    still_out = Ingredient.where(id: gone).where("stock <= 0 AND min_stock > 0").pluck(:id).map(&:to_s).to_set
     gone.each { |id| st["pending"].delete(id) unless still_out.include?(id) }
   end
 
