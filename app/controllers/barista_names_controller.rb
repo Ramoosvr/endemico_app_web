@@ -1,7 +1,7 @@
 # Ajustes > Baristas: los nombres que aparecen en "¿Quién eres?" al pedir cortesías.
 # No se borran (sus pedidos los siguen nombrando): se desactivan.
 class BaristaNamesController < ApplicationController
-  before_action :require_admin!
+  require_section :ajustes
 
   def create
     barista = Barista.new(name: params[:name], position: (Barista.maximum(:position) || -1) + 1)

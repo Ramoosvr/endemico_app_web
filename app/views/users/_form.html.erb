@@ -12,8 +12,27 @@
 
   <label class="insumo-field">
     <span>Rol</span>
-    <%= f.select :role, User::ROLES.map { |r| [ r, r ] } %>
+    <%= f.select :role, User::ROLES.map { |r| [ r, r ] }, {},
+          onchange: "this.form.querySelector('.perm-box').hidden = this.value !== 'gerente'" %>
   </label>
+
+  <fieldset class="perm-box" <%= "hidden" unless user.gerente? %>>
+    <legend>Qué puede ver en el backoffice</legend>
+    <p class="perm-hint">Prende cada sección que el gerente pueda abrir. Usuarios es solo para admin.</p>
+    <%= hidden_field_tag "user[sections][]", "", id: nil %>
+    <% User::SECTIONS.each do |group, items| %>
+      <div class="perm-group">
+        <span class="perm-group-title"><%= group %></span>
+        <% items.each do |key, label| %>
+          <label class="perm-switch">
+            <span><%= label %></span>
+            <input type="checkbox" role="switch" name="user[sections][]" value="<%= key %>" <%= "checked" if Array(user.sections).include?(key) %>>
+            <span class="perm-track" aria-hidden="true"></span>
+          </label>
+        <% end %>
+      </div>
+    <% end %>
+  </fieldset>
 
   <label class="insumo-field">
     <span><%= user.persisted? ? "Nueva contraseña (opcional)" : "Contraseña" %></span>

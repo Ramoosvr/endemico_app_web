@@ -1,6 +1,6 @@
 # Tiempos: cuánto tardan en salir las bebidas, por bebida y por turno (solo admins).
 class TiemposController < ApplicationController
-  before_action :require_admin!
+  require_section :tiempos
 
   PERIODS = { "hoy" => 0, "7" => 6, "30" => 29 }.freeze
 

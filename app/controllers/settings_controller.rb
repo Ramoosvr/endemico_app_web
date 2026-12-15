@@ -1,5 +1,5 @@
 class SettingsController < ApplicationController
-  before_action :require_admin!
+  require_section :ajustes
 
   def index
     @settings = Setting.all_with_defaults

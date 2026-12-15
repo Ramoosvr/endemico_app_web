@@ -34,6 +34,10 @@
       [ "API",          api_tokens_path,    :api_tokens ]
     ] ]
   ]
+  # El gerente ve solo las secciones que el admin le prendió en Usuarios.
+  groups = groups.map { |title, links|
+    [ title, links.select { |_, _, key| key == :backoffice || (key == :usuarios ? admin? : can_see?(key)) } ]
+  }.reject { |_, links| links.empty? }
 %>
 <aside class="side-nav" aria-label="Menú del backoffice">
   <%= link_to main_path, class: "side-nav-brand", aria: { label: "Ir al main" } do %>

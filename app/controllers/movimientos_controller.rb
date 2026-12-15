@@ -1,7 +1,7 @@
 # Backoffice > Ingresos y egresos: todo el dinero que entró y salió desde el
 # inicio (Finance::Movimientos), mes por mes.
 class MovimientosController < ApplicationController
-  before_action :require_admin!
+  require_section :movimientos
 
   FILTERS = { "todo" => "Todo", "ingresos" => "Ingresos", "egresos" => "Egresos" }.freeze
 

@@ -2,7 +2,7 @@
 # products sold most and least in each shift. Refunded orders are not sales,
 # and cortesías count apart (they bring no money).
 class VentasController < ApplicationController
-  before_action :require_admin!
+  require_section :ventas
 
   METHODS = %w[efectivo tarjeta dolares app transferencia].freeze
   METHOD_LABELS = { "efectivo" => "Efectivo", "tarjeta" => "Tarjeta",

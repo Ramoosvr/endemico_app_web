@@ -2,35 +2,36 @@
 
 <%
   cards = [
-    { label: "Productos",
+    { label: "Productos", key: :stock,
       path:  stock_path,
       desc:  "#{@products_count} productos · precios, costos, recetas y opciones" },
-    { label: "Stock",
+    { label: "Stock", key: :insumos,
       path:  insumos_path,
       desc:  "#{@ingredients_count} insumos · stock, mínimos, precio por unidad" +
              (@alerts.positive? ? " · ⚠ #{@alerts} debajo del mínimo" : "") },
-    { label: "Reportes",
+    { label: "Reportes", key: :reportes,
       path:  reportes_path,
       desc:  "Historial de cada venta · barista · método · hora · cancelaciones" },
-    { label: "Ingresos y egresos",
+    { label: "Ingresos y egresos", key: :movimientos,
       path:  movimientos_path,
       desc:  "Todo lo que entró y salió desde el inicio · ventas, proveedores, retiros" },
-    { label: "Ganancias",
+    { label: "Ganancias", key: :ganancias,
       path:  ganancias_path,
       desc:  "Cuánto hemos ganado o perdido con cada producto" },
-    { label: "Análisis",
+    { label: "Análisis", key: :analisis,
       path:  analisis_path,
       desc:  "Consumo por día · días restantes · orden de compra sugerida" },
-    { label: "Agente IA",
+    { label: "Agente IA", key: :agente,
       path:  agente_path,
       desc:  @ai_enabled ? "Chat con Claude sobre ventas, stock y compras" : "Desactivado · configura en Ajustes" },
-    { label: "Ajustes",
+    { label: "Ajustes", key: :ajustes,
       path:  ajustes_path,
       desc:  "Días de cobertura · proveedor · WhatsApp · API key del agente" },
-    { label: "Usuarios",
+    { label: "Usuarios", key: :usuarios,
       path:  usuarios_path,
-      desc:  "#{@users_count} usuarios · admin y baristas" }
+      desc:  "#{@users_count} usuarios · admin, gerentes y baristas" }
   ]
+  cards = cards.select { |c| c[:key] == :usuarios ? admin? : can_see?(c[:key]) }
 %>
 
 <div class="pos">
@@ -41,7 +42,11 @@
 
   <div class="backoffice-hero">
     <h2>Panel de administración</h2>
-    <p>Todo lo que puede modificar <strong><%= current_user.name %></strong>. Los baristas solo ven el frontoffice.</p>
+    <% if admin? %>
+      <p>Todo lo que puede modificar <strong><%= current_user.name %></strong>. Los baristas solo ven el frontoffice.</p>
+    <% else %>
+      <p>Las secciones que el admin le dio a <strong><%= current_user.name %></strong>. Usa el menú de la izquierda.</p>
+    <% end %>
   </div>
 
   <div class="backoffice-grid">

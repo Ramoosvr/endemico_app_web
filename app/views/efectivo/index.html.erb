@@ -36,6 +36,7 @@
     </section>
     <p class="met-note">Desde el primer corte (<%= l.started_at.in_time_zone.strftime("%d/%m/%Y %H:%M") %>). Cada corte toma lo que se contó en caja como el número real: si no coincide con lo esperado, sale como "Sobró" o "Faltó".</p>
 
+    <% if admin? %>
     <section class="met-block">
       <h3 class="rep-table-title">Registrar salida de efectivo</h3>
       <%= form_with url: efectivo_retiro_path, method: :post, local: true, class: "efe-form" do %>
@@ -48,6 +49,7 @@
       <% end %>
       <p class="met-note">Usa "Sacado de los sobres" cuando lleves el dinero de la semana al banco o lo saques. Los pagos a proveedores se registran en Proveedores.</p>
     </section>
+    <% end %>
 
     <% if @withdrawals.any? %>
       <section class="met-block">

@@ -3837,6 +3837,22 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 }
 .usuario-role--admin   { background: var(--coffee); color: white; }
 .usuario-role--barista { background: var(--cream-deep); color: var(--coffee); }
+.usuario-role--gerente { background: var(--terracotta); color: white; }
+
+/* Permisos del gerente: un interruptor por sección del backoffice */
+.perm-box { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 14px; }
+.perm-box[hidden] { display: none; }
+.perm-box legend { font-weight: 600; color: var(--coffee); padding: 0; margin-bottom: 2px; }
+.perm-hint { margin: 0; color: var(--ink-mute); font-size: 12px; }
+.perm-group { display: grid; gap: 2px; }
+.perm-group-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 2px; }
+.perm-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--cream-deep); cursor: pointer; color: var(--coffee); }
+.perm-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.perm-track { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; background: var(--cream-deep); transition: background .15s; }
+.perm-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.perm-switch input:checked + .perm-track { background: var(--terracotta); }
+.perm-switch input:checked + .perm-track::after { transform: translateX(18px); }
+.perm-switch input:focus-visible + .perm-track { outline: 2px solid var(--coffee); outline-offset: 2px; }
 
 /* ---------- PAYMENT METHOD BUTTONS ---------- */
 .cart-pay {

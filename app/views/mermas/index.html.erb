@@ -1,7 +1,7 @@
 <% content_for :title, "Merma · Endémico" %>
 
 <div class="pos">
-  <%= render "shared/header", heading: "Merma", active: :merma, zone: (admin? ? :backoffice : :frontoffice) %>
+  <%= render "shared/header", heading: "Merma", active: :merma, zone: (backoffice? ? :backoffice : :frontoffice) %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>

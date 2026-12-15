@@ -1,7 +1,8 @@
 # Efectivo: every cash movement and how much there should be right now
 # (Cash::Ledger). Also records cash taken out of the drawer or the envelopes.
 class EfectivoController < ApplicationController
-  before_action :require_admin!
+  require_section :efectivo, only: :index
+  before_action :require_admin!, except: :index
 
   DAYS = 14
 

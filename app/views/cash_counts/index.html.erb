@@ -5,7 +5,7 @@
 
   <div class="caja-wrap">
     <div class="caja-history-head">
-      <h2><%= admin? ? "Todos los cortes" : "Mis cortes" %></h2>
+      <h2><%= can_see?(:caja) ? "Todos los cortes" : "Mis cortes" %></h2>
       <%= link_to "+ Nuevo corte", new_cash_count_path, class: "caja-history-new" %>
     </div>
 
@@ -115,7 +115,7 @@
             <tr>
               <th>Fecha</th>
               <th>Código</th>
-              <% if admin? %><th>Cajero</th><% end %>
+              <% if can_see?(:caja) %><th>Cajero</th><% end %>
               <th>Tipo</th>
               <th>Turno</th>
               <th>Efectivo</th>
@@ -128,7 +128,7 @@
               <tr>
                 <td><%= c.created_at.strftime("%d/%m %H:%M") %></td>
                 <td><code class="caja-code-small"><%= c.code || "—" %></code><% unless c.cuadra? %> <span class="caja-badge-bad">no cuadró</span><% end %></td>
-                <% if admin? %><td><%= c.user.name %></td><% end %>
+                <% if can_see?(:caja) %><td><%= c.user.name %></td><% end %>
                 <td><%= c.kind_label %></td>
                 <td><%= c.shift ? CashCount::SHIFT_LABELS[c.shift].split(' ').first : "—" %></td>
                 <td>$<%= format('%.2f', c.total) %></td>
@@ -153,7 +153,7 @@
             <thead>
               <tr>
                 <th>Fecha</th>
-                <% if admin? %><th>Admin</th><% end %>
+                <% if can_see?(:caja) %><th>Quién</th><% end %>
                 <th>Monto</th>
                 <th>Motivo</th>
                 <% if admin? %><th></th><% end %>
@@ -163,7 +163,7 @@
               <% @withdrawals.each do |w| %>
                 <tr class="<%= 'retiro-anulado' if w.annulled? %>">
                   <td><%= w.created_at.strftime("%d/%m %H:%M") %></td>
-                  <% if admin? %><td><%= w.user.name %></td><% end %>
+                  <% if can_see?(:caja) %><td><%= w.user.name %></td><% end %>
                   <td>$<%= format('%.2f', w.amount) %><%= " · #{w.source_label}" if w.source == "sobres" %></td>
                   <td><%= w.reason.presence || "—" %></td>
                   <% if admin? %>

@@ -1,5 +1,5 @@
 class IngredientsController < ApplicationController
-  before_action :require_admin!
+  require_section :insumos
   before_action :set_ingredient, only: [ :edit, :update, :destroy, :compra, :reactivar ]
 
   def index

@@ -5,7 +5,7 @@
 %>
 
 <div class="pos">
-  <%= render "shared/header", heading: "Preparación", active: :produccion, zone: (admin? ? :backoffice : :frontoffice) %>
+  <%= render "shared/header", heading: "Preparación", active: :produccion, zone: (backoffice? ? :backoffice : :frontoffice) %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>

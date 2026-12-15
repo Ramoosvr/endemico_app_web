@@ -32,8 +32,8 @@
     [ "Preparación",  produccion_path,     :produccion ],
     [ "Proveedores",  proveedores_path,    :proveedores ]
   ].compact
-  links << [ "Corte", corte_path,   :corte ]   if admin?
-  links << [ "Stock", insumos_path, :insumos ] if admin?
+  links << [ "Corte", corte_path,   :corte ]   if can_see?(:caja)
+  links << [ "Stock", insumos_path, :insumos ] if can_see?(:insumos)
 %>
 <input type="checkbox" id="fnav-toggle" class="fnav-toggle" aria-hidden="true">
 
@@ -91,7 +91,7 @@
   </nav>
 
   <div class="fnav-foot">
-    <% if admin? %>
+    <% if backoffice? %>
       <%= link_to "Backoffice →", backoffice_path, class: "side-nav-link side-nav-link--front" %>
     <% end %>
     <%= button_to "Salir", logout_path, method: :delete, class: "side-nav-link side-nav-logout", form_class: "fnav-logout-form" %>

@@ -1,5 +1,5 @@
 class ReportesController < ApplicationController
-  before_action :require_admin!
+  require_section :reportes
 
   def index
     @from = parse_date(params[:from])

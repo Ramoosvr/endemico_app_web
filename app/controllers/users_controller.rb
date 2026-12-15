@@ -51,6 +51,9 @@ class UsersController < ApplicationController
   end
 
   def user_params
-    params.require(:user).permit(:name, :password, :password_confirmation, :role)
+    attrs = params.require(:user).permit(:name, :password, :password_confirmation, :role, sections: [])
+    # Las secciones solo aplican al gerente; admin ve todo y barista nada.
+    attrs[:sections] = [] if attrs.key?(:role) && attrs[:role] != "gerente"
+    attrs
   end
 end

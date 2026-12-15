@@ -1,7 +1,7 @@
 require "csv"
 
 class CortesController < ApplicationController
-  before_action :require_admin!
+  require_section :caja
 
   PERIODS = %w[day week month].freeze
 

@@ -21,7 +21,7 @@
               <small style="color: var(--ink-mute); font-weight: normal; font-size: 11px;">(tú)</small>
             <% end %>
           </div>
-          <span class="usuario-role usuario-role--<%= u.role %>"><%= u.role %></span>
+          <span class="usuario-role usuario-role--<%= u.role %>" title="<%= u.sections.map { |k| User::SECTIONS.values.reduce(:merge)[k] }.join(", ") if u.gerente? %>"><%= u.role %><%= " · #{u.sections.size} secciones" if u.gerente? %></span>
           <%= link_to "editar", edit_usuario_path(u), class: "insumo-btn" %>
           <% if u != current_user %>
             <%= button_to "eliminar", usuario_path(u), method: :delete,

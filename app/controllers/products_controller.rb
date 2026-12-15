@@ -1,5 +1,5 @@
 class ProductsController < ApplicationController
-  before_action :require_admin!, except: [ :index ]
+  require_section :stock, except: [ :index ]
   before_action :set_product, only: [ :show, :edit, :update, :destroy, :en_main ]
 
   # Switch "Se ve en main" on the Productos page.

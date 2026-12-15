@@ -1,5 +1,5 @@
 class ProductIngredientsController < ApplicationController
-  before_action :require_admin!
+  require_section :stock
   before_action :set_product
   before_action :set_product_ingredient, only: [ :update, :destroy ]
 

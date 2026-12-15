@@ -1,7 +1,7 @@
 <% content_for :title, "Ligar entradas · Endémico" %>
 
 <div class="pos">
-  <%= render "shared/header", heading: "Ligar entradas", active: :proveedores, zone: (admin? ? :backoffice : :frontoffice) %>
+  <%= render "shared/header", heading: "Ligar entradas", active: :proveedores, zone: (backoffice? ? :backoffice : :frontoffice) %>
 
   <div class="pruebas-wrap">
     <section class="pruebas-intro">

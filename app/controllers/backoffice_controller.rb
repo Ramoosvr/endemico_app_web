@@ -1,5 +1,5 @@
 class BackofficeController < ApplicationController
-  before_action :require_admin!
+  before_action :require_backoffice!
 
   def index
     @alerts = Ingredient.below_min.count

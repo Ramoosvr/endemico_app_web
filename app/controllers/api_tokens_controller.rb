@@ -1,5 +1,5 @@
 class ApiTokensController < ApplicationController
-  before_action :require_admin!
+  require_section :api_tokens
 
   def index
     @tokens = ApiToken.order(created_at: :desc)

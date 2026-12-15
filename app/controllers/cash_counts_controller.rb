@@ -3,13 +3,13 @@ class CashCountsController < ApplicationController
 
   def index
     scope = CashCount.includes(:user).recent
-    scope = scope.where(user: current_user) unless admin?
+    scope = scope.where(user: current_user) unless can_see?(:caja)
     @counts = scope.limit(100)
     @today_aperturas = CashCount.aperturas.where(created_at: Date.current.all_day).includes(:user)
     @today_cierres   = CashCount.cierres.where(created_at: Date.current.all_day).includes(:user)
 
     wscope = CashWithdrawal.includes(:user).recent
-    wscope = wscope.where(user: current_user) unless admin?
+    wscope = wscope.where(user: current_user) unless can_see?(:caja)
     @withdrawals = wscope.limit(50)
     @today_withdrawals = CashWithdrawal.valid.today.includes(:user)
 
@@ -57,7 +57,7 @@ class CashCountsController < ApplicationController
   end
 
   def set_cash_count
-    @cash_count = admin? ? CashCount.find(params[:id]) : current_user.cash_counts.find(params[:id])
+    @cash_count = can_see?(:caja) ? CashCount.find(params[:id]) : current_user.cash_counts.find(params[:id])
   end
 
   def cash_count_params

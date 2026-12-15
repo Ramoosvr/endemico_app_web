@@ -1,6 +1,6 @@
 # Ajustes > Baristas > Face ID: QR de alta para el celular de la barista y sus Face ID registrados.
 class BaristaPasskeysController < ApplicationController
-  before_action :require_admin!
+  require_section :ajustes
   before_action :load_barista
 
   def show

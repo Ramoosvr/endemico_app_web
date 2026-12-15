@@ -2,7 +2,7 @@
 # Cada día empiezan vacías; lo de días pasados queda como historial.
 class ProcesosController < ApplicationController
   MAX_PHOTO = SupplierPayment::MAX_PHOTO
-  before_action :require_admin!, only: :historial
+  require_section :procesos, only: :historial
   before_action :load_checklist, only: [ :cafeteria, :set_lead ]
 
   def cafeteria

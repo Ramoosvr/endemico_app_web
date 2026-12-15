@@ -3,7 +3,13 @@ class ApplicationController < ActionController::Base
 
   before_action :require_login
 
-  helper_method :current_user, :logged_in?, :admin?, :current_order, :current_order_or_nil, :pending_orders_count, :app_orders_count
+  helper_method :current_user, :logged_in?, :admin?, :can_see?, :backoffice?, :current_order, :current_order_or_nil, :pending_orders_count, :app_orders_count
+
+  # Para cada controlador: a qué sección del backoffice pertenece.
+  #   require_section :ventas
+  def self.require_section(section, **opts)
+    before_action(**opts) { require_section!(section) }
+  end
 
   private
 
@@ -23,8 +29,27 @@ class ApplicationController < ActionController::Base
     redirect_to login_path unless logged_in?
   end
 
+  # Admin, o gerente con esa sección prendida en Usuarios.
+  def can_see?(section)
+    current_user&.can_see?(section) || false
+  end
+
+  def backoffice?
+    current_user&.backoffice? || false
+  end
+
   def require_admin!
     return if admin?
+    redirect_to main_path, alert: "Esa sección es solo para administradores."
+  end
+
+  def require_section!(section)
+    return if can_see?(section)
+    redirect_to (backoffice? ? backoffice_path : main_path), alert: "No tienes permiso para entrar a esa sección."
+  end
+
+  def require_backoffice!
+    return if backoffice?
     redirect_to main_path, alert: "Esa sección es solo para administradores."
   end
 

@@ -3,7 +3,7 @@
 # "Costo por lote" de Matriz.
 class LotesController < ApplicationController
   before_action :require_login
-  before_action :require_admin!
+  require_section :insumos
 
   def index
     @ingredients = Ingredient.active.where(id: CostLot.select(:ingredient_id)).order(Arel.sql("LOWER(name)"))

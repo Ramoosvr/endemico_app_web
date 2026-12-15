@@ -1,7 +1,7 @@
 # Backoffice > Procesos > Tareas: editar las tareas de cada checklist.
 # Las tareas no se borran (los días pasados las siguen nombrando): se quitan.
 class ProcessTasksController < ApplicationController
-  before_action :require_admin!
+  require_section :procesos
   before_action :load_checklist, only: [ :index, :create ]
   before_action :load_task, only: [ :update, :move, :toggle ]
 

@@ -1,5 +1,5 @@
 class AgentController < ApplicationController
-  before_action :require_admin!
+  require_section :agente
 
   def index
     @messages = current_user.agent_messages.ordered.where(role: [ "user", "assistant" ])

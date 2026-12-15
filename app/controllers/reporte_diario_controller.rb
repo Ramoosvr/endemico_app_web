@@ -1,5 +1,5 @@
 class ReporteDiarioController < ApplicationController
-  before_action :require_admin!
+  require_section :reportes
 
   # Vista previa del reporte que se guarda en Drive (solo lee datos).
   def show

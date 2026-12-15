@@ -1,5 +1,5 @@
 class GananciasController < ApplicationController
-  before_action :require_admin!
+  require_section :ganancias
 
   KIND_LABELS = { "bebida" => "Bebidas", "comida" => "Comida", "postre" => "Postres" }.freeze
   RANGES = { "hoy" => "Hoy", "7d" => "7 días", "mes" => "Este mes", "todo" => "Todo" }.freeze

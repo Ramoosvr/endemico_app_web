@@ -2,7 +2,7 @@
 class AsistenciaController < ApplicationController
   include ProcesosHelper
 
-  before_action :require_admin!
+  require_section :asistencia
 
   def index
     start = begin

@@ -1,7 +1,7 @@
 require "csv"
 
 class AnalisisController < ApplicationController
-  before_action :require_admin!
+  require_section :analisis
 
   def index
     @weeks = (params[:weeks].presence || StockAnalyzer::DEFAULT_WEEKS_HISTORY).to_i
