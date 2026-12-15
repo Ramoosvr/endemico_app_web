@@ -11,7 +11,7 @@ export default class extends Controller {
                     "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier",
                     "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
                     "review", "dialog", "summary", "extraBox", "extraNote", "extraCost", "invoiceBox",
-                    "newDialog", "newForm", "newError"]
+                    "newDialog", "newForm", "newError", "newAlternate"]
   static values = { catalog: Array, payments: Array, newUrl: String }
 
   connect() {
@@ -295,9 +295,33 @@ export default class extends Controller {
     const name = this.supplierName()
     if (name && ![...sup.options].some((o) => o.value === name)) sup.add(new Option(name, name))
     sup.value = name
+    this.fillAlternates(this.field(line, "section").value)
     this.newErrorTarget.hidden = true
     this.newConfirmed = false
     this.newDialogTarget.showModal()
+  }
+
+  // "¿Es otra marca de algo que ya tenemos?" (Diego 14/12: Yogurt oikos llegó
+  // cuando se acabó el Kirkland). Solo insumos principales; los de la sección
+  // del renglón van primero.
+  fillAlternates(here) {
+    const sel = this.newAlternateTarget
+    sel.innerHTML = ""
+    sel.add(new Option("No, es otra cosa", ""))
+    const sections = [...this.catalogValue].sort((x, y) => (y.section === here) - (x.section === here))
+    sections.forEach((s) => {
+      const items = s.items.filter((i) => !i.alt)
+      if (!items.length) return
+      const group = document.createElement("optgroup")
+      group.label = s.section
+      items.forEach((i) => group.appendChild(new Option(i.brand && i.brand !== "Sin marca" ? `${i.name} · ${i.brand}` : i.name, String(i.id))))
+      sel.appendChild(group)
+    })
+  }
+
+  sameThingOtherBrand(event) {
+    this.newAlternateTarget.value = event.currentTarget.dataset.id
+    this.confirmNew()
   }
 
   closeNew() {
@@ -342,7 +366,7 @@ export default class extends Controller {
 
   async saveNew() {
     const nameEl = this.newFormTarget.querySelector('[data-n="name"]')
-    const similar = this.newConfirmed ? [] : this.similarItems(nameEl ? nameEl.value : "")
+    const similar = this.newConfirmed || this.newAlternateTarget.value ? [] : this.similarItems(nameEl ? nameEl.value : "")
     if (similar.length) {
       const err = this.newErrorTarget
       err.innerHTML = "<strong>¿Es alguno de estos? Ya están en la lista:</strong>"
@@ -352,8 +376,17 @@ export default class extends Controller {
         b.className = "tk-similar"
         b.dataset.id = String(i.id)
         b.dataset.action = "entrada#useExisting"
-        b.textContent = `${i.name} · ${i.section}`
+        b.textContent = `Es este: ${i.name} · ${i.section}`
         err.appendChild(b)
+        if (!i.alt) {
+          const alt = document.createElement("button")
+          alt.type = "button"
+          alt.className = "tk-similar tk-similar--alt"
+          alt.dataset.id = String(i.id)
+          alt.dataset.action = "entrada#sameThingOtherBrand"
+          alt.textContent = `Misma cosa, otra marca que ${i.name}`
+          err.appendChild(alt)
+        }
       })
       const no = document.createElement("button")
       no.type = "button"

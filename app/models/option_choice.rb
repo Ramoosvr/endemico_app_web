@@ -26,7 +26,8 @@ class OptionChoice < ApplicationRecord
 
   def manually_available? = self[:available]
 
-  # Agotada por stock: su insumo (o uno de los que descuenta) está en 0 o menos.
+  # Agotada por stock: su insumo (o uno de los que descuenta) está en 0 o menos,
+  # contando sus marcas alternas.
   # Una sola consulta por petición.
   def self.sold_out_ids
     Current.sold_out_choice_ids ||= connection.select_values(<<~SQL).to_set
@@ -35,9 +36,13 @@ class OptionChoice < ApplicationRecord
       JOIN products p ON p.id = og.product_id
       WHERE oc.active = 1 AND COALESCE(p.batch_production, 0) = 0
         AND (EXISTS (SELECT 1 FROM ingredients i
-                     WHERE i.id = oc.ingredient_id AND i.archived_at IS NULL AND i.stock <= 0)
+                     WHERE i.id = oc.ingredient_id AND i.archived_at IS NULL
+                       AND i.stock + (SELECT COALESCE(SUM(alt.stock), 0) FROM ingredients alt
+                                    WHERE alt.alternate_of_id = i.id AND alt.archived_at IS NULL AND alt.stock > 0) <= 0)
           OR EXISTS (SELECT 1 FROM option_choice_ingredients oci JOIN ingredients i ON i.id = oci.ingredient_id
-                     WHERE oci.option_choice_id = oc.id AND i.archived_at IS NULL AND i.stock <= 0))
+                     WHERE oci.option_choice_id = oc.id AND i.archived_at IS NULL
+                       AND i.stock + (SELECT COALESCE(SUM(alt.stock), 0) FROM ingredients alt
+                                    WHERE alt.alternate_of_id = i.id AND alt.archived_at IS NULL AND alt.stock > 0) <= 0))
     SQL
   end
 

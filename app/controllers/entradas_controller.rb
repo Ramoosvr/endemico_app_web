@@ -32,7 +32,7 @@ class EntradasController < ApplicationController
   # la sincronización lo pega en Matriz en esa sección. Stock 0: lo que llegó
   # se suma con el ticket.
   def insumo_nuevo
-    n = params.permit(:section, :name, :brand, :package_size, :unit, :package_price, :min_stock, :supplier)
+    n = params.permit(:section, :name, :brand, :package_size, :unit, :package_price, :min_stock, :supplier, :alternate_of_id)
     section = Ingredient.matriz_sections.find { |sec| sec.casecmp?(n[:section].to_s.strip) }
     size = number(n[:package_size])
     price = number(n[:package_price])
@@ -51,15 +51,17 @@ class EntradasController < ApplicationController
                          section: section, section_position: Ingredient.active.where(section: section).minimum(:section_position) || 0,
                          unit: n[:unit].to_s.presence_in(Ingredient::UNITS) || "pza", package_size: size, package_unit: n[:unit],
                          package_count: 1, package_price: price, cost_per_unit: (price / size).round(6),
-                         supplier: n[:supplier].to_s.squish.truncate(80, omission: ""), min_stock: min, category: "otros", stock: 0)
+                         supplier: n[:supplier].to_s.squish.truncate(80, omission: ""), min_stock: min, category: "otros", stock: 0,
+                         # Diego (14 dic): "misma cosa, otra marca" (Yogurt oikos → Kirkland).
+                         alternate_of_id: n[:alternate_of_id].presence)
     return render(json: { error: ing.errors.full_messages.join(". ") }, status: :unprocessable_entity) unless ing.save
 
     ing.reload
-    Rails.logger.info("[entradas] insumo nuevo #{ing.external_id} #{ing.name} por #{current_user.name}")
+    Rails.logger.info("[entradas] insumo nuevo #{ing.external_id} #{ing.name}#{" (marca alterna de #{ing.alternate_of.external_id})" if ing.alternate?} por #{current_user.name}")
     render json: { section: ing.section_label,
                    item: { id: ing.id, name: ing.name, brand: brand_of(ing), unit: ing.unit, stock: 0,
                            package: package_size(ing)&.to_f, renew: nil, supplier: StockAlert.tienda(ing),
-                           unit_cost: ing.effective_unit_cost.to_f, code: ing.external_id, expires: ing.expires? } }, status: :created
+                           unit_cost: ing.effective_unit_cost.to_f, code: ing.external_id, expires: ing.expires?, alt: ing.alternate_of_id } }, status: :created
   end
 
   # Admin: anula todo un ticket (cada insumo como en "Anular") y lo saca del pago.
@@ -272,7 +274,7 @@ class EntradasController < ApplicationController
           { id: i.id, name: i.name, brand: brand_of(i), unit: i.unit,
             stock: i.stock.to_f.round(3), package: package_size(i)&.to_f,
             renew: i.renew_every_days, supplier: StockAlert.tienda(i),
-            unit_cost: i.effective_unit_cost.to_f, expires: i.expires? }
+            unit_cost: i.effective_unit_cost.to_f, expires: i.expires?, alt: i.alternate_of_id }
         end
       }
     end

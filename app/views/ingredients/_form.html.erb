@@ -65,6 +65,21 @@
     <%= f.text_field :supplier, placeholder: "ej. Costco", disabled: locked %>
   </label>
 
+  <% if ingredient.persisted? && ingredient.alternates.reject(&:archived?).any? %>
+    <p class="insumo-hint">
+      <strong>Marcas alternas:</strong> <%= ingredient.active_alternates.map { |a| "#{a.name} (#{a.brand.presence || "sin marca"}, #{a.external_id})" }.join(", ") %>.
+      Al vender se acaban primero esas y luego este.
+    </p>
+  <% else %>
+    <label class="insumo-field">
+      <span>¿Es otra marca de un insumo que ya existe?</span>
+      <% mains = Ingredient.ordered.where(alternate_of_id: nil, unit: ingredient.unit.presence || "pza").where.not(id: ingredient.id) %>
+      <%= f.select :alternate_of_id, mains.map { |m| [ [ m.name, m.brand.presence, m.external_id ].compact.join(" · "), m.id ] },
+                   { include_blank: "No, es su propio insumo" } %>
+      <small class="insumo-hint">Misma cosa, otra marca (ej. Yogurt oikos → Yogurt Griego Kirkland). Las recetas siguen usando el principal; al vender se acaba primero esta marca y luego el principal.</small>
+    </label>
+  <% end %>
+
   <label class="insumo-field">
     <span>Renovar cada (días)</span>
     <%= f.number_field :renew_every_days, step: 1, min: 1, max: 60, placeholder: "vacío = no se renueva" %>

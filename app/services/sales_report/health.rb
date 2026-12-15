@@ -83,7 +83,9 @@ module SalesReport
         next if changed && changed > movements[item.id].map(&:created_at).min
         checked += 1
         expected = Inventory::Deduction.for(item).amounts.transform_keys(&:id).transform_values(&:to_d)
-        actual = movements[item.id].group_by(&:ingredient_id).transform_values { |l| -l.sum { |m| m.quantity.to_d } }
+        # Lo que salió de una marca alterna cuenta como su insumo principal.
+        actual = movements[item.id].group_by { |m| main_ids[m.ingredient_id] || m.ingredient_id }
+                                   .transform_values { |l| -l.sum { |m| m.quantity.to_d } }
         (expected.keys | actual.keys).each do |ing_id|
           e = expected.fetch(ing_id, 0.to_d)
           a = actual.fetch(ing_id, 0.to_d)
@@ -98,6 +100,10 @@ module SalesReport
 
       details = diffs.map { |name, d| "#{name}: #{d[:lines].first(3).join('; ')}" }
       check(false, "Ventas que no descontaron igual que su receta", details)
+    end
+
+    def main_ids
+      @main_ids ||= Ingredient.where.not(alternate_of_id: nil).pluck(:id, :alternate_of_id).to_h
     end
 
     def negative_stock
