@@ -87,7 +87,28 @@ class Product < ApplicationRecord
   # Prepared products (Sandwich) never show "Agotado": with none prepared
   # they are made on the spot and the sale deducts the whole recipe.
   def sellable?
-    batch_production? || stock.to_i.positive?
+    return true if batch_production?
+    stock.to_i.positive? && !Product.sold_out_piece_ids.include?(id)
+  end
+
+  # Productos "de pieza" (refrescos, aguas, pan…) agotados: descuentan una sola
+  # pieza de un solo insumo y ese insumo (con sus marcas alternas) está en 0 o
+  # menos. Se ven en gris y no se pueden picar (Diego 14/12: se vendió una
+  # San Pellegrino que no había). Las bebidas preparadas y los productos con
+  # opciones (Pie, Pan dulce: ahí se agota cada sabor) no se bloquean.
+  # Una sola consulta por petición.
+  def self.sold_out_piece_ids
+    Current.sold_out_product_ids ||= connection.select_values(<<~SQL).map(&:to_i).to_set
+      SELECT p.id FROM products p
+      JOIN recipe_lines rl ON rl.product_id = p.id
+      JOIN ingredients i ON i.id = rl.ingredient_id
+      WHERE p.active = 1 AND COALESCE(p.batch_production, 0) = 0
+        AND i.unit = 'pza' AND i.archived_at IS NULL
+        AND (SELECT COUNT(*) FROM recipe_lines r2 WHERE r2.product_id = p.id) = 1
+        AND NOT EXISTS (SELECT 1 FROM option_groups og WHERE og.product_id = p.id AND og.active = 1)
+        AND i.stock + (SELECT COALESCE(SUM(alt.stock), 0) FROM ingredients alt
+                       WHERE alt.alternate_of_id = i.id AND alt.archived_at IS NULL AND alt.stock > 0) <= 0
+    SQL
   end
 
   def suggested_extra_price

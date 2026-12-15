@@ -89,6 +89,9 @@ module SalesReport
         (expected.keys | actual.keys).each do |ing_id|
           e = expected.fetch(ing_id, 0.to_d)
           a = actual.fetch(ing_id, 0.to_d)
+          # Insumo archivado después de la venta: la receta de hoy ya no lo
+          # pide, pero en su momento sí se descontó bien (San Pellegrino 14/12).
+          next if e.zero? && archived_ids.include?(ing_id)
           next if (e - a).abs <= [ e.abs, a.abs ].max * TOLERANCE
           name = Ingredient.find_by(id: ing_id)&.name || "insumo #{ing_id}"
           key = item.product.name
@@ -100,6 +103,10 @@ module SalesReport
 
       details = diffs.map { |name, d| "#{name}: #{d[:lines].first(3).join('; ')}" }
       check(false, "Ventas que no descontaron igual que su receta", details)
+    end
+
+    def archived_ids
+      @archived_ids ||= Ingredient.where.not(archived_at: nil).pluck(:id).to_set
     end
 
     def main_ids

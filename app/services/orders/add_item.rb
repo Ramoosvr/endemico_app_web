@@ -22,6 +22,7 @@ module Orders
     def call
       quantity = @params[:quantity].to_i
       quantity = 1 if quantity < 1
+      raise Invalid, "#{@product.name} está agotado." unless @product.sellable?
 
       remove_ids   = Array(@params[:remove_ingredient_ids]).map(&:to_i).reject(&:zero?)
       extra_pi_ids = Array(@params[:extra_product_ingredient_ids]).map(&:to_i).reject(&:zero?)
