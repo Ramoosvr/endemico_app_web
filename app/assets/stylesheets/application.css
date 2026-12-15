@@ -4270,6 +4270,19 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .caja-head h2 { margin: 0 0 4px; font-family: Georgia, serif; color: var(--coffee); font-size: 22px; font-weight: 500; }
 .caja-head-hint { margin: 0; color: var(--ink-mute); font-size: 13px; }
 
+/* Borrador recuperado del corte (no se pierde lo capturado al salir a vender) */
+.caja-draft {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 10px;
+  background: #e9efd6; color: #4d5e23; border: 1px solid #c5d49a; font-size: 14px;
+}
+.caja-draft[hidden] { display: none; }
+.caja-draft-reset {
+  appearance: none; border: 1px solid currentColor; background: transparent; color: inherit;
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  min-height: 36px;
+}
+
 .caja-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
