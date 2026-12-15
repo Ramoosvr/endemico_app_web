@@ -62,7 +62,9 @@ class Merma < ApplicationRecord
 
   private
 
+  # PEPS: la merma vale lo que costaba el lote de donde salió.
   def decrement_ingredient_stock
-    ingredient.apply_movement!(-amount.to_d, kind: "merma", user: user, note: reason)
+    mv = ingredient.apply_movement!(-amount.to_d, kind: "merma", user: user, note: reason)
+    update_column(:value, (amount.to_d * mv.unit_cost.to_d).round(2)) if mv.unit_cost.to_d.positive?
   end
 end

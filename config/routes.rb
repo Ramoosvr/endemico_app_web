@@ -132,6 +132,7 @@ Rails.application.routes.draw do
   end
 
   get "insumos" => "ingredients#index", as: :insumos
+  get "insumos/lotes" => "lotes#index", as: :lotes
   resources :ingredients, only: [ :index, :create, :edit, :update, :destroy ] do
     post :compra, on: :member
     post :reactivar, on: :member

@@ -77,6 +77,10 @@ module Matriz
         avisos: notes,
         stock: Ingredient.active.where.not(external_id: nil).map { |i| { cod: i.external_id, stock: i.stock.to_f } },
         nuevos: nuevos,
+        precios: Ingredient.active.where.not(pending_package_price: nil).where.not(external_id: nil)
+                           .map { |i| { cod: i.external_id, precio: i.pending_package_price.to_f } },
+        caducidades: Inventory::LotsSheet.expiry_by_code,
+        **Inventory::LotsSheet.response_for(@payload["lotes_version"]),
         pedir_recetas: self.class.recipes_requested?,
         hora: Time.current.iso8601
       }
@@ -135,6 +139,7 @@ module Matriz
 
         first_time = ing.new_record? || !ing.inventory_movements.exists?
         unit = unit_for(present_unit(row["stock_unidad"]) || row["unidad"])
+        keep_pos_price = waiting_for_price?(ing, row)
         ing.assign_attributes(
           external_id: cod,
           name: name,
@@ -153,6 +158,9 @@ module Matriz
           archived_at: nil,
           matriz_seen_at: now
         )
+        # PEPS (14 dic): el POS le pidió a la hoja su último precio pagado;
+        # mientras la hoja no lo traiga, se queda el precio del POS.
+        ing.restore_attributes(%i[package_price unit_cost cost_per_unit]) if keep_pos_price
         # Diego (12/12): el mínimo se pone en Matriz (MINIMO EN STOCK). Celda
         # vacía = sin mínimo. Sin la columna en la hoja no se toca.
         ing.min_stock = [ number(row["minimo"]) || 0, 0 ].max if row.key?("minimo")
@@ -178,6 +186,24 @@ module Matriz
       notes << "Catálogo de Matriz actualizado en #{updated.size} insumo(s): #{updated.first(15).join(', ')}#{'…' if updated.size > 15}." if updated.any?
       listed = rows.map { |r| r["cod"].to_s.strip }.reject(&:blank?)
       archive_missing(seen, listed) if rows.size >= MIN_ROWS_TO_ARCHIVE
+    end
+
+    # true = la hoja todavía no trae el precio que le pidió el POS.
+    def waiting_for_price?(ing, row)
+      pending = ing.pending_package_price
+      return false if pending.nil? || ing.new_record?
+      if (number(row["precio"]).to_d - pending.to_d).abs < 0.01
+        ing.pending_package_price = nil
+        ing.pending_price_at = nil
+        return false
+      end
+      if ing.pending_price_at && ing.pending_price_at < Inventory::MatrizPrice::GIVE_UP_AFTER.ago
+        errors << "Precio: #{ing.external_id} #{ing.name} no se pudo escribir en Matriz (¿falta actualizar el script?); se queda el de la hoja."
+        ing.pending_package_price = nil
+        ing.pending_price_at = nil
+        return false
+      end
+      true
     end
 
     def same_name?(a, b)

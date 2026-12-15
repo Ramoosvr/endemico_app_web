@@ -154,6 +154,9 @@ class EntradasController < ApplicationController
       end
     end
 
+    # PEPS (14 dic): Matriz toma el último precio pagado (candado de 50%).
+    entries.each { |e| Inventory::MatrizPrice.after_arrival!(e) }
+
     if new_payment
       PacoBot.payment(new_payment.reload, base_url: request.base_url)
     elsif earlier
@@ -193,6 +196,10 @@ class EntradasController < ApplicationController
     end
     if review == "deshacer"
       entry.update!(price_review: nil, price_reviewed_at: nil, price_reviewed_by: nil)
+    elsif review == "actualizar_matriz"
+      # Aprobado por un admin: se escribe solo en Matriz, aunque brinque más de 50%.
+      Inventory::MatrizPrice.approve!(entry, current_user) ||
+        entry.update!(price_review: review, price_reviewed_at: Time.current, price_reviewed_by: current_user)
     else
       entry.update!(price_review: review, price_reviewed_at: Time.current, price_reviewed_by: current_user)
     end

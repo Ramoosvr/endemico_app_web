@@ -10,7 +10,10 @@
  *     STOCK que alguien escribió a mano (el POS los guarda como conteo);
  *   - escribe en la columna STOCK lo que el POS tiene (ventas, compras, mermas);
  *   - agrega en su sección los insumos dados de alta en el POS;
- *   - si en el POS presionaron "Actualizar recetas", manda el Recetario.
+ *   - si en el POS presionaron "Actualizar recetas", manda el Recetario;
+ *   - escribe en PRECIO el último precio pagado que le pide el POS (PEPS);
+ *   - escribe en FECHA DE CADUCIDAD la caducidad más próxima de lo que queda;
+ *   - llena la pestaña "Costo por lote" (solo lectura) cuando algo cambió.
  */
 
 var INV_SHEET = 'Inventario';
@@ -18,6 +21,7 @@ var REC_SHEET = 'Recetario';
 var EQ_SHEET = 'Equivalencias POS';
 var SKIP_SECTIONS = ['EQUIPO'];
 var STATUS_CELL = 'B2';
+var LOTS_SHEET = 'Costo por lote';
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('POS')
@@ -89,7 +93,10 @@ function syncNow() {
     var queue = JSON.parse(docProps.getProperty('conteos') || '{}');
     var conteos = Object.keys(queue).map(function (cod) { return { cod: cod, stock: queue[cod] }; });
 
-    var res = post_('/api/v1/matriz/sync', { inventario: layout.items, conteos: conteos });
+    var lotesVersion = docProps.getProperty('lotes_version') || '';
+    if (!ss.getSheetByName(LOTS_SHEET)) lotesVersion = '';
+    var res = post_('/api/v1/matriz/sync', { inventario: layout.items, conteos: conteos, lotes_version: lotesVersion });
+    var lotes = res.lotes, lotesV = res.lotes_version;
     if (conteos.length) {
       // Only drop what was sent; keep anything typed during the request.
       var latest = JSON.parse(docProps.getProperty('conteos') || '{}');
@@ -109,6 +116,9 @@ function syncNow() {
 
     writeStock_(sheet, readLayout_(sheet), res.stock || [], docProps);
     appendNew_(sheet, readLayout_(sheet), res.nuevos || []);
+    writePrices_(sheet, readLayout_(sheet), res.precios || []);
+    writeExpiry_(sheet, readLayout_(sheet), res.caducidades);
+    if (lotes) { writeLots_(ss, lotes); docProps.setProperty('lotes_version', lotesV || ''); }
 
     var errs = (res.errores || []).length;
     sheet.getRange(STATUS_CELL).setValue('POS: sincronizado ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm') +
@@ -155,7 +165,8 @@ function readLayout_(sheet) {
     articulo: h.indexOf('ARTICULO'), marca: h.indexOf('MARCA'), cantidad: h.indexOf('CANTIDAD'),
     unidad: unidades[0], paquete: h.indexOf('PAQUETE'), precio: h.indexOf('PRECIO'),
     precio_unitario: h.indexOf('PRECIO UNITARIO'), stock: h.indexOf('STOCK'), stock_unidad: unidades[1],
-    donde_comprar: h.indexOf('DONDE COMPRAR'), minimo: h.indexOf('MINIMO')
+    donde_comprar: h.indexOf('DONDE COMPRAR'), minimo: h.indexOf('MINIMO'),
+    caducidad: h.indexOf('FECHA DE CADUCIDAD')
   };
   var items = [], section = '', sectionPos = 0, sectionLastRow = {};
   for (var r = headerRow + 1; r < values.length; r++) {
@@ -225,4 +236,44 @@ function appendNew_(sheet, layout, nuevos) {
     known[n.cod] = true;
     layout = readLayout_(sheet);
   });
+}
+
+/** PEPS: el POS pide escribir en PRECIO el último precio pagado (PRECIO UNITARIO sigue con su fórmula). */
+function writePrices_(sheet, layout, precios) {
+  if (!precios.length || layout.cols.precio < 0) return;
+  var byCod = {};
+  precios.forEach(function (p) { byCod[p.cod] = p.precio; });
+  layout.items.forEach(function (it) {
+    if (!(it.cod in byCod)) return;
+    var v = Math.round(byCod[it.cod] * 100) / 100;
+    if (Number(it.precio) !== v) sheet.getRange(it.row, layout.cols.precio + 1).setValue(v);
+  });
+}
+
+/** Pestaña "Costo por lote": la reescribe completa con lo que manda el POS. */
+function writeLots_(ss, rows) {
+  var sh = ss.getSheetByName(LOTS_SHEET) || ss.insertSheet(LOTS_SHEET);
+  sh.clearContents();
+  if (!rows.length) return;
+  sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+}
+
+/** FECHA DE CADUCIDAD: la más próxima de lo que queda en stock (texto dd/mm/aaaa, vacío si no caduca). */
+function writeExpiry_(sheet, layout, caducidades) {
+  if (!caducidades || layout.cols.caducidad < 0) return;
+  var byCod = {};
+  caducidades.forEach(function (c) { byCod[c.cod] = c.fecha; });
+  var n = sheet.getLastRow() - layout.headerRow;
+  var range = sheet.getRange(layout.headerRow + 1, layout.cols.caducidad + 1, n, 1);
+  var col = range.getDisplayValues();
+  var codes = sheet.getRange(layout.headerRow + 1, layout.cols.cod + 1, n, 1).getValues();
+  var changed = false;
+  for (var i = 0; i < n; i++) {
+    var cod = String(codes[i][0] || '').trim();
+    if (!cod || !(cod in byCod)) continue;
+    if (col[i][0] !== byCod[cod]) { col[i][0] = byCod[cod]; changed = true; }
+  }
+  if (changed) { range.setNumberFormat('@'); range.setValues(col); }
 }
