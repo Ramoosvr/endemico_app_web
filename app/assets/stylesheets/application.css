@@ -13,6 +13,7 @@
   --ink-mute: #8e6c4e;
   --danger-bg: #f2d6c5;
   --danger-text: #7a2a10;
+  --missing: #C62828;      /* lo que falta llenar en un formulario */
 
   --shadow-warm: 0 30px 60px -22px rgba(42, 20, 10, .55), 0 10px 25px -15px rgba(180, 81, 44, .25);
 }
@@ -6551,6 +6552,13 @@ select.tk-input {
 .tk-cost { border-top: 1px solid rgba(43, 26, 16, .08); padding-top: 12px; }
 .tk-line-info { color: var(--ink-mute); font-size: 12px; margin-top: -4px; }
 .tk-line-info b { color: var(--terracotta-dark); font-weight: 600; }
+/* Insumos parecidos antes de dar de alta uno nuevo */
+.tk-similar {
+  display: block; width: 100%; min-height: 44px; margin-top: 8px; text-align: left;
+  background: var(--cream); border: 1px solid rgba(43, 26, 16, .14); border-radius: 10px;
+  padding: 10px 12px; font: inherit; font-size: 15px; color: var(--coffee); cursor: pointer;
+}
+.tk-similar--new { background: none; color: var(--ink-mute); }
 .tk-add {
   width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px; cursor: pointer;
   background: transparent; border: 1px dashed rgba(43, 26, 16, .25); color: var(--terracotta-dark); font: inherit; font-size: 14px;
@@ -6582,6 +6590,20 @@ select.tk-input {
 .tk-note-input { width: 100%; box-sizing: border-box; }
 .tk-foot { position: sticky; bottom: 12px; margin-top: 14px; box-shadow: 0 8px 24px rgba(43, 26, 16, .08); z-index: 2; }
 .tk-missing { font-size: 12px; color: var(--ink-mute); }
+.tk-missing.tk-missing--on { color: var(--missing); font-weight: 600; }
+/* Lo que falta llenar al tocar "Revisar y registrar" */
+.tk-bad > span { color: var(--missing); }
+.tk-bad .tk-input, .tk-input.tk-bad, textarea.tk-bad {
+  border-color: var(--missing); box-shadow: inset 0 -3px 0 var(--missing);
+}
+.tk-pills.tk-bad { padding: 6px; margin: -6px; border-radius: 14px; box-shadow: 0 0 0 2px var(--missing); }
+.tk-photo.tk-bad { border-color: var(--missing); box-shadow: 0 0 0 1px var(--missing); }
+.tk-field.tk-bad::after, .tk-pills.tk-bad::after, .tk-photo.tk-bad::after {
+  content: "Falta llenar esto"; color: var(--missing); font-size: 12px; font-weight: 600;
+}
+.tk-pills.tk-bad::after { flex-basis: 100%; padding-left: 4px; }
+.tk-photo.tk-bad { flex-wrap: wrap; }
+.tk-photo.tk-bad::after { flex-basis: 100%; }
 .tk-foot-actions { display: flex; gap: 8px; align-items: center; }
 .tk-submit { width: auto; min-width: 220px; margin: 0; }
 .tk-submit:disabled { opacity: .45; cursor: not-allowed; }
