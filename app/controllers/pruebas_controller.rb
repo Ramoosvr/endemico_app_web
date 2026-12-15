@@ -1,4 +1,7 @@
 class PruebasController < ApplicationController
+  # Para quién puede ser una cortesía (la barista elige uno al registrarla).
+  COURTESY_PEOPLE = %w[Diego Alejandro Emanuel Gael].freeze
+
   def index
     @products = Product.active.includes({ product_ingredients: :ingredient }, option_groups: :option_choices)
                         .order(:kind, :name)
@@ -22,14 +25,19 @@ class PruebasController < ApplicationController
     reason  = params[:reason].to_s.strip.presence
     note    = reason == "prueba" ? "PRUEBA — admin" : "CORTESÍA — admin"
     note    = "#{note} (#{params[:note].to_s.strip})" if params[:note].present?
+    courtesy_for = nil
+    unless reason == "prueba"
+      courtesy_for = COURTESY_PEOPLE.find { |name| name == params[:courtesy_for].to_s }
+      redirect_to pruebas_path, alert: "Elige para quién es la cortesía." and return unless courtesy_for
+    end
 
     Order.transaction do
-      order = current_user.orders.create!(status: "open", total: 0)
+      order = current_user.orders.create!(status: "open", total: 0, customer_name: courtesy_for)
       Orders::AddItem.call(order: order, product: product, params: params, notes: note, free: true)
       order.complete!(payment_method: "cortesía")
     end
 
-    redirect_to pruebas_path, notice: "#{product.name} consumido como #{reason || "cortesía"}. Stock descontado."
+    redirect_to pruebas_path, notice: "#{product.name} consumido como #{reason || "cortesía"}#{" para #{courtesy_for}" if courtesy_for}. Stock descontado."
   rescue Orders::AddItem::Invalid, ActiveRecord::RecordInvalid => e
     redirect_to pruebas_path, alert: "No se pudo registrar: #{e.message}"
   end

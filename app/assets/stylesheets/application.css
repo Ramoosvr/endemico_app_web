@@ -6952,3 +6952,7 @@ select.tk-input {
   .prot-step { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .prot-chip { transition: none; } }
+
+/* Pruebas y cortesías: "¿Para quién?" (Diego, Alejandro, Emanuel, Gael) */
+.courtesy-for[hidden] { display: none; }
+.cname-body .courtesy-for { margin-bottom: 16px; }

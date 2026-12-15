@@ -1,0 +1,15 @@
+<%# Cortesía: la barista elige para quién es (obligatorio). En pruebas se oculta. %>
+<section class="cmz-section courtesy-for" data-courtesy-for>
+  <h3 class="cmz-section-title">¿Para quién? <span class="cmz-req">obligatorio</span></h3>
+  <ul class="cmz-list cmz-list--chips cmz-list--row">
+    <% PruebasController::COURTESY_PEOPLE.each do |name| %>
+      <li class="cmz-item">
+        <label class="cmz-check">
+          <input type="radio" name="courtesy_for" value="<%= name %>">
+          <span class="cmz-item-name"><%= name %></span>
+        </label>
+      </li>
+    <% end %>
+  </ul>
+  <p class="cmz-error" data-courtesy-for-error hidden>Elige para quién es la cortesía.</p>
+</section>
