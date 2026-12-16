@@ -113,6 +113,7 @@ Rails.application.routes.draw do
   post "proveedores" => "supplier_payments#create"
   get  "proveedores/:id/ligar" => "supplier_payments#ligar", as: :ligar_pago
   post "proveedores/:id/ligar" => "supplier_payments#relink"
+  patch "proveedores/:id" => "supplier_payments#update", as: :proveedor_pago
 
   get  "caja"        => "cash_counts#index",  as: :cash_counts
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count

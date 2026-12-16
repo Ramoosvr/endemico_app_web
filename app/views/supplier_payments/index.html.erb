@@ -26,7 +26,20 @@
                 <td><strong><%= p.supplier.presence || "—" %></strong></td>
                 <td><%= p.description %></td>
                 <td><%= p.paid_with_label %></td>
-                <td class="rep-right">$<%= number_with_delimiter(format("%.2f", p.amount)) %></td>
+                <td class="rep-right">
+                  <% if admin? %>
+                    <details class="prov-edit">
+                      <summary title="Corregir la cantidad">$<%= number_with_delimiter(format("%.2f", p.amount)) %> <span class="prov-edit-icon" aria-hidden="true">✎</span></summary>
+                      <%= form_with url: proveedor_pago_path(p), method: :patch, local: true, class: "prov-edit-form" do %>
+                        <input type="number" name="supplier_payment[amount]" value="<%= format('%.2f', p.amount) %>" step="0.01" min="0.01" max="100000"
+                               inputmode="decimal" required aria-label="Cantidad pagada">
+                        <button type="submit" class="insumo-btn">Guardar</button>
+                      <% end %>
+                    </details>
+                  <% else %>
+                    $<%= number_with_delimiter(format("%.2f", p.amount)) %>
+                  <% end %>
+                </td>
                 <td>
                   <%= payment_balance_label(p) %>
                   <% if p.entradas.any? %><br><small><%= p.entradas.sort_by(&:created_at).map { |e| "#{e.entrada_label} $#{number_with_delimiter(format('%.2f', e.cost.to_d))}" }.join(" · ") %></small><% end %>

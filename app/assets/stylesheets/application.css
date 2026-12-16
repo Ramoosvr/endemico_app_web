@@ -6957,3 +6957,10 @@ select.tk-input {
 /* Pruebas y cortesías: "¿Para quién?" (Diego, Alejandro, Emanuel, Gael) */
 .courtesy-for[hidden] { display: none; }
 .cname-body .courtesy-for { margin-bottom: 16px; }
+
+/* Proveedores: el admin corrige la cantidad de un pago */
+.prov-edit summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.prov-edit summary::-webkit-details-marker { display: none; }
+.prov-edit-icon { color: var(--terracotta); font-size: 12px; margin-left: 2px; }
+.prov-edit-form { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.prov-edit-form input { width: 96px; padding: 4px 6px; font: inherit; text-align: right; border: 1px solid var(--cream-deep); border-radius: 6px; background: white; }

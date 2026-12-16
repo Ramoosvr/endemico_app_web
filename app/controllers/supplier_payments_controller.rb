@@ -3,6 +3,9 @@ class SupplierPaymentsController < ApplicationController
   # Entradas sin pago que se ofrecen para ligar a un pago.
   UNPAID_WINDOW = 14.days
 
+  # Corregir la cantidad de un pago ya registrado: solo admin.
+  before_action :require_admin!, only: :update
+
   def index
     @payment = SupplierPayment.new
     load_lists
@@ -48,6 +51,18 @@ class SupplierPaymentsController < ApplicationController
       load_lists
       flash.now[:alert] = @payment.errors.full_messages.join(". ")
       render :index, status: :unprocessable_entity
+    end
+  end
+
+  # Solo cambia la cantidad pagada; proveedor, qué se pagó, con qué y foto quedan igual.
+  def update
+    payment = SupplierPayment.find(params[:id])
+    before = payment.amount
+    amount = params.dig(:supplier_payment, :amount).to_s.delete(",").presence
+    if payment.update(amount: amount)
+      redirect_to proveedores_path, notice: "Pago a #{payment.supplier} corregido: $#{format('%.2f', before)} → $#{format('%.2f', payment.amount)}. #{helpers.payment_balance_label(payment)}."
+    else
+      redirect_to proveedores_path, alert: payment.errors.full_messages.join(". ")
     end
   end
 
