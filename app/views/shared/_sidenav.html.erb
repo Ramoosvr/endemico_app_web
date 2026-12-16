@@ -13,6 +13,7 @@
       [ "Caja",         cash_counts_path,   :caja ],
       [ "Efectivo",     efectivo_path,      :efectivo ],
       [ "Proveedores",  proveedores_path,   :proveedores ],
+      [ "Deudas",       deudas_path,        :deudas ],
       [ "Entradas",     entradas_path,      :entradas ],
       [ "Merma",        merma_path,         :merma ],
       [ "Pruebas",      pruebas_path,       :pruebas ],
@@ -36,7 +37,7 @@
   ]
   # El gerente ve solo las secciones que el admin le prendió en Usuarios.
   groups = groups.map { |title, links|
-    [ title, links.select { |_, _, key| key == :backoffice || (key == :usuarios ? admin? : can_see?(key)) } ]
+    [ title, links.select { |_, _, key| key == :backoffice || key == :deudas || (key == :usuarios ? admin? : can_see?(key)) } ]
   }.reject { |_, links| links.empty? }
 %>
 <aside class="side-nav" aria-label="Menú del backoffice">

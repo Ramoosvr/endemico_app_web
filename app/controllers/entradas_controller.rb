@@ -127,7 +127,7 @@ class EntradasController < ApplicationController
       )
       return back_with(new_payment.errors.full_messages.join(". ")) unless new_payment.valid?
     elsif earlier.nil? && pay != "despues"
-      return back_with("Di si lo que llegó de #{supplier} ya se pagó, ya estaba pagado o se paga después.")
+      return back_with("Di si lo que llegó de #{supplier} ya se pagó, ya estaba pagado o quedó con pago pendiente.")
     end
 
     entries = []
@@ -161,6 +161,8 @@ class EntradasController < ApplicationController
       PacoBot.payment(new_payment.reload, base_url: request.base_url)
     elsif earlier
       PacoBot.entradas_linked(entries, earlier.reload, ticket: ticket, base_url: request.base_url)
+    else
+      BuroCredito.new_debt(ticket.reload, base_url: request.base_url)
     end
 
     names = entries.map { |e| "+#{fmt(e.quantity)} #{e.ingredient.unit} #{e.ingredient.name}" }.join(", ")
@@ -169,7 +171,7 @@ class EntradasController < ApplicationController
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
-    msg << "Queda pendiente de pago." if pay == "despues"
+    msg << "Queda con pago pendiente: se anotó en Deudas." if pay == "despues"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")

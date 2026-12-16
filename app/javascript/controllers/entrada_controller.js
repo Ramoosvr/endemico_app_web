@@ -666,7 +666,7 @@ export default class extends Controller {
     if (c === "ahora") {
       this.line(`Pago: <strong>$${this.money(this.payAmountTarget.value)}</strong> ahorita, con ${this.esc(this.paidWithLabel().toLowerCase())}.`)
     } else if (c === "despues") {
-      this.line("Pago: <strong>se paga después</strong> (queda pendiente).")
+      this.line("Pago: <strong>pendiente</strong> (se quedó a deber; se anota en Deudas).")
     } else {
       const p = this.paymentsValue.find((x) => String(x.id) === c)
       this.line(`Pago: ya estaba pagado (<strong>${this.esc(p ? p.label : "")}</strong>).`)

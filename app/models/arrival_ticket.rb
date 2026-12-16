@@ -13,6 +13,49 @@ class ArrivalTicket < ApplicationRecord
   validates :extra_note, length: { maximum: 80 }
 
   scope :live, -> { where(annulled_at: nil) }
+  # "Pago pendiente": llegó y se quedó a deber (no se ligó a ningún pago).
+  scope :pending_payment, -> { live.where(supplier_payment_id: nil) }
+
+  # Lo que falta pagar del ticket: sus insumos sin pago (no anulados) más los
+  # otros cargos (envío…). annulled: ids de entradas anuladas, para no repetir la consulta.
+  def owed(annulled = InventoryMovement.annulled_entrada_ids)
+    return 0.to_d if annulled_at || supplier_payment_id
+    unpaid_entradas(annulled).sum { |e| e.cost.to_d } + extra_cost.to_d
+  end
+
+  def unpaid_entradas(annulled = InventoryMovement.annulled_entrada_ids)
+    entradas.select { |e| e.supplier_payment_id.nil? && e.quantity.to_d.positive? && e.cost.to_d.positive? && !annulled.include?(e.id) }
+  end
+
+  def days_owed(today = Date.current) = (today - created_at.to_date).to_i
+
+  # Deudas abiertas, la más vieja primero, agrupadas por proveedor:
+  # [{ supplier:, total:, oldest:, tickets: [{ ticket:, owed:, entradas: }] }], la deuda más grande primero.
+  def self.debts
+    annulled = InventoryMovement.annulled_entrada_ids
+    rows = pending_payment.includes(:user, entradas: :ingredient, photo_attachment: :blob).order(:created_at).filter_map do |t|
+      owed = t.owed(annulled)
+      { ticket: t, owed: owed, entradas: t.unpaid_entradas(annulled) } if owed.positive?
+    end
+    rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |_, list|
+      { supplier: list.first[:ticket].supplier, total: list.sum { |r| r[:owed] },
+        oldest: list.first[:ticket].created_at, tickets: list }
+    end.sort_by { |d| -d[:total] }
+  end
+
+  # Después de registrar o corregir un pago: los tickets que quedaron con todo
+  # pagado salen de Deudas (se ligan al pago, así sus otros cargos cuentan en
+  # el cuadre) y los que el pago dejó de cubrir vuelven a Deudas.
+  def self.settle!(payment)
+    annulled = InventoryMovement.annulled_entrada_ids
+    ids = payment.entradas.where.not(arrival_ticket_id: nil).distinct.pluck(:arrival_ticket_id)
+    live.where(id: ids, supplier_payment_id: nil).includes(:entradas).each do |t|
+      t.update_columns(supplier_payment_id: payment.id) if t.unpaid_entradas(annulled).empty?
+    end
+    live.where(supplier_payment_id: payment.id).includes(:entradas).each do |t|
+      t.update_columns(supplier_payment_id: nil) if t.unpaid_entradas(annulled).any?
+    end
+  end
 
   def invoice_label = invoice? ? "Con factura" : "Sin factura"
   validate :photo_required

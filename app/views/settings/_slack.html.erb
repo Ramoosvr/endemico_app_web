@@ -4,6 +4,7 @@
 <% chef_own = SlackNotifier.own_url("chef_webhook_url").present? %>
 <% checador_own = ChecadorBot.configured? %>
 <% paco_own = PacoBot.own_url.present? %>
+<% buro_own = BuroCredito.own_url.present? %>
 <% reportes_own = SalesReport::SlackMessage.url.present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
@@ -102,6 +103,34 @@
         <input type="url" name="settings[paco_webhook_url]" value="<%= @settings["paco_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
       <button type="submit" name="probar" value="paco" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>📒 Buró de Crédito <small>· a quién le debemos</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if buro_own %>"><%= buro_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">Avisa al momento cuando llega mercancía con pago pendiente y cada día manda a quién le debemos, cuánto y desde cuándo. Sin link propio usa el de Paco.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook del Buró de Crédito</span>
+        <input type="url" name="settings[buro_webhook_url]" value="<%= @settings["buro_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <div class="ajustes-grid ajustes-grid--2">
+        <label class="ajustes-field">
+          <span>Resumen diario</span>
+          <select name="settings[buro_enabled]">
+            <option value="true" <%= "selected" if @settings["buro_enabled"].to_s == "true" %>>Prendido</option>
+            <option value="false" <%= "selected" if @settings["buro_enabled"].to_s != "true" %>>Apagado</option>
+          </select>
+        </label>
+        <label class="ajustes-field">
+          <span>Hora del resumen</span>
+          <select name="settings[buro_hour]">
+            <% (5..22).each do |h| %><option value="<%= h %>" <%= "selected" if @settings["buro_hour"].to_i == h %>><%= format("%d:00", h) %></option><% end %>
+          </select>
+        </label>
+      </div>
+      <button type="submit" name="probar" value="buro" class="slack-try">Guardar y probar</button>
     </article>
 
     <article class="slack-card">

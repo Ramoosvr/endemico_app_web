@@ -110,6 +110,8 @@ Rails.application.routes.draw do
   post "preparacion/:id/anular" => "producciones#anular", as: :anular_produccion
   get  "produccion", to: redirect("/preparacion")
   get  "proveedores" => "supplier_payments#index", as: :proveedores
+  # A quién le debemos: lo que llegó con pago pendiente (admin y gerente).
+  get  "deudas" => "deudas#index", as: :deudas
   post "proveedores" => "supplier_payments#create"
   get  "proveedores/:id/ligar" => "supplier_payments#ligar", as: :ligar_pago
   post "proveedores/:id/ligar" => "supplier_payments#relink"

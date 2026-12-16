@@ -1,0 +1,64 @@
+<% content_for :title, "Deudas · Endémico" %>
+<% money = ->(x) { "$#{number_with_delimiter(format('%.2f', x.to_d))}" } %>
+<% age = ->(days) { days.zero? ? "hoy" : (days == 1 ? "ayer" : "hace #{days} días") } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Deudas", active: :deudas, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>A quién le debemos</h2>
+      <p>Lo que llegó en <strong>Llegó mercancía</strong> con <strong>Pago pendiente</strong> y todavía no se paga. Para saldar una deuda, aprieta <strong>Registrar pago</strong>: abre Proveedores con ese proveedor y sus entradas ya elegidas. El bot <strong>Buró de Crédito</strong> manda esta lista a Slack cada día.</p>
+    </section>
+
+    <div class="dif-summary">
+      <div><span>Le debemos</span><strong class="<%= 'gan-neg' if @total.positive? %>"><%= money.call(@total) %></strong></div>
+      <div><span>Proveedores</span><strong><%= @debts.size %></strong></div>
+      <div><span>Tickets sin pagar</span><strong><%= @tickets %></strong></div>
+      <div><span>La más vieja</span><strong><%= @oldest ? age.call((Date.current - @oldest.to_date).to_i) : "—" %></strong></div>
+    </div>
+
+    <% if @debts.empty? %>
+      <p class="pos-empty">No le debemos a nadie. ✅</p>
+    <% else %>
+      <% @debts.each do |d| %>
+        <% ids = d[:tickets].flat_map { |r| r[:entradas].map(&:id) } %>
+        <section class="deuda">
+          <header class="deuda-head">
+            <div>
+              <h3><%= d[:supplier] %></h3>
+              <small><%= d[:tickets].size %> <%= d[:tickets].size == 1 ? "ticket" : "tickets" %> · desde <%= age.call((Date.current - d[:oldest].to_date).to_i) %></small>
+            </div>
+            <strong class="gan-neg deuda-total"><%= money.call(d[:total]) %></strong>
+            <%= link_to "Registrar pago", proveedores_path(supplier: d[:supplier], entrada_ids: ids), class: "deuda-pay" %>
+          </header>
+          <table class="pruebas-table">
+            <thead>
+              <tr><th>Llegó</th><th>Recibió</th><th>Qué llegó</th><th class="rep-right">Debemos</th><th>Ticket</th></tr>
+            </thead>
+            <tbody>
+              <% d[:tickets].each do |r| %>
+                <% t = r[:ticket] %>
+                <% days = t.days_owed %>
+                <tr>
+                  <td><%= t.created_at.in_time_zone.strftime("%d/%m %H:%M") %><br><small class="<%= 'gan-neg' if days >= 7 %>"><%= age.call(days) %></small></td>
+                  <td><%= t.user&.name %></td>
+                  <td>
+                    <%= r[:entradas].map(&:entrada_label).join(", ") %>
+                    <% if t.extra_cost.to_d.positive? %><br><small>+ <%= t.extra_note %> <%= money.call(t.extra_cost) %></small><% end %>
+                    <% if t.note.present? %><br><small><%= t.note %></small><% end %>
+                  </td>
+                  <td class="rep-right"><strong><%= money.call(r[:owed]) %></strong></td>
+                  <td><% if t.photo.attached? %><%= link_to "Ver foto", rails_blob_path(t.photo, disposition: "inline"), target: "_blank", rel: "noopener" %><% else %>—<% end %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </section>
+      <% end %>
+    <% end %>
+  </div>
+</div>

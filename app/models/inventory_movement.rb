@@ -41,6 +41,12 @@ class InventoryMovement < ApplicationRecord
     live_entradas.where(supplier_payment_id: nil).where.not(cost: nil).where("cost > 0")
   end
 
+  # Las que se pueden ligar a un pago: las recientes y, sin importar la fecha,
+  # las de un ticket que se dejó con pago pendiente (Deudas / Buró de crédito).
+  def self.payable_entradas(since:)
+    unpaid_entradas.where("inventory_movements.created_at >= ? OR inventory_movements.arrival_ticket_id IS NOT NULL", since)
+  end
+
   def self.annulled_entrada_ids
     where(kind: "compra").where("note LIKE ?", "#{ANNUL_NOTE}%").pluck(:note).map { |n| n[/#(\d+)/, 1].to_i }
   end

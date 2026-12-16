@@ -7,7 +7,8 @@ class SupplierPaymentsController < ApplicationController
   before_action :require_admin!, only: :update
 
   def index
-    @payment = SupplierPayment.new
+    # Desde Deudas: "Registrar pago" llega con el proveedor y sus entradas.
+    @payment = SupplierPayment.new(supplier: params[:supplier].to_s.squish.presence)
     load_lists
   end
 
@@ -32,8 +33,9 @@ class SupplierPaymentsController < ApplicationController
     saved = SupplierPayment.transaction do
       next false unless @payment.save
       # Solo entradas que siguen sin pago (nadie las ligó mientras tanto).
-      InventoryMovement.unpaid_entradas.where(id: entrada_ids, created_at: UNPAID_WINDOW.ago..)
+      InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).where(id: entrada_ids)
                        .update_all(supplier_payment_id: @payment.id)
+      ArrivalTicket.settle!(@payment)
       true
     end
 
@@ -69,7 +71,7 @@ class SupplierPaymentsController < ApplicationController
   # "Ligar entradas": corregir qué entradas de Llegó mercancía cubre un pago.
   def ligar
     @payment = SupplierPayment.includes(:user, entradas: :ingredient).find(params[:id])
-    candidates = InventoryMovement.unpaid_entradas.where(created_at: UNPAID_WINDOW.ago..).includes(:ingredient).order(:created_at).to_a
+    candidates = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient).order(:created_at).to_a
     @linked = @payment.entradas.sort_by(&:created_at)
     @same, @others = candidates.partition { |e| e.supplier_key == @payment.supplier_key }
   end
@@ -80,6 +82,7 @@ class SupplierPaymentsController < ApplicationController
     SupplierPayment.transaction do
       payment.entradas.where.not(id: ids).update_all(supplier_payment_id: nil)
       InventoryMovement.unpaid_entradas.where(id: ids).update_all(supplier_payment_id: payment.id)
+      ArrivalTicket.settle!(payment)
     end
     payment.reload
     PacoBot.relinked(payment, base_url: request.base_url)
@@ -98,7 +101,7 @@ class SupplierPaymentsController < ApplicationController
     @suppliers = SupplierPayment.supplier_suggestions
     @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
-    @unpaid = InventoryMovement.unpaid_entradas.where(created_at: UNPAID_WINDOW.ago..).includes(:ingredient)
+    @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)
                                .order(:created_at).map do |e|
       { id: e.id, key: e.supplier_key, supplier: e.supplier.to_s, label: e.entrada_label, cost: e.cost.to_f,
         date: e.created_at.in_time_zone.strftime("%d/%m %H:%M") }

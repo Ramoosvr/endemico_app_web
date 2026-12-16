@@ -23,6 +23,7 @@ class SettingsController < ApplicationController
       when "checador" then send_checador_test
       when "procesos" then send_procesos_test
       when "paco" then send_paco_test
+      when "buro" then send_buro_test
       when "reportes" then send_reportes_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
@@ -86,6 +87,13 @@ class SettingsController < ApplicationController
         SlackNotifier.post(PacoBot.test_text, url: url)
       end
     [ error, "Prueba de Paco enviada a Slack: revisa el canal." ]
+  end
+
+  # Buró de Crédito: el resumen de deudas de hoy (no marca el día como enviado).
+  def send_buro_test
+    url = BuroCredito.url
+    return [ "falta pegar el link del webhook del Buró de Crédito o el de Paco", nil ] if url.blank?
+    [ SlackNotifier.post("Prueba · #{BuroCredito.daily_text}", url: url), "Prueba del Buró de Crédito enviada a Slack: revisa el canal." ]
   end
 
   # ROZ: lo que llegó hoy (Llegó mercancía), como lo manda después de cada vuelta.

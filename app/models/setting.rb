@@ -39,6 +39,9 @@ class Setting < ApplicationRecord
     "roz_bot_token"            => "",
     "roz_channel"              => "C0CS6AW5ZFE",
     "paco_webhook_url"         => "",
+    "buro_webhook_url"         => "",
+    "buro_enabled"             => "true",
+    "buro_hour"                => "9",
     "shift_cutoff_hour"        => "12",
     "shift_morning_start"      => "06:00",
     "shift_morning_end"        => "14:00",
@@ -75,6 +78,8 @@ class Setting < ApplicationRecord
     "vision_abrir_check"      => :boolean,
     "vision_abrir_minutes"    => :integer,
     "sales_report_enabled"    => :boolean,
+    "buro_enabled"            => :boolean,
+    "buro_hour"               => :integer,
     "sales_report_fallback_hour" => :integer
   }.freeze
 

@@ -5692,6 +5692,16 @@ html, body { overflow-x: hidden; }
 .dif-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 18px; }
 .dif-summary div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid rgba(59,36,21,.12); border-radius: 12px; background: #fff; }
 .dif-summary span { font-size: 12px; color: var(--ink-mute); }
+
+/* Deudas: a quién le debemos (un bloque por proveedor) */
+.deuda { margin: 0 0 22px; }
+.deuda-head { display: flex; align-items: center; gap: 14px; padding: 0 2px 8px; border-bottom: 2px solid var(--terracotta); margin-bottom: 6px; }
+.deuda-head > div { flex: 1; min-width: 0; }
+.deuda-head h3 { margin: 0; font-size: 18px; color: var(--coffee); }
+.deuda-head small { color: var(--ink-mute); }
+.deuda-total { font-size: 20px; font-variant-numeric: tabular-nums; }
+.deuda-pay { padding: 9px 14px; border-radius: 10px; background: var(--terracotta); color: #fff; font-weight: 600; white-space: nowrap; }
+.deuda-pay:hover { background: var(--terracotta-dark); color: #fff; text-decoration: none; }
 .dif-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .dif-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Llegó mercancía: varios insumos por ticket + pago */

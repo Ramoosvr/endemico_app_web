@@ -15,6 +15,9 @@
     { label: "Ingresos y egresos", key: :movimientos,
       path:  movimientos_path,
       desc:  "Todo lo que entró y salió desde el inicio · ventas, proveedores, retiros" },
+    { label: "Deudas", key: :deudas,
+      path:  deudas_path,
+      desc:  @debt_total.positive? ? "Le debemos $#{number_with_delimiter(format('%.2f', @debt_total))} a #{@debt_count} #{@debt_count == 1 ? 'proveedor' : 'proveedores'}" : "No le debemos a nadie · lo que llega con pago pendiente" },
     { label: "Ganancias", key: :ganancias,
       path:  ganancias_path,
       desc:  "Cuánto hemos ganado o perdido con cada producto" },
@@ -31,7 +34,7 @@
       path:  usuarios_path,
       desc:  "#{@users_count} usuarios · admin, gerentes y baristas" }
   ]
-  cards = cards.select { |c| c[:key] == :usuarios ? admin? : can_see?(c[:key]) }
+  cards = cards.select { |c| c[:key] == :deudas || (c[:key] == :usuarios ? admin? : can_see?(c[:key])) }
 %>
 
 <div class="pos">
