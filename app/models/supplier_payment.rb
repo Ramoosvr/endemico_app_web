@@ -12,6 +12,7 @@ class SupplierPayment < ApplicationRecord
   }.freeze
 
   belongs_to :user
+  belongs_to :paid_with_changed_by, class_name: "User", optional: true
   has_one_attached :photo
   # Las entradas de "Llegó mercancía" que cubre este pago (bot Paco).
   has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
@@ -30,6 +31,36 @@ class SupplierPayment < ApplicationRecord
 
   def paid_with_label
     PAID_WITH[paid_with] || "—"
+  end
+
+  def paid_with_changed? = paid_with_changed_at.present?
+
+  def previous_paid_with_label
+    PAID_WITH[previous_paid_with] || "—"
+  end
+
+  # El admin corrige con qué se pagó (transferencia → efectivo, sobres → caja…)
+  # y escribe por qué. Si ahora es de sobres, se descuenta de la semana que le
+  # toca; si deja de serlo, se regresa a los sobres. El efectivo de caja cuenta
+  # en Efectivo e Ingresos y egresos al momento; un corte ya cerrado guarda lo
+  # que había cuando se hizo.
+  def change_paid_with!(to:, reason:, by:)
+    to = to.to_s
+    reason = reason.to_s.squish
+    errors.add(:base, "Elige con qué se pagó") unless PAID_WITH.key?(to)
+    errors.add(:base, "Ya estaba como #{paid_with_label.downcase}") if to == paid_with
+    errors.add(:base, "Escribe por qué se cambia (ej. se pagó con dinero de caja, no por transferencia)") if reason.blank?
+    errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
+    return false if errors.any?
+
+    self.previous_paid_with = paid_with
+    self.paid_with = to
+    self.paid_with_note = reason
+    self.paid_with_changed_at = Time.current
+    self.paid_with_changed_by = by
+    self.envelope_week = nil
+    assign_envelope_week
+    save
   end
 
   # Suppliers already used, most recent first, to suggest while typing.

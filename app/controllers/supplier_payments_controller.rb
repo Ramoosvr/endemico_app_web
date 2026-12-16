@@ -3,7 +3,7 @@ class SupplierPaymentsController < ApplicationController
   # Entradas sin pago que se ofrecen para ligar a un pago.
   UNPAID_WINDOW = 14.days
 
-  # Corregir la cantidad de un pago ya registrado: solo admin.
+  # Corregir con qué se pagó un pago ya registrado: solo admin.
   before_action :require_admin!, only: :update
 
   def index
@@ -54,13 +54,13 @@ class SupplierPaymentsController < ApplicationController
     end
   end
 
-  # Solo cambia la cantidad pagada; proveedor, qué se pagó, con qué y foto quedan igual.
+  # Corregir con qué se pagó, con el motivo. Cantidad, proveedor y foto no cambian.
   def update
     payment = SupplierPayment.find(params[:id])
-    before = payment.amount
-    amount = params.dig(:supplier_payment, :amount).to_s.delete(",").presence
-    if payment.update(amount: amount)
-      redirect_to proveedores_path, notice: "Pago a #{payment.supplier} corregido: $#{format('%.2f', before)} → $#{format('%.2f', payment.amount)}. #{helpers.payment_balance_label(payment)}."
+    before = payment.paid_with_label
+    if payment.change_paid_with!(to: params[:paid_with], reason: params[:reason], by: current_user)
+      sobres = payment.from_envelopes? ? " Se descontó de los sobres de la semana #{EnvelopeWeek.new(payment.envelope_week).label}." : ""
+      redirect_to proveedores_path, notice: "Pago de $#{format('%.2f', payment.amount)} a #{payment.supplier}: #{before} → #{payment.paid_with_label}.#{sobres}"
     else
       redirect_to proveedores_path, alert: payment.errors.full_messages.join(". ")
     end
@@ -96,7 +96,7 @@ class SupplierPaymentsController < ApplicationController
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
     @week = EnvelopeWeek.current
     @suppliers = SupplierPayment.supplier_suggestions
-    @payments = SupplierPayment.recent.includes(:user, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
     @unpaid = InventoryMovement.unpaid_entradas.where(created_at: UNPAID_WINDOW.ago..).includes(:ingredient)
                                .order(:created_at).map do |e|

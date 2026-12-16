@@ -25,21 +25,29 @@
                 <td><%= p.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
                 <td><strong><%= p.supplier.presence || "—" %></strong></td>
                 <td><%= p.description %></td>
-                <td><%= p.paid_with_label %></td>
-                <td class="rep-right">
+                <td>
                   <% if admin? %>
                     <details class="prov-edit">
-                      <summary title="Corregir la cantidad">$<%= number_with_delimiter(format("%.2f", p.amount)) %> <span class="prov-edit-icon" aria-hidden="true">✎</span></summary>
+                      <summary title="Cambiar con qué se pagó"><%= p.paid_with_label %> <span class="prov-edit-icon" aria-hidden="true">✎</span></summary>
                       <%= form_with url: proveedor_pago_path(p), method: :patch, local: true, class: "prov-edit-form" do %>
-                        <input type="number" name="supplier_payment[amount]" value="<%= format('%.2f', p.amount) %>" step="0.01" min="0.01" max="100000"
-                               inputmode="decimal" required aria-label="Cantidad pagada">
+                        <select name="paid_with" aria-label="Con qué se pagó">
+                          <% SupplierPayment::PAID_WITH.each do |key, label| %>
+                            <option value="<%= key %>" <%= "selected" if key == p.paid_with %>><%= label %></option>
+                          <% end %>
+                        </select>
+                        <input type="text" name="reason" required maxlength="300" aria-label="Por qué se cambia"
+                               placeholder="¿Por qué? (ej. fue con dinero de caja)">
                         <button type="submit" class="insumo-btn">Guardar</button>
                       <% end %>
                     </details>
                   <% else %>
-                    $<%= number_with_delimiter(format("%.2f", p.amount)) %>
+                    <%= p.paid_with_label %>
+                  <% end %>
+                  <% if p.paid_with_changed? %>
+                    <small class="prov-changed">Antes: <%= p.previous_paid_with_label %> · <%= p.paid_with_note %> · <%= p.paid_with_changed_by&.name %> <%= p.paid_with_changed_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
                   <% end %>
                 </td>
+                <td class="rep-right">$<%= number_with_delimiter(format("%.2f", p.amount)) %></td>
                 <td>
                   <%= payment_balance_label(p) %>
                   <% if p.entradas.any? %><br><small><%= p.entradas.sort_by(&:created_at).map { |e| "#{e.entrada_label} $#{number_with_delimiter(format('%.2f', e.cost.to_d))}" }.join(" · ") %></small><% end %>

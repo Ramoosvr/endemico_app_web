@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -641,6 +641,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_233000) do
     t.string "supplier"
     t.string "paid_with"
     t.date "envelope_week"
+    t.string "previous_paid_with"
+    t.text "paid_with_note"
+    t.datetime "paid_with_changed_at"
+    t.integer "paid_with_changed_by_id"
     t.index ["created_at"], name: "index_supplier_payments_on_created_at"
     t.index ["envelope_week"], name: "index_supplier_payments_on_envelope_week"
     t.index ["supplier"], name: "index_supplier_payments_on_supplier"

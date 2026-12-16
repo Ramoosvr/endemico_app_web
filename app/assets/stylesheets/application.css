@@ -6958,9 +6958,11 @@ select.tk-input {
 .courtesy-for[hidden] { display: none; }
 .cname-body .courtesy-for { margin-bottom: 16px; }
 
-/* Proveedores: el admin corrige la cantidad de un pago */
+/* Proveedores: el admin corrige con qué se pagó (con motivo) */
 .prov-edit summary { list-style: none; cursor: pointer; white-space: nowrap; }
 .prov-edit summary::-webkit-details-marker { display: none; }
 .prov-edit-icon { color: var(--terracotta); font-size: 12px; margin-left: 2px; }
-.prov-edit-form { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
-.prov-edit-form input { width: 96px; padding: 4px 6px; font: inherit; text-align: right; border: 1px solid var(--cream-deep); border-radius: 6px; background: white; }
+.prov-edit-form { display: grid; gap: 6px; margin-top: 6px; min-width: 190px; }
+.prov-edit-form select, .prov-edit-form input { width: 100%; padding: 5px 6px; font: inherit; font-size: 13px; border: 1px solid var(--cream-deep); border-radius: 6px; background: white; }
+.prov-edit-form button { justify-self: start; }
+.prov-changed { display: block; margin-top: 4px; color: var(--ink-mute); font-size: 11px; line-height: 1.35; }
