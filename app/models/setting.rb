@@ -42,6 +42,10 @@ class Setting < ApplicationRecord
     "buro_webhook_url"         => "",
     "buro_enabled"             => "true",
     "buro_hour"                => "9",
+    "minigeorge_webhook_url"   => "",
+    "minigeorge_enabled"       => "true",
+    "minigeorge_morning_hour"  => "6",
+    "minigeorge_afternoon_hour" => "13",
     "shift_cutoff_hour"        => "12",
     "shift_morning_start"      => "06:00",
     "shift_morning_end"        => "14:00",
@@ -80,6 +84,9 @@ class Setting < ApplicationRecord
     "sales_report_enabled"    => :boolean,
     "buro_enabled"            => :boolean,
     "buro_hour"               => :integer,
+    "minigeorge_enabled"      => :boolean,
+    "minigeorge_morning_hour" => :integer,
+    "minigeorge_afternoon_hour" => :integer,
     "sales_report_fallback_hour" => :integer
   }.freeze
 

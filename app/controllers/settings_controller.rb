@@ -24,6 +24,8 @@ class SettingsController < ApplicationController
       when "procesos" then send_procesos_test
       when "paco" then send_paco_test
       when "buro" then send_buro_test
+      when "minigeorge" then send_minigeorge_test(:manana)
+      when "minigeorge_tarde" then send_minigeorge_test(:tarde)
       when "reportes" then send_reportes_test
       else send_daily_report_test(params[:probar] == "tarde")
       end
@@ -94,6 +96,12 @@ class SettingsController < ApplicationController
     url = BuroCredito.url
     return [ "falta pegar el link del webhook del Buró de Crédito o el de Paco", nil ] if url.blank?
     [ SlackNotifier.post("Prueba · #{BuroCredito.daily_text}", url: url), "Prueba del Buró de Crédito enviada a Slack: revisa el canal." ]
+  end
+
+  # MiniGeorge: el estimado de hoy ahorita (no marca el turno como enviado).
+  def send_minigeorge_test(shift)
+    error = MiniGeorge.deliver(shift: shift, title_prefix: "Prueba de MiniGeorge")
+    [ error, "Prueba de MiniGeorge (#{shift == :tarde ? 'tarde' : 'mañana'}) enviada a Slack: revisa el canal." ]
   end
 
   # ROZ: lo que llegó hoy (Llegó mercancía), como lo manda después de cada vuelta.

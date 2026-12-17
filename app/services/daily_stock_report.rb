@@ -133,6 +133,7 @@ module DailyStockReport
     safely("reporte") { SalesReport::Sender.tick(now: now) }
     safely("almacen") { Almacen::Bot.tick(now: now) }
     safely("buro") { BuroCredito.tick(now: now) }
+    safely("minigeorge") { MiniGeorge.tick(now: now) }
     return if SlackNotifier.chef_url.blank?
     SHIFTS.each_key { |shift| safely("remy #{shift}") { tick_shift(shift, now) } }
   end

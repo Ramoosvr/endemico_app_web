@@ -5,6 +5,7 @@
 <% checador_own = ChecadorBot.configured? %>
 <% paco_own = PacoBot.own_url.present? %>
 <% buro_own = BuroCredito.own_url.present? %>
+<% mg_own = MiniGeorge.own_url.present? %>
 <% reportes_own = SalesReport::SlackMessage.url.present? %>
 <section class="ajustes-group ajustes-group--slack" id="slack">
   <header class="ajustes-head">
@@ -103,6 +104,43 @@
         <input type="url" name="settings[paco_webhook_url]" value="<%= @settings["paco_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
       </label>
       <button type="submit" name="probar" value="paco" class="slack-try">Guardar y probar</button>
+    </article>
+
+    <article class="slack-card">
+      <header class="slack-card-head">
+        <h3>📊 MiniGeorge <small>· estimado por turno</small></h3>
+        <span class="slack-status<%= ' slack-status--on' if mg_own %>"><%= mg_own ? "Conectado" : "Sin conectar" %></span>
+      </header>
+      <p class="slack-card-text">El estimado de stock de cada turno con las métricas: lo que se usa ese día de la semana (últimas 4 semanas) + el mínimo. Dice qué comprar (y dónde), qué preparar y qué alcanza. En la mañana cubre todo el día; en la tarde, de 14:00 en adelante. Sin link propio usa el de Edna.</p>
+      <label class="ajustes-field">
+        <span>Link del webhook de MiniGeorge</span>
+        <input type="url" name="settings[minigeorge_webhook_url]" value="<%= @settings["minigeorge_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
+      </label>
+      <div class="ajustes-grid ajustes-grid--2">
+        <label class="ajustes-field">
+          <span>Mañana</span>
+          <select name="settings[minigeorge_morning_hour]">
+            <% (4..11).each do |h| %><option value="<%= h %>" <%= "selected" if @settings["minigeorge_morning_hour"].to_i == h %>><%= format("%d:00", h) %></option><% end %>
+          </select>
+        </label>
+        <label class="ajustes-field">
+          <span>Tarde</span>
+          <select name="settings[minigeorge_afternoon_hour]">
+            <% (11..17).each do |h| %><option value="<%= h %>" <%= "selected" if @settings["minigeorge_afternoon_hour"].to_i == h %>><%= format("%d:00", h) %></option><% end %>
+          </select>
+        </label>
+      </div>
+      <label class="ajustes-field">
+        <span>Estimados</span>
+        <select name="settings[minigeorge_enabled]">
+          <option value="true" <%= "selected" if @settings["minigeorge_enabled"].to_s == "true" %>>Prendidos</option>
+          <option value="false" <%= "selected" if @settings["minigeorge_enabled"].to_s != "true" %>>Apagados</option>
+        </select>
+      </label>
+      <div class="slack-tries">
+        <button type="submit" name="probar" value="minigeorge" class="slack-try">Guardar y probar</button>
+        <button type="submit" name="probar" value="minigeorge_tarde" class="slack-try slack-try--ghost">Probar tarde</button>
+      </div>
     </article>
 
     <article class="slack-card">
