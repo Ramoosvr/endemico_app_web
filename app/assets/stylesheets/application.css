@@ -4168,6 +4168,13 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .rep-item { line-height: 1.3; }
 .rep-item strong { color: var(--terracotta); margin-right: 4px; }
 .rep-item-mods { display: block; font-size: 11px; color: var(--ink-mute); }
+/* Leche: etiqueta en cada bebida y resumen (¿se está eligiendo bien?) */
+.rep-milk-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(180,81,44,.12); color: var(--terracotta-dark); white-space: nowrap; }
+.rep-milk-tag--entera { background: rgba(59,36,21,.08); color: var(--coffee); }
+.rep-milk { margin: 0 0 18px; }
+.rep-milk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.rep-milk-grid .rep-summary-list li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.rep-milk-link:hover { text-decoration: none; }
 .rep-item-note { display: block; font-size: 11px; font-style: italic; color: var(--ink-soft); }
 .rep-total { font-weight: 600; color: var(--coffee); font-size: 14px; }
 .rep-usd { color: var(--coffee); }

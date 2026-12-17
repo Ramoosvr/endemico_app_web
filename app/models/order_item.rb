@@ -37,6 +37,11 @@ class OrderItem < ApplicationRecord
     modifier_lines - [ bread.label ]
   end
 
+  # La leche que se eligió ("Deslactosada light"), o nil si no lleva grupo Leche.
+  def milk_choice
+    chosen_options.find { |c| c.option_group_name.to_s.strip.casecmp?("Leche") }&.choice_name
+  end
+
   def modifier_lines
     lines = []
     removed_ingredients.each { |r| lines << "sin #{r.ingredient_name}" }

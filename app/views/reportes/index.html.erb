@@ -42,6 +42,15 @@
           <% end %>
         </select>
       </label>
+      <label class="rep-filter">
+        <span>Leche</span>
+        <select name="leche">
+          <option value="">Todas</option>
+          <% @milk_names.each do |m| %>
+            <option value="<%= m %>" <%= "selected" if @milk == m %>><%= m %></option>
+          <% end %>
+        </select>
+      </label>
       <button type="submit" class="rep-filter-submit">Filtrar</button>
       <%= link_to "Limpiar", reportes_path, class: "rep-filter-clear" %>
     <% end %>
@@ -75,6 +84,32 @@
         <% end %>
         <% if @summary[:by_user].empty? %><li class="rep-summary-empty">Sin datos</li><% end %>
       </ul>
+    </div>
+  </section>
+
+  <% ms = @milk_summary %>
+  <section class="rep-milk">
+    <h2 class="rep-table-title">Leche <small><%= ms[:default_range] ? "últimos 7 días" : "#{ms[:from].strftime('%d/%m')} – #{ms[:to].strftime('%d/%m')}" %> · ventas cobradas</small></h2>
+    <div class="rep-milk-grid">
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">Bebidas por leche elegida</span>
+        <ul class="rep-summary-list">
+          <% ms[:drinks].each do |name, n| %>
+            <li><%= link_to reportes_path(request.query_parameters.merge(leche: name)), class: "rep-milk-link" do %><span class="rep-milk-tag"><%= name %></span><% end %> <strong><%= n %></strong></li>
+          <% end %>
+          <% if ms[:drinks].empty? %><li class="rep-summary-empty">Sin datos</li><% end %>
+        </ul>
+      </div>
+      <div class="rep-summary-card">
+        <span class="rep-summary-label">Lo que restó el sistema por ventas</span>
+        <ul class="rep-summary-list">
+          <% ms[:used].each do |r| %>
+            <li><strong><%= r[:name] %></strong> · <%= number_with_delimiter(r[:used].round.to_i) %> <%= r[:unit] %> <small>(hoy dice que hay <%= number_with_delimiter(r[:stock].round.to_i) %> <%= r[:unit] %>)</small></li>
+          <% end %>
+          <% if ms[:used].empty? %><li class="rep-summary-empty">Sin datos</li><% end %>
+        </ul>
+        <small>Si en el refri se acaba antes de lo que dice aquí, lo que falta no se está registrando: leche mal elegida al cobrar, lo que sobra en la jarra o merma.</small>
+      </div>
     </div>
   </section>
 
@@ -117,7 +152,8 @@
                   <div class="rep-item">
                     <strong><%= item.quantity %>×</strong>
                     <%= item.product&.name || "Producto eliminado" %>
-                    <% mods = item.modifier_lines rescue [] %>
+                    <% if (milk = item.milk_choice) %><span class="rep-milk-tag<%= ' rep-milk-tag--entera' if milk.casecmp?('Entera') %>">🥛 <%= milk %></span><% end %>
+                    <% mods = (item.modifier_lines rescue []).reject { |m| m.start_with?("Leche: ") } %>
                     <% if mods.any? %>
                       <span class="rep-item-mods"><%= mods.join(" · ") %></span>
                     <% end %>
