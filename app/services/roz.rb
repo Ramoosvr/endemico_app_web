@@ -20,6 +20,11 @@ require "openssl"
 # 5. "Llegó mercancía": ROZ junta lo que llega en la misma vuelta y, 10
 #    minutos después del último registro, manda la tabla
 #    Insumo | Se pidió | Llegó | Cómo llegó (igual que antes).
+# 7. Urgentes (columna URGENTE de la Matriz, Diego 18 dic): salen arriba con
+#    🔴, el aviso de mínimo va sin esperar los 10 minutos, si en 1 hora
+#    (Ajustes) no se marcan ROZ etiqueta a quien compra (aparte de los 2
+#    recordatorios normales) y a las 15:00 (Ajustes) etiqueta al dueño si
+#    siguen sin pedirse.
 # 6. "Ya no se pide por el momento" (roz_state "paused"): Edna y ROZ no lo
 #    listan aunque esté en su mínimo, sin tocar su mínimo. En cuanto se
 #    registra "Llegó mercancía" de ese insumo vuelve solo.
@@ -130,11 +135,21 @@ module Roz
     send_morning(now)
     send_alerts(now)
     send_reminders(now)
+    send_urgent(now)
+    send_urgent_owner(now)
     send_summary(now)
   end
 
   def list_hour = Setting.get(:roz_list_hour).to_i.clamp(0, 23)
   def summary_hour = Setting.get(:edna_summary_hour).to_i.clamp(0, 23)
+  def urgent_minutes = [ Setting.get(:roz_urgent_minutes).to_i, 15 ].max
+  def urgent_owner_hour = Setting.get(:roz_urgent_owner_hour).to_i.clamp(0, 23)
+
+  # Ids urgentes (marcados en la Matriz) de entre ids.
+  def urgent_ids(ids)
+    return Set.new if ids.blank?
+    Ingredient.where(id: ids.map(&:to_i), urgent: true).pluck(:id).to_set
+  end
 
   # ---- Lista del día -------------------------------------------------------
 
@@ -194,8 +209,13 @@ module Roz
     update_state do |st|
       q = st["alert_queue"]
       first = q["first_at"].presence && Time.zone.parse(q["first_at"])
-      next if first.nil? || now - first < ALERT_BATCH
+      next if first.nil?
       ids = q["ids"].map(&:to_i).select { |id| st["pending"].key?(id.to_s) }
+      # Un urgente no espera a que se junten los demás.
+      if now - first < ALERT_BATCH && urgent_ids(ids).empty?
+        ids = nil
+        next
+      end
       st["alert_queue"] = { "ids" => [] }
       next if ids.empty?
       day = today_list(st, now)
@@ -203,11 +223,14 @@ module Roz
         day = open_day!(st, now)
         new_list = true
       end
+      # Lo que ya está en la lista (p. ej. salió a las 8:00) no se vuelve a avisar.
+      ids -= Array(day["ids"]).map(&:to_i) unless new_list
       day["ids"] |= ids
       day["fresh"] |= ids
     end
     return if ids.blank?
-    names = Ingredient.where(id: ids).order(:name).pluck(:name)
+    names = Ingredient.where(id: ids).pluck(:name, :urgent)
+                      .sort_by { |n, u| [ u ? 0 : 1, n.downcase ] }.map { |n, u| u ? "🔴 #{n}" : n }
     if new_list
       publish_day
     else
@@ -252,6 +275,49 @@ module Roz
     mentions = Setting.get(:roz_mentions).to_s.strip
     refresh_day
     reply_in_day(":hourglass_flowing_sand: #{mentions} ¿Ya se pidió? Falta pedir: #{names.join(', ')}. Márquenlo en la lista.".squeeze(" "))
+  end
+
+  # Urgente sin marcar después de N minutos: etiqueta a quien compra en el
+  # hilo, una vez por insumo (aparte de los 2 recordatorios normales).
+  def send_urgent(now)
+    st0 = read_state
+    return if today_list(st0, now).nil?
+    waiting = open_ids(st0).select do |id|
+      v = st0["pending"][id.to_s]
+      !v["urgent_reminded"] && now - Time.zone.parse(v["at"]) >= urgent_minutes.minutes
+    end
+    due = urgent_ids(waiting)
+    return if due.empty?
+    ids = nil
+    update_state do |st|
+      day = today_list(st, now)
+      next if day.nil?
+      ids = due.select { |id| (v = st["pending"][id.to_s]) && v["pedido_por"].blank? && !v["urgent_reminded"] }
+      ids.each { |id| st["pending"][id.to_s]["urgent_reminded"] = true }
+      day["ids"] |= ids
+    end
+    return if ids.blank?
+    names = Ingredient.where(id: ids).order(:name).pluck(:name)
+    mentions = Setting.get(:roz_mentions).to_s.strip
+    refresh_day
+    reply_in_day(":red_circle: #{mentions} *Urgente* y sigue sin pedirse: #{names.join(', ')}. ¿Ya se pidió? Márquenlo en la lista.".squeeze(" "))
+  end
+
+  # A la hora de Ajustes (15:00): si algo urgente sigue sin pedirse, etiqueta
+  # al dueño. Una vez al día.
+  def send_urgent_owner(now)
+    return if now.hour < urgent_owner_hour
+    ids = nil
+    update_state do |st|
+      day = today_list(st, now)
+      next if day.nil? || day["urgent_owner"]
+      day["urgent_owner"] = true
+      ids = urgent_ids(open_ids(st)).to_a
+    end
+    return if ids.blank?
+    names = Ingredient.where(id: ids).order(:name).pluck(:name)
+    owner = Setting.get(:roz_owner_mention).to_s.strip
+    reply_in_day(":rotating_light: #{owner} Urgente y todavía sin pedir: #{names.join(', ')}.".squeeze(" "))
   end
 
   # Resumen de la noche (Edna): qué se pidió, qué llegó y qué sigue faltando.
@@ -300,15 +366,16 @@ module Roz
     open = ids.select { |id| (v = st["pending"][id.to_s]) && v["pedido_por"].blank? }
     camino = ids.select { |id| (v = st["pending"][id.to_s]) && v["pedido_por"].present? }
     date = Date.parse(day["date"])
+    urg = urgent_ids(open).size
     head = ":shopping_trolley: *Lista de compras* · #{fecha(date)}\n" \
-           "Falta pedir *#{open.size}* · En camino *#{camino.size}*"
+           "Falta pedir *#{open.size}*#{" (🔴 #{urg} #{urg == 1 ? 'urgente' : 'urgentes'})" if urg.positive?} · En camino *#{camino.size}*"
     ayer = Array(day["yesterday"]).map(&:to_i)
     head += "\n📦 Llegó ayer: #{Ingredient.where(id: ayer).order(:name).pluck(:name).join(', ')}" if ayer.any?
     head += "\n#{note}" if note
     head += "\n🎉 Ya no falta nada por pedir." if open.empty? && ids.any?
     blocks = [ StockAlert.section(head) ]
     blocks += day_checklist(ids, st, fresh: Array(day["fresh"]).map(&:to_i).to_set)
-    blocks << { type: "context", elements: [ { type: "mrkdwn", text: "Marca cuando ya esté pedido · 🆕 = llegó hoy a su mínimo" } ] }
+    blocks << { type: "context", elements: [ { type: "mrkdwn", text: "Marca cuando ya esté pedido · 🔴 = urgente · 🆕 = llegó hoy a su mínimo" } ] }
     blocks
   end
 
@@ -317,7 +384,10 @@ module Roz
     ings = Ingredient.where(id: ids).index_by(&:id)
     ids = ids.select { |id| ings[id] }
     rank = ->(id) { (v = st["pending"][id.to_s]).nil? ? 2 : (v["pedido_por"].present? ? 1 : 0) }
-    ids = ids.sort_by { |id| [ rank.call(id), StockAlert.tienda(ings[id]) ? 0 : 1, StockAlert.tienda(ings[id]).to_s.downcase, ings[id].name.downcase ] }
+    ids = ids.sort_by do |id|
+      r = rank.call(id)
+      [ r, r.zero? && ings[id].urgent ? 0 : 1, StockAlert.tienda(ings[id]) ? 0 : 1, StockAlert.tienda(ings[id]).to_s.downcase, ings[id].name.downcase ]
+    end
     ids.each_slice(10).map do |chunk|
       options = chunk.map { |id| option_for(ings[id], st["pending"][id.to_s], fresh: fresh.include?(id)) }
       checked = options.each_with_index.select { |_, i| (v = st["pending"][chunk[i].to_s]).nil? || v["pedido_por"].present? }.map(&:first)
@@ -430,7 +500,7 @@ module Roz
       elsif v["pedido_por"].present? then "✅ Pedido por <@#{v['pedido_por']}>"
       else "#{tienda}#{pedir ? " · pedir #{pedir}" : ''}"
       end
-    name = v.nil? || v["pedido_por"].present? ? "~#{ing.name}~" : "*#{ing.name}*#{' 🆕' if fresh}"
+    name = v.nil? || v["pedido_por"].present? ? "~#{ing.name}~" : "#{'🔴 ' if ing.urgent}*#{ing.name}*#{' 🆕' if fresh}"
     { text: { type: "mrkdwn", text: name }, description: { type: "mrkdwn", text: desc }, value: ing.id.to_s }
   end
 

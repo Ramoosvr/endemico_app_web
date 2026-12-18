@@ -71,6 +71,26 @@
           </select>
         </label>
       </div>
+      <div class="slack-times">
+        <label class="slack-time">
+          <span>🔴 Urgentes: avisar a los</span>
+          <select name="settings[roz_urgent_minutes]" aria-label="Minutos para recordar un urgente">
+            <% [ 30, 45, 60, 90, 120 ].each do |m| %>
+              <option value="<%= m %>" <%= "selected" if @settings["roz_urgent_minutes"].to_i == m %>><%= m %> min</option>
+            <% end %>
+          </select>
+          <span>si no lo marcan</span>
+        </label>
+        <label class="slack-time">
+          <span>y al dueño a las</span>
+          <select name="settings[roz_urgent_owner_hour]" aria-label="Hora para avisar al dueño de urgentes">
+            <% (11..20).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["roz_urgent_owner_hour"].to_i == h %>><%= h %>:00</option>
+            <% end %>
+          </select>
+        </label>
+      </div>
+      <small class="ajustes-hint">Los urgentes se marcan en la Matriz, columna URGENTE (Sí).</small>
       <label class="ajustes-field">
         <span>A quién avisa si algo lleva desde ayer sin pedirse</span>
         <input type="text" name="settings[roz_owner_mention]" value="<%= @settings["roz_owner_mention"] %>" autocomplete="off">
