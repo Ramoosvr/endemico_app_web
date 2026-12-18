@@ -138,7 +138,9 @@ class AlmacenController < ApplicationController
 
   def detalle
     @count = StockCount.find(params[:id])
-    @lines = @count.lines.includes(:ingredient, :barista).sort_by { |l| [ l.diff.zero? ? 1 : 0, l.value.to_d ] }
+    @lines = @count.lines.includes(:ingredient, :barista, :user).sort_by { |l| [ l.diff.zero? ? 1 : 0, l.value.to_d ] }
+    # Lo que quedó sin contar en un conteo que no se cerró, con su stock de ahora.
+    @pending = @count.closed? ? [] : @count.pending_items
   end
 
   private

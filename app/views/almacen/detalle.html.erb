@@ -6,11 +6,31 @@
     <p class="alm-list-sub">
       Contó <%= @count.barista&.name || @count.user&.name %> ·
       <%= @count.closed? ? "guardado #{@count.closed_at.strftime('%-l:%M %p').downcase} · merma $#{number_with_delimiter(@count.merma_value.round)}" : "sin cerrar" %>
-      · <%= link_to "Volver", almacen_historial_path %>
+      · <%= link_to "Semana", almacen_path %> · <%= link_to "Historial", almacen_historial_path %>
     </p>
+    <p class="alm-list-sub">
+      <strong><%= @count.closed? ? @count.items_total : @count.counted_count %> contados</strong>
+      <% unless @count.closed? %> de <%= @count.total %><% end %>
+      · <%= @lines.count { |l| !l.diff.zero? } %> con diferencia
+      <% if @pending.any? %> · <strong class="alm-pending-tag"><%= @pending.size %> sin contar</strong><% end %>
+    </p>
+    <% if @pending.any? %>
+      <h3 class="alm-detail-h">Sin contar</h3>
+      <div class="proc-hist-scroll">
+        <table class="alm-table">
+          <thead><tr><th>Insumo</th><th>Stock en el POS ahora</th></tr></thead>
+          <tbody>
+            <% @pending.each do |i| %>
+              <tr class="alm-table-pending"><td><%= i.name %></td><td class="num"><%= c.human(i, i.stock) %></td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <h3 class="alm-detail-h">Contados</h3>
+    <% end %>
     <div class="proc-hist-scroll">
       <table class="alm-table">
-        <thead><tr><th>Insumo</th><th>POS</th><th>Contado</th><th>Diferencia</th><th>$</th><th>Motivo</th><th>Quién</th></tr></thead>
+        <thead><tr><th>Insumo</th><th>POS</th><th>Contado</th><th>Diferencia</th><th>$</th><th>Motivo</th><th>Quién</th><th>Hora</th></tr></thead>
         <tbody>
           <% @lines.each do |l| %>
             <tr class="<%= 'alm-table-bad' if l.needs_reason? %>">
@@ -20,7 +40,8 @@
               <td><%= c.diff_text(l.ingredient, l.diff) %></td>
               <td class="num"><%= l.diff.zero? ? "" : "#{l.short? ? '−' : '+'}$#{number_with_delimiter((l.value || l.estimated_value).abs.round)}" %></td>
               <td><%= l.reason.presence || (l.diff.zero? ? "" : (l.needs_reason? ? "—" : "dentro de tolerancia")) %></td>
-              <td><%= l.barista&.name %></td>
+              <td><%= l.barista&.name || l.user&.name %></td>
+              <td class="num"><%= l.updated_at.in_time_zone.strftime("%-l:%M %p").downcase %></td>
             </tr>
           <% end %>
         </tbody>

@@ -6713,6 +6713,13 @@ select.tk-input {
 .alm-day--hecho .alm-day-mark { background: #6d8231; border-color: #6d8231; color: #fff; }
 .alm-day--falto .alm-day-mark { background: var(--danger-bg); border-color: transparent; color: var(--danger-text); }
 .alm-day--pendiente .alm-day-mark { border-color: var(--terracotta); color: var(--terracotta); }
+.alm-day--incompleto .alm-day-mark { background: #f3dc8a; border-color: #d9b23a; color: #6b4c00; }
+.alm-day-count { font-size: 10px; font-weight: 700; color: #8a6500; font-variant-numeric: tabular-nums; }
+a.alm-day--link { text-decoration: none; cursor: pointer; }
+a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
+.alm-detail-h { margin: 18px 0 8px; font-size: 16px; color: var(--coffee); }
+.alm-pending-tag { color: #8a6500; }
+.alm-table-pending td { background: #fbf0c8; }
 .alm-day-kind { font-size: 11px; font-variant-numeric: tabular-nums; }
 
 .alm-hero { display: grid; justify-items: center; gap: 8px; padding: 32px 20px; text-align: center; background: var(--paper); border-radius: 22px; border: 1px solid rgba(43, 26, 16, .08); }

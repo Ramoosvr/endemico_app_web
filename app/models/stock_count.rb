@@ -102,21 +102,26 @@ class StockCount < ApplicationRecord
   end
 
   # Estado de cada día de la semana (lunes a domingo) para la tira L M M J V S D.
-  # :hecho, :falto, :pendiente (hoy) o :futuro.
+  # :hecho, :incompleto (se empezó y no se cerró), :falto, :pendiente (hoy) o :futuro.
+  # Cada día trae su conteo (si hubo) para poder abrir el desglose.
   def self.week_status(today = Date.current)
     monday = today.beginning_of_week(:monday)
     days = (0..6).map { |i| monday + i }
-    done = closed.where(day: days).pluck(:day, :kind).to_h
+    counts = where(day: days).to_a.select { |c| c.kind == kind_for(c.day) }.index_by(&:day)
     first = minimum(:day) || today
     days.map do |d|
+      c = counts[d]
+      started = c && c.lines.exists?
+      over = d < today || (d == today && Time.current >= deadline_for(d))
       state =
-        if done[d] == kind_for(d) then :hecho
+        if c&.closed? then :hecho
+        elsif started && over then :incompleto
         elsif d < first then :antes
-        elsif d < today then :falto
-        elsif d == today then (Time.current >= deadline_for(d) ? :falto : :pendiente)
+        elsif over then :falto
+        elsif d == today then :pendiente
         else :futuro
         end
-      { day: d, kind: kind_for(d), state: state }
+      { day: d, kind: kind_for(d), state: state, count: c }
     end
   end
 end
