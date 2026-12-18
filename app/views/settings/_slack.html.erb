@@ -28,7 +28,7 @@
         <h3>🔔 Edna <small>· qué comprar</small></h3>
         <span class="slack-status<%= ' slack-status--on' if edna_ok %>"><%= edna_ok ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Manda la tabla de insumos en su mínimo, con la tienda y cuánto pedir, en cuanto una venta los baja.</p>
+      <p class="slack-card-text">Manda el resumen de la noche: qué se pidió, qué llegó y qué sigue faltando. "Guardar y probar" manda la tabla de lo que hoy está en su mínimo.</p>
       <label class="ajustes-field">
         <span>Link del webhook de Edna</span>
         <input type="url" name="settings[slack_webhook_url]" value="<%= @settings["slack_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
@@ -41,7 +41,7 @@
         <h3>📦 ROZ <small>· confirma compras</small></h3>
         <span class="slack-status<%= ' slack-status--on' if roz_own %>"><%= roz_own ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Cuando Edna avisa, manda la lista <b>Por pedir</b> con casillas: siempre todo lo que falta pedir. Si no las marcan, pregunta "¿Ya se pidió?" y etiqueta. Lo que marcan se marca en todos sus mensajes. Cuando registran <b>Llegó mercancía</b>, manda qué se pidió y cuánto llegó.</p>
+      <p class="slack-card-text">Manda <b>una lista de compras al día</b> con casillas y la va editando: lo pedido se tacha y lo que llega dice 📦. Lo que llega a su mínimo se agrega con 🆕 y avisa una vez en el hilo. Si algo lleva horas sin marcar, etiqueta (máximo 2 veces al día). Cuando registran <b>Llegó mercancía</b>, manda qué se pidió y cuánto llegó.</p>
       <div class="slack-times">
         <label class="slack-time">
           <span>Preguntar a las</span>
@@ -53,6 +53,28 @@
           <span>si no lo marcan</span>
         </label>
       </div>
+      <div class="slack-times">
+        <label class="slack-time">
+          <span>Lista del día a las</span>
+          <select name="settings[roz_list_hour]" aria-label="Hora de la lista del día">
+            <% (5..12).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["roz_list_hour"].to_i == h %>><%= h %>:00</option>
+            <% end %>
+          </select>
+        </label>
+        <label class="slack-time">
+          <span>Resumen de Edna a las</span>
+          <select name="settings[edna_summary_hour]" aria-label="Hora del resumen de la noche">
+            <% (17..23).each do |h| %>
+              <option value="<%= h %>" <%= "selected" if @settings["edna_summary_hour"].to_i == h %>><%= h %>:00</option>
+            <% end %>
+          </select>
+        </label>
+      </div>
+      <label class="ajustes-field">
+        <span>A quién avisa si algo lleva desde ayer sin pedirse</span>
+        <input type="text" name="settings[roz_owner_mention]" value="<%= @settings["roz_owner_mention"] %>" autocomplete="off">
+      </label>
       <label class="ajustes-field">
         <span>A quién etiqueta</span>
         <input type="text" name="settings[roz_mentions]" value="<%= @settings["roz_mentions"] %>" autocomplete="off">
