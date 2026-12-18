@@ -1,8 +1,9 @@
 # Slack alerts when stock crosses a line going down.
 #
-# Insumos: when one reaches its mínimo (or runs out), Slack gets the whole
-# list of insumos at their mínimo right now as a table
-# (Insumo | Tienda | Hay | Mínimo | Pedir), sorted by tienda.
+# Insumos: when one reaches its mínimo, ROZ adds it to the day's shopping
+# list (one message edited in place) and replies once in its thread.
+# list_payload (the table Insumo | Tienda | Hay | Mínimo | Pedir) is only
+# used by the Ajustes test button.
 # The ones that just crossed are marked 🆕. What ROZ already has as
 # "pedido" is left out (one line says how many are on their way). Several crossings in one sale
 # send a single list. Only crossing alerts: an insumo already at its mínimo
@@ -71,10 +72,9 @@ module StockAlert
     return if ids.empty?
     rows = list_rows(new_ids: ids)
     return if rows.nil?
-    p = list_payload(new_ids: ids, rows: rows)
-    SlackNotifier.post_later(p[:text], blocks: p[:blocks]) if p
-    # ROZ recibe TODA la lista de Edna (también lo ya pedido) para saber qué
-    # sigue en su mínimo; él decide qué falta pedir.
+    # Ya no se manda una tabla por cada aviso (era muy repetitivo): ROZ lo
+    # agrega a la lista del día y avisa una sola vez en su hilo. Recibe TODA
+    # la lista (también lo ya pedido) para saber qué sigue en su mínimo.
     Roz.track_alert(rows.map { |r| r[:ing].id })
   end
 
@@ -84,7 +84,7 @@ module StockAlert
     new_ids = new_ids.to_set
     # Un insumo con marca alterna en stock (Yogurt oikos) no está en su mínimo.
     items = Ingredient.active.where("ingredients.min_stock > 0 AND ingredients.stock + #{Ingredient::ALTERNATES_STOCK_SQL} <= ingredients.min_stock").to_a
-    items |= Ingredient.active.where(id: new_ids.to_a).where("stock <= 0").to_a
+    # Lo que tiene mínimo 0 no se pide: no avisa aunque se acabe.
     prep = DailyStockReport.preparation_ids
     paused = Roz.paused_ids # por el momento ya no se piden
     items.reject! { |i| prep.include?(i.id) || paused.include?(i.id) }
