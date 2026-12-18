@@ -92,6 +92,15 @@ module AppLink
       best && best.drop(1)
     end
 
+    # Diego (17/dic): en el POS la leche ya no viene marcada, el barista la
+    # elige en cada bebida. Un pedido de la app que no manda leche (builds
+    # viejos en Smoothies) sigue tomando Entera, como antes.
+    def app_default_choice(group)
+      return nil unless norm(group.name) == "leche"
+      choice = find_choice(group, "Entera")
+      choice if choice&.available
+    end
+
     def find_choice(group, names)
       wanted = Array(names).map { |n| norm(n) }
       group.option_choices.find { |c| wanted.include?(norm(c.name)) }
@@ -154,7 +163,7 @@ module AppLink
       product.option_groups.each do |group|
         next if used_groups.include?(group) || group.counter?
         next unless group.required
-        default = group.preselected_choice
+        default = group.preselected_choice || app_default_choice(group)
         if default
           picked << [ default, 1 ]
         else
