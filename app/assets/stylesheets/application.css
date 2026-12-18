@@ -6990,3 +6990,13 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .prov-edit-form select, .prov-edit-form input { width: 100%; padding: 5px 6px; font: inherit; font-size: 13px; border: 1px solid var(--cream-deep); border-radius: 6px; background: white; }
 .prov-edit-form button { justify-self: start; }
 .prov-changed { display: block; margin-top: 4px; color: var(--ink-mute); font-size: 11px; line-height: 1.35; }
+
+/* Ajustes › Baristas: días de descanso (L M M J V S D) */
+.bnames-row { flex-wrap: wrap; }
+.bnames-rest { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.bnames-rest form { margin: 0; }
+.bnames-rest-label { color: var(--ink-mute); margin-right: 4px; }
+.bnames-day { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(43, 26, 16, .15); background: #fff; color: var(--ink-mute); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
+.bnames-day--on { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
+.asis-rest { display: inline-block; padding: 1px 8px; border-radius: 99px; background: rgba(43, 26, 16, .06); color: var(--ink-mute); font-size: 12px; font-weight: 600; }
+.asis-row--descanso td { color: var(--ink-mute); }

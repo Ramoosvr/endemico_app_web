@@ -20,6 +20,19 @@ module Attendance
 
     def stints(barista, day) = @stints[[ barista.id, day ]]
 
+    # Día sin checadas: :descanso si era su día libre (Ajustes › Baristas), :sin_checar si le tocaba
+    # trabajar (solo días ya pasados y desde que empezó a usar el checador), nil si no aplica.
+    def absence(barista, day)
+      return nil if stints(barista, day).any?
+      return :descanso if barista.rests_on?(day)
+      first = first_punch_day(barista)
+      :sin_checar if barista.active? && first && day >= first && day < Date.current
+    end
+
+    def absences(barista)
+      days.count { |d| absence(barista, d) == :sin_checar }
+    end
+
     def total_hours(barista)
       days.sum { |d| stints(barista, d).sum { |s| s.hours.to_f } }
     end
@@ -29,6 +42,11 @@ module Attendance
     end
 
     private
+
+    def first_punch_day(barista)
+      @first_punch ||= AttendancePunch.group(:barista_id).minimum(:day)
+      @first_punch[barista.id]
+    end
 
     def pair(list)
       out = []

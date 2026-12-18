@@ -110,6 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_200000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "webauthn_id"
+    t.string "rest_days", default: "", null: false
     t.index ["name"], name: "index_baristas_on_name", unique: true
     t.index ["webauthn_id"], name: "index_baristas_on_webauthn_id", unique: true
   end
