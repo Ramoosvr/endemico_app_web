@@ -52,7 +52,8 @@ module StockAlert
     pending = Thread.current[PREP_PENDING]
     Thread.current[PREP_PENDING] = nil
     return if pending.blank?
-    Ingredient.where(id: pending.keys).find_each do |ing|
+    paused = Roz.paused_ids # pausado: por el momento no se prepara
+    Ingredient.where(id: pending.keys).where.not(id: paused.to_a).find_each do |ing|
       before = pending[ing.id].to_d
       after = ing.stock.to_d
       next unless after < before && crossed?(ing, before, after)

@@ -229,6 +229,8 @@ class Production < ApplicationRecord
   def apply_aderezo!
     out = output_ingredient
     out.reload
+    # Si estaba en pausa ("por el momento no se hace"), prepararlo lo regresa.
+    Roz.unpause!(out.id)
     left = leftover_grams.to_d
     # Los movimientos intermedios pueden dejar el stock en 0 un instante; Remy
     # solo avisa con el stock final (ver StockAlert.ingredient).
