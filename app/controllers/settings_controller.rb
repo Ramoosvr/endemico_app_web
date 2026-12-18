@@ -4,6 +4,11 @@ class SettingsController < ApplicationController
   def index
     @settings = Setting.all_with_defaults
     @baristas = Barista.ordered.includes(:passkeys).to_a
+    terms = SupplierTerms.all
+    names = SupplierPayment.supplier_suggestions
+    names += terms.values.map { |t| t["name"] }.reject { |n| names.any? { |x| SupplierPayment.normalize(x) == SupplierPayment.normalize(n) } }
+    @supplier_terms = names.sort_by { |n| [ SupplierTerms.type(n) == "momento" ? 1 : 0, SupplierPayment.normalize(n) ] }
+                           .map { |n| { name: n }.merge(SupplierTerms.for(n)) }
   end
 
   def update
@@ -12,6 +17,11 @@ class SettingsController < ApplicationController
     submitted.each do |key, value|
       next unless Setting::DEFAULTS.key?(key)
       Setting.set(key, value)
+    end
+    # Forma de pago de cada proveedor (tarjeta del Buró de Crédito).
+    if params[:supplier_terms].present?
+      rows = params[:supplier_terms].to_unsafe_h.values.map { |r| { name: r["name"], type: r["type"], day: r["day"] } }
+      SupplierTerms.save!(rows)
     end
     return redirect_to(ajustes_path, notice: "Ajustes guardados.") if params[:probar].blank?
 

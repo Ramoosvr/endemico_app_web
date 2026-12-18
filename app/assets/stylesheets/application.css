@@ -6983,3 +6983,20 @@ select.tk-input {
 .prov-edit-form select, .prov-edit-form input { width: 100%; padding: 5px 6px; font: inherit; font-size: 13px; border: 1px solid var(--cream-deep); border-radius: 6px; background: white; }
 .prov-edit-form button { justify-self: start; }
 .prov-changed { display: block; margin-top: 4px; color: var(--ink-mute); font-size: 11px; line-height: 1.35; }
+
+/* Deudas: grupos (a consigna / pago pendiente) y saldo anterior */
+.deuda-group { margin: 22px 0 8px; font-size: 1.05rem; }
+.deuda-group small { font-weight: 400; color: var(--ink-mute); }
+.deuda-saldo { margin-top: 24px; }
+.deuda-saldo summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.deuda-saldo summary small { font-weight: 400; color: var(--ink-mute); }
+
+/* Ajustes › Buró: forma de pago de cada proveedor */
+.prov-terms { margin: 12px 0; }
+.prov-terms summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.prov-terms-list { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.prov-terms-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.prov-terms-name { grid-column: 1 / -1; font-weight: 600; overflow-wrap: anywhere; }
+.prov-terms-row select { width: 100%; }
+.prov-terms-day { visibility: hidden; }
+.prov-terms-row:has(option[value="consigna"]:checked) .prov-terms-day { visibility: visible; }

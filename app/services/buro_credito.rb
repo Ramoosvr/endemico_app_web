@@ -17,16 +17,22 @@ module BuroCredito
   def url = own_url || PacoBot.url
   def configured? = url.present?
 
-  # Recién llegó mercancía con pago pendiente.
+  # Recién llegó mercancía con pago pendiente o a consigna.
   def new_debt(ticket, base_url: nil)
     return if url.blank?
     owed = ticket.owed
     return unless owed.positive?
     total = ArrivalTicket.debts.find { |d| SupplierPayment.normalize(d[:supplier]) == SupplierPayment.normalize(ticket.supplier) }&.dig(:total) || owed
     items = ticket.unpaid_entradas.map(&:entrada_label).join(", ").truncate(180)
-    text = +"🧾 *Nueva deuda con #{ticket.supplier}*: #{money(owed)}"
-    text << "\nRecibió #{ticket.user&.name || 'alguien'} · #{items}"
-    text << "\nEn total le debemos #{money(total)} a #{ticket.supplier}." if total > owed
+    if ticket.consignment?
+      text = +"📦 *Entrega a consigna de #{ticket.supplier}*: #{money(owed)}"
+      text << "\nRecibió #{ticket.user&.name || 'alguien'} · #{items}"
+      text << "\nSe junta para el #{SupplierTerms.day_name(ticket.supplier)}: van #{money(total)} por pagarle."
+    else
+      text = +"🧾 *Nueva deuda con #{ticket.supplier}*: #{money(owed)}"
+      text << "\nRecibió #{ticket.user&.name || 'alguien'} · #{items}"
+      text << "\nEn total le debemos #{money(total)} a #{ticket.supplier}." if total > owed
+    end
     text << "\n<#{base_url}/deudas|Ver deudas>" if base_url.present?
     SlackNotifier.post_later(text, url: url)
   rescue StandardError => e
@@ -41,10 +47,16 @@ module BuroCredito
     lines = [ "📒 *Buró de Crédito* · Le debemos #{money(total)} a #{debts.size} #{debts.size == 1 ? 'proveedor' : 'proveedores'}" ]
     debts.each do |d|
       days = (today - d[:oldest].to_date).to_i
+      if d[:consigna]
+        # A consigna no está atrasada: se paga el día de corte.
+        lines << "• *#{d[:supplier]}* 📦 a consigna: #{money(d[:total])} · #{d[:tickets].size} #{d[:tickets].size == 1 ? 'entrega' : 'entregas'} · se paga el #{SupplierTerms.day_name(d[:supplier])}"
+        next
+      end
       lines << "• *#{d[:supplier]}*: #{money(d[:total])} · #{d[:tickets].size} #{d[:tickets].size == 1 ? 'ticket' : 'tickets'} · #{age(days)}#{' ⚠️' if days >= 7}"
       d[:tickets].first(MAX_TICKETS).each do |r|
         t = r[:ticket]
-        lines << "      #{t.created_at.in_time_zone.strftime('%d/%m')} · #{money(r[:owed])} · #{r[:entradas].map { |e| e.ingredient.name }.uniq.join(', ').truncate(70)}"
+        what = t.opening_balance? ? t.owed_label : r[:entradas].map { |e| e.ingredient.name }.uniq.join(", ")
+        lines << "      #{t.created_at.in_time_zone.strftime('%d/%m')} · #{money(r[:owed])} · #{what.truncate(70)}"
       end
       lines << "      y #{d[:tickets].size - MAX_TICKETS} más" if d[:tickets].size > MAX_TICKETS
     end
@@ -53,10 +65,63 @@ module BuroCredito
     lines.join("\n")
   end
 
+  # ── Día de corte de los proveedores a consigna ──
+
+  CONSIGNA_SENT_KEY = "buro_consigna_sent_on".freeze
+
+  # Los proveedores a consigna a los que hoy toca pagar (y se les debe algo).
+  def consigna_due(debts = ArrivalTicket.debts, today: Date.current)
+    debts.select { |d| d[:consigna] && SupplierTerms.consigna_due?(d[:supplier], today) }
+  end
+
+  # Tabla: Proveedor | Entregas | A pagar, etiquetando a los encargados.
+  def consigna_payload(due, today: Date.current)
+    mentions = Setting.get("roz_mentions").to_s.strip
+    title = "💰 *Hoy es #{SupplierTerms::DAYS[today.wday]}: toca pagar a consigna* #{mentions}".strip
+    t = [ [ "Proveedor", "Entregas", "A pagar" ].map { |h| StockAlert.bold_cell(h) } ]
+    due.each do |d|
+      days = d[:tickets].map { |r| r[:ticket].created_at.in_time_zone.strftime("%d/%m") }.uniq
+      what = "#{d[:tickets].size} (#{days.first(6).join(', ')}#{days.size > 6 ? '…' : ''})"
+      t << [ StockAlert.name_cell(d[:supplier], bold: true), StockAlert.text_cell(what), StockAlert.text_cell(money(d[:total])) ]
+    end
+    total = due.sum { |d| d[:total] }
+    t << [ StockAlert.bold_cell("Total"), StockAlert.text_cell(""), StockAlert.bold_cell(money(total)) ] if due.size > 1
+    base = Setting.get("public_base_url").to_s.chomp("/")
+    foot = "Al pagar, regístralo en Deudas → Registrar pago para que se salde."
+    foot = "#{foot} <#{base}/deudas|Abrir Deudas>" if base.present?
+    blocks = [ StockAlert.section(title),
+               { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true }, { align: "right" } ], rows: t },
+               { type: "context", elements: [ { type: "mrkdwn", text: foot } ] } ]
+    text = ([ title ] + due.map { |d| "• *#{d[:supplier]}*: #{money(d[:total])} (#{d[:tickets].size} entregas)" } + [ foot ]).join("\n")
+    { text: text, blocks: blocks }
+  end
+
+  def consigna_tick(now)
+    day = now.to_date.iso8601
+    return unless SupplierTerms.all.values.any? { |t| t["type"] == "consigna" && t["day"].to_i == now.wday }
+    return if Setting.get(CONSIGNA_SENT_KEY).to_s == day
+    due = consigna_due(today: now.to_date)
+    return if due.empty?
+    Setting.find_or_create_by!(key: CONSIGNA_SENT_KEY) { |s| s.value = "" }
+    claimed = Setting.where(key: CONSIGNA_SENT_KEY).where("value IS NULL OR value <> ?", day)
+                     .update_all(value: day, updated_at: Time.current)
+    return unless claimed == 1
+
+    p = consigna_payload(due, today: now.to_date)
+    error = SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: url)
+    if error
+      Rails.logger.error("[buro] consigna #{error}")
+      Setting.where(key: CONSIGNA_SENT_KEY).update_all(value: "")
+    end
+  rescue StandardError => e
+    Rails.logger.error("[buro] consigna_tick #{e.class}: #{e.message}")
+  end
+
   # Lo llama el scheduler cada minuto (DailyStockReport.tick).
   def tick(now: Time.zone.now)
     return if url.blank? || !Setting.get(ENABLED_KEY)
     return if now.hour < Setting.get(HOUR_KEY).to_i
+    consigna_tick(now)
     day = now.to_date.iso8601
     Setting.find_or_create_by!(key: SENT_KEY) { |s| s.value = "" }
     claimed = Setting.where(key: SENT_KEY).where("value IS NULL OR value <> ?", day)

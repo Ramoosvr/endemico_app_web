@@ -112,6 +112,7 @@ Rails.application.routes.draw do
   get  "proveedores" => "supplier_payments#index", as: :proveedores
   # A quién le debemos: lo que llegó con pago pendiente (admin y gerente).
   get  "deudas" => "deudas#index", as: :deudas
+  post "deudas/saldo" => "deudas#saldo", as: :saldo_deudas
   post "proveedores" => "supplier_payments#create"
   get  "proveedores/:id/ligar" => "supplier_payments#ligar", as: :ligar_pago
   post "proveedores/:id/ligar" => "supplier_payments#relink"

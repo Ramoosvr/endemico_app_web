@@ -28,8 +28,10 @@ export default class extends Controller {
       label.className = "prov-entrada"
       const box = document.createElement("input")
       box.type = "checkbox"
-      box.name = "entrada_ids[]"
-      box.value = e.id
+      // Saldo anterior: id "t12" → ticket_ids[]
+      box.name = e.ticket ? "ticket_ids[]" : "entrada_ids[]"
+      box.value = e.ticket ? String(e.id).slice(1) : e.id
+      box.dataset.key = e.id
       // Ya marcadas: lo normal es pagar todo lo que llegó de ese proveedor.
       box.checked = first && this.selectedValue.length ? this.selectedValue.includes(e.id) : (sameSupplier ? keep.has(e.id) : true)
       box.addEventListener("change", () => this.total())
@@ -46,7 +48,7 @@ export default class extends Controller {
   }
 
   checkedIds() {
-    return [...this.listTarget.querySelectorAll("input:checked")].map((b) => Number(b.value))
+    return [...this.listTarget.querySelectorAll("input:checked")].map((b) => (b.dataset.key.startsWith("t") ? b.dataset.key : Number(b.dataset.key)))
   }
 
   total() {

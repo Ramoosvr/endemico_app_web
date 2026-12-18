@@ -8,11 +8,11 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = ["start", "ticket", "supplier", "supplierPick", "supplierOtherBox", "supplierOther",
                     "linesBox", "lines", "rest", "total", "missing", "template",
-                    "payValue", "payOptions", "payEarlierPill", "payEarlierBox", "payEarlier",
+                    "payValue", "payOptions", "payTerms", "payConsignaPill", "payConsignaText", "payEarlierPill", "payEarlierBox", "payEarlier",
                     "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
                     "review", "dialog", "summary", "extraBox", "extraNote", "extraCost",
                     "newDialog", "newForm", "newError", "newAlternate"]
-  static values = { catalog: Array, payments: Array, newUrl: String }
+  static values = { catalog: Array, payments: Array, terms: Object, newUrl: String }
 
   connect() {
     this.seq = 0
@@ -154,6 +154,7 @@ export default class extends Controller {
     ;[this.supplierPickTarget, this.supplierOtherTarget, this.photoTarget, this.payAmountTarget, this.paidWithTarget,
       this.extraCostTarget, this.extraNoteTarget, this.noteTarget].forEach((el) => { el.value = "" })
     this.payAmountTarget.dataset.auto = "1"
+    this.termKey = undefined
     this.clearPhoto()
     this.clearDraft()
     this.showMissing = false
@@ -583,9 +584,48 @@ export default class extends Controller {
     pill.hidden = !earlier.length
     if (!earlier.length) pill.querySelector("input").checked = false
 
+    // Forma de pago del proveedor (Ajustes): a consigna o por adelantado.
+    const term = (key && this.termsValue[key]) || { type: "momento" }
+    const consigna = term.type === "consigna"
+    const cPill = this.payConsignaPillTarget
+    cPill.hidden = !consigna
+    this.payConsignaTextTarget.textContent = `A consigna (se paga el ${term.day || "viernes"})`
+    if (!consigna) cPill.querySelector("input").checked = false
+    // Al cambiar de proveedor, se elige solo lo que toca; el barista puede cambiarlo.
+    if (key !== this.termKey) {
+      this.termKey = key
+      if (consigna) cPill.querySelector("input").checked = true
+      else if (earlier.length) {
+        pill.querySelector("input").checked = true
+        if (earlier.length === 1) this.payEarlierTarget.value = earlier[0].id
+      }
+    }
+    this.renderTerms(term, earlier)
+
     const kind = this.checked("pay_kind")
     this.payEarlierBoxTarget.hidden = kind !== "antes"
     this.payValueTarget.value = kind === "antes" ? this.payEarlierTarget.value : (kind || "")
+  }
+
+  // Aviso arriba del pago: que el barista sepa si ya está pagado o es a consigna.
+  renderTerms(term, earlier) {
+    const box = this.payTermsTarget
+    let text = null, cls = "ok"
+    if (term.type === "consigna") {
+      text = `📦 Este proveedor es a consigna: no se le paga al llegar. Se junta todo y se le paga el ${term.day || "viernes"}.`
+    } else if (earlier.length && term.type === "adelantado") {
+      text = `💳 Se paga del abono: ${earlier[0].label}. No le pagues.`
+    } else if (earlier.length) {
+      text = earlier.length === 1
+        ? `✅ Ya está pagado: ${earlier[0].label}. No le pagues.`
+        : "✅ Este proveedor tiene pagos hechos por adelantado. Elige cuál cubre esto y no le pagues."
+    } else if (term.type === "adelantado") {
+      text = "⚠️ Este proveedor se paga por adelantado, pero no hay pago registrado. No le pagues: elige Pago pendiente y avisa al encargado."
+      cls = "warn"
+    }
+    box.hidden = !text
+    box.textContent = text || ""
+    box.className = `tk-note tk-note--${cls}`
   }
 
   paidWithLabel() {
@@ -625,7 +665,7 @@ export default class extends Controller {
     const k = this.checked("pay_kind")
     if (!k) return false
     if (k === "antes") return !!this.payEarlierTarget.value
-    if (k === "despues") return true
+    if (k === "despues" || k === "consigna") return true
     return !!this.paidWithLabel() && parseFloat(this.payAmountTarget.value) > 0
   }
 
@@ -667,6 +707,8 @@ export default class extends Controller {
       this.line(`Pago: <strong>$${this.money(this.payAmountTarget.value)}</strong> ahorita, con ${this.esc(this.paidWithLabel().toLowerCase())}.`)
     } else if (c === "despues") {
       this.line("Pago: <strong>pendiente</strong> (se quedó a deber; se anota en Deudas).")
+    } else if (c === "consigna") {
+      this.line("Pago: <strong>a consigna</strong> (no se paga ahorita; se suma a lo del día de corte).")
     } else {
       const p = this.paymentsValue.find((x) => String(x.id) === c)
       this.line(`Pago: ya estaba pagado (<strong>${this.esc(p ? p.label : "")}</strong>).`)

@@ -26,15 +26,23 @@ class SupplierPaymentsController < ApplicationController
     @payment.photo.attach(photo) if photo.present?
 
     entrada_ids = Array(params[:entrada_ids]).map(&:to_i).uniq
+    ticket_ids = Array(params[:ticket_ids]).map(&:to_i).uniq
     if @payment.description.blank? && entrada_ids.any?
       @payment.description = InventoryMovement.unpaid_entradas.where(id: entrada_ids).includes(:ingredient)
                                               .map(&:entrada_label).join(", ").truncate(200)
+    end
+    if ticket_ids.any?
+      saldo = ArrivalTicket.pending_payment.where(id: ticket_ids, opening_balance: true).map(&:owed_label)
+      @payment.description = [ @payment.description.presence, *saldo ].compact.join(", ").truncate(200) if saldo.any?
     end
     saved = SupplierPayment.transaction do
       next false unless @payment.save
       # Solo entradas que siguen sin pago (nadie las ligó mientras tanto).
       InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).where(id: entrada_ids)
                        .update_all(supplier_payment_id: @payment.id)
+      # Saldo anterior (sin insumos): se liga el ticket completo.
+      ArrivalTicket.pending_payment.where(id: ticket_ids, opening_balance: true)
+                   .update_all(supplier_payment_id: @payment.id)
       ArrivalTicket.settle!(@payment)
       true
     end
@@ -100,11 +108,16 @@ class SupplierPaymentsController < ApplicationController
     @week = EnvelopeWeek.current
     @suppliers = SupplierPayment.supplier_suggestions
     @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
-    @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
+    @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" }
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)
                                .order(:created_at).map do |e|
       { id: e.id, key: e.supplier_key, supplier: e.supplier.to_s, label: e.entrada_label, cost: e.cost.to_f,
         date: e.created_at.in_time_zone.strftime("%d/%m %H:%M") }
+    end
+    # Saldos anteriores sin pagar (Deudas): se pagan igual que una entrada.
+    @unpaid += ArrivalTicket.pending_payment.where(opening_balance: true).order(:created_at).map do |t|
+      { id: "t#{t.id}", ticket: true, key: SupplierPayment.normalize(t.supplier), supplier: t.supplier,
+        label: t.owed_label, cost: t.extra_cost.to_f, date: t.created_at.in_time_zone.strftime("%d/%m %H:%M") }
     end
   end
 end
