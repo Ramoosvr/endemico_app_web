@@ -39,7 +39,11 @@ module DailyStockReport
       usage = Inventory::Usage.daily(hours: hours)
       basis = "el promedio diario#{tramo} de las últimas 4 semanas"
     end
+    # Lo que "por el momento ya no se pide ni se prepara" (pausa de ROZ, p. ej.
+    # Crema de ajo desde el 18 dic) no sale en Remy ni en MiniGeorge.
+    paused = Roz.paused_ids
     rows = Ingredient.active.filter_map do |ing|
+      next if paused.include?(ing.id)
       today = usage[ing.id].to_d
       next if today.zero? && ing.min_stock.to_d.zero?
       { ing: ing, today: today, need: today + ing.min_stock.to_d, stock: ing.stock.to_d }

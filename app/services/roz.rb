@@ -105,6 +105,14 @@ module Roz
     end
   end
 
+  # Vuelve a pedirse / prepararse (p. ej. al registrar una Preparación).
+  def unpause!(id)
+    return unless paused_ids.include?(id)
+    update_state { |st| st["paused"].delete(id.to_s) }
+  rescue StandardError => e
+    Rails.logger.error("[roz] unpause #{e.class}: #{e.message}")
+  end
+
   # Llegó mercancía: amount en la unidad del insumo. Llamar ANTES de sumar
   # al stock, para saber cuánto había que pedir.
   def record_arrival(ing, amount, now: Time.current)
