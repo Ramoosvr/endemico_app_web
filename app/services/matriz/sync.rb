@@ -164,6 +164,8 @@ module Matriz
         # Diego (12/12): el mínimo se pone en Matriz (MINIMO EN STOCK). Celda
         # vacía = sin mínimo. Sin la columna en la hoja no se toca.
         ing.min_stock = [ number(row["minimo"]) || 0, 0 ].max if row.key?("minimo")
+        # Diego (18/12): URGENTE se marca en Matriz ("Sí"/"X"). Celda vacía = no.
+        ing.urgent = yes?(row["urgente"]) if row.key?("urgente")
         ing.category ||= "otros"
         changes = ing.new_record? ? [] : ing.changes_to_save.keys - %w[matriz_seen_at position section_position updated_at]
 
@@ -186,6 +188,13 @@ module Matriz
       notes << "Catálogo de Matriz actualizado en #{updated.size} insumo(s): #{updated.first(15).join(', ')}#{'…' if updated.size > 15}." if updated.any?
       listed = rows.map { |r| r["cod"].to_s.strip }.reject(&:blank?)
       archive_missing(seen, listed) if rows.size >= MIN_ROWS_TO_ARCHIVE
+    end
+
+    YES = %w[SI X TRUE 1 URGENTE].freeze
+
+    def yes?(value)
+      return value if value == true || value == false
+      YES.include?(I18n.transliterate(value.to_s).strip.upcase)
     end
 
     # true = la hoja todavía no trae el precio que le pidió el POS.

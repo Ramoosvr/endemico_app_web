@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -245,6 +245,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_000000) do
     t.integer "alternate_of_id"
     t.decimal "pending_package_price", precision: 10, scale: 2
     t.datetime "pending_price_at"
+    t.boolean "urgent", default: false, null: false
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["alternate_of_id"], name: "index_ingredients_on_alternate_of_id"
     t.index ["category"], name: "index_ingredients_on_category"
