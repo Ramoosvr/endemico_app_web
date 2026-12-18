@@ -246,7 +246,25 @@ module ChecadorBot
       note = "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total} hechas#{faltan.positive? ? ", faltan #{faltan}" : ''}"
       blocks << { type: "context", elements: [ { type: "mrkdwn", text: note } ] }
     end
+    roll = roll_call_lines(shift, day)
+    blocks << StockAlert.section(roll.join("\n")) if roll.any?
     { text: text, blocks: blocks }
+  end
+
+  # Último resumen del día (tarde de lunes a sábado; el único del domingo): quién descansa hoy
+  # y quién debía trabajar y no ha checado en ningún turno. Quien descansa nunca sale como faltante.
+  def last_report_of_day?(shift, day) = day.sunday? || shift == "tarde"
+
+  def roll_call_lines(shift, day)
+    return [] unless last_report_of_day?(shift, day)
+    team = Barista.active.ordered.to_a
+    resting, working = team.partition { |b| b.rests_on?(day) }
+    checked = AttendancePunch.where(day: day, kind: "entrada").distinct.pluck(:barista_id)
+    missing = working.reject { |b| checked.include?(b.id) }
+    lines = []
+    lines << "😴 Descansa#{'n' if resting.size > 1} hoy: #{resting.map(&:name).to_sentence(two_words_connector: ' y ', last_word_connector: ' y ')}" if resting.any?
+    lines << "⚠️ Sin checar hoy: #{missing.map(&:name).to_sentence(two_words_connector: ' y ', last_word_connector: ' y ')}" if missing.any?
+    lines
   end
 
   def arrivals_text(shift, day, at = Time.zone.now)
@@ -269,6 +287,7 @@ module ChecadorBot
       faltan = abrir.total - abrir.done_count
       lines << "#{abrir.complete? ? '✅' : '◻️'} #{abrir.label}: #{abrir.done_count} de #{abrir.total} hechas#{faltan.positive? ? ", faltan #{faltan}" : ''}"
     end
+    lines.concat(roll_call_lines(shift, day))
     lines.join("\n")
   end
 

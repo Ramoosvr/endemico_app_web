@@ -151,6 +151,7 @@ Rails.application.routes.draw do
   patch "ajustes" => "settings#update"
   post  "ajustes/baristas" => "barista_names#create", as: :ajustes_baristas
   patch "ajustes/baristas/:id/activa" => "barista_names#toggle", as: :ajustes_barista_toggle
+  patch "ajustes/baristas/:id/descanso/:wday" => "barista_names#rest_day", as: :ajustes_barista_descanso
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
   post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 

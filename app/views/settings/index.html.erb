@@ -223,12 +223,21 @@
   <section class="ajustes-group" id="baristas">
     <header class="ajustes-head">
       <h2 class="ajustes-title">Baristas</h2>
-      <p class="ajustes-hint">Aparecen en "¿Quién eres?" al pedir cortesías (<%= Orders::StaffAllowance::DAILY %> gratis al día cada una) y en el checador. Cada una da de alta el Face ID de su celular para checar. Se desactivan en vez de borrarse para no perder su historial.</p>
+      <p class="ajustes-hint">Aparecen en "¿Quién eres?" al pedir cortesías (<%= Orders::StaffAllowance::DAILY %> gratis al día cada una) y en el checador. Marca su día de descanso para que Vision no la cuente como falta. Cada una da de alta el Face ID de su celular para checar. Se desactivan en vez de borrarse para no perder su historial.</p>
     </header>
     <ul class="bnames">
       <% @baristas.each do |b| %>
         <li class="bnames-row<%= ' bnames-row--off' unless b.active %>">
           <span><%= b.name %></span>
+          <span class="bnames-rest" aria-label="Días de descanso de <%= b.name %>">
+            <small class="bnames-rest-label">Descansa</small>
+            <% Barista::WEEK.each do |wday, letter, day_name| %>
+              <% on = b.rest_wdays.include?(wday) %>
+              <%= button_to letter, ajustes_barista_descanso_path(b, wday), method: :patch,
+                    class: "bnames-day#{' bnames-day--on' if on}", title: day_name.capitalize,
+                    "aria-pressed": on, "aria-label": "#{on ? 'Quitar' : 'Poner'} descanso el #{day_name}" %>
+            <% end %>
+          </span>
           <span class="bnames-actions">
             <% n = b.passkeys.size %>
             <%= link_to (n.zero? ? "Dar de alta Face ID" : "Face ID ✓"), barista_faceid_path(b), class: "bnames-faceid#{' bnames-faceid--on' if n.positive?}" %>
