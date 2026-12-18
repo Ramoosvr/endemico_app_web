@@ -9,14 +9,20 @@
   <section class="alm">
     <nav class="alm-week" aria-label="Conteos de esta semana">
       <% @week.each do |d| %>
-        <div class="alm-day alm-day--<%= d[:state] %><%= ' alm-day--today' if d[:day] == Date.current %>">
+        <% link = admin? && d[:count] ? almacen_detalle_path(d[:count]) : nil %>
+        <% tag_name = link ? :a : :div %>
+        <%= content_tag tag_name, href: link, class: "alm-day alm-day--#{d[:state]}#{' alm-day--today' if d[:day] == Date.current}#{' alm-day--link' if link}",
+              title: (d[:state] == :incompleto ? "Incompleto: #{d[:count].counted_count} de #{d[:count].total}" : nil) do %>
           <span class="alm-day-name"><%= %w[D L M M J V S][d[:day].wday] %></span>
           <span class="alm-day-mark" aria-hidden="true">
-            <% case d[:state] when :hecho %>✓<% when :falto %>✗<% when :pendiente %>•<% end %>
+            <% case d[:state] when :hecho %>✓<% when :incompleto %>!<% when :falto %>✗<% when :pendiente %>•<% end %>
           </span>
           <span class="alm-day-kind"><%= d[:kind] == "completo" ? "Completo" : d[:day].day %></span>
-          <span class="visually-hidden"><%= { hecho: "hecho", falto: "no se hizo", pendiente: "pendiente", futuro: "", antes: "" }[d[:state]] %></span>
-        </div>
+          <% if d[:state] == :incompleto %>
+            <span class="alm-day-count"><%= d[:count].counted_count %>/<%= d[:count].total %></span>
+          <% end %>
+          <span class="visually-hidden"><%= { hecho: "hecho", incompleto: "incompleto", falto: "no se hizo", pendiente: "pendiente", futuro: "", antes: "" }[d[:state]] %></span>
+        <% end %>
       <% end %>
     </nav>
 
