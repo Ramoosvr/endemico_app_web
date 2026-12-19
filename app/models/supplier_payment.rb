@@ -19,6 +19,8 @@ class SupplierPayment < ApplicationRecord
   has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
   # Tickets pagados con este pago: sus otros cargos (envío…) también cuentan.
   has_many :arrival_tickets, dependent: :nullify
+  # Lo que el proveedor nos regresó de este pago.
+  has_many :refunds, class_name: "SupplierRefund", dependent: :restrict_with_error
 
   # Diferencia permitida para decir que cuadra (redondeos).
   TOLERANCE = 1
@@ -42,6 +44,7 @@ class SupplierPayment < ApplicationRecord
   def annul!(by:, reason:)
     reason = reason.to_s.squish
     errors.add(:base, "Este pago ya estaba anulado") if annulled?
+    errors.add(:base, "Primero anula sus devoluciones") if refunds.any? { |r| r.persisted? && r.annulled_at.nil? }
     errors.add(:base, "Escribe por qué se anula (ej. se registró dos veces)") if reason.blank?
     errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
     return false if errors.any?
@@ -97,6 +100,12 @@ class SupplierPayment < ApplicationRecord
     where.not(supplier: [ nil, "" ]).group(:supplier).order(Arel.sql("MAX(created_at) DESC")).limit(50).pluck(:supplier)
   end
 
+  def refunded_total = refunds.select { |r| r.persisted? && r.annulled_at.nil? }.sum { |r| r.amount.to_d }
+  # Lo que de verdad se pagó: el pago menos lo que nos devolvieron.
+  def net_amount = amount.to_d - refunded_total
+  def refundable = [ net_amount, 0.to_d ].max
+  def refunded? = refunded_total.positive?
+
   def from_envelopes?
     paid_with == "sobres"
   end
@@ -116,7 +125,7 @@ class SupplierPayment < ApplicationRecord
 
   # Lo pagado menos lo que costaron las entradas ligadas: + sobra, − falta.
   def balance
-    amount.to_d - entradas_total
+    net_amount - entradas_total
   end
 
   # :cuadra, :sobra (se pagó más de lo que llegó), :falta (llegó más de lo
@@ -144,7 +153,7 @@ class SupplierPayment < ApplicationRecord
   # Pagos recientes que todavía no se completan (se pagó más de lo que ha
   # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
   def self.open_payments(since: 14.days.ago)
-    live.where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets).select { |p| p.balance > TOLERANCE }
+    live.where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets, :refunds).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"

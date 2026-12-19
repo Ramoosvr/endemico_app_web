@@ -7004,3 +7004,7 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .prov-annulled .prov-amount, .prov-annulled td:nth-child(2) strong, .prov-annulled td:nth-child(3) { text-decoration: line-through; }
 .prov-annulled-tag { color: #b3261e; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .prov-annul summary { color: #b3261e; }
+.prov-refund { margin-top: 6px; color: var(--ink-mute); font-size: 12px; line-height: 1.4; }
+.prov-refund strong { color: var(--ink); }
+.prov-refund--annulled { text-decoration: line-through; }
+.prov-refund--annulled .prov-annulled-tag { text-decoration: none; display: inline-block; }

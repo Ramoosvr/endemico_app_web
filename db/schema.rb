@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -656,6 +656,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_180000) do
     t.index ["user_id"], name: "index_supplier_payments_on_user_id"
   end
 
+  create_table "supplier_refunds", force: :cascade do |t|
+    t.integer "supplier_payment_id", null: false
+    t.integer "user_id", null: false
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.string "returned_to", null: false
+    t.date "envelope_week"
+    t.text "reason", null: false
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.text "annul_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_supplier_refunds_on_created_at"
+    t.index ["envelope_week"], name: "index_supplier_refunds_on_envelope_week"
+    t.index ["supplier_payment_id"], name: "index_supplier_refunds_on_supplier_payment_id"
+    t.index ["user_id"], name: "index_supplier_refunds_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name", null: false
     t.string "password_digest", null: false
@@ -728,4 +746,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_180000) do
   add_foreign_key "stock_counts", "users"
   add_foreign_key "stock_counts", "users", column: "closed_by_id"
   add_foreign_key "supplier_payments", "users"
+  add_foreign_key "supplier_refunds", "supplier_payments"
+  add_foreign_key "supplier_refunds", "users"
 end

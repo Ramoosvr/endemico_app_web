@@ -114,9 +114,12 @@ class CashCount < ApplicationRecord
   end
 
   # Pagos a proveedores con efectivo de caja durante el turno (los pagados
-  # con dinero semanal salen de los sobres, no de aquí).
+  # con dinero semanal salen de los sobres, no de aquí), menos lo que los
+  # proveedores regresaron a la caja en el turno.
   def self.supplier_cash_in_shift(date, shift)
-    SupplierPayment.live.where(paid_with: "efectivo", created_at: payments_range(date, shift)).sum(:amount).to_d
+    range = payments_range(date, shift)
+    paid = SupplierPayment.live.where(paid_with: "efectivo", created_at: range).sum(:amount).to_d
+    paid - SupplierRefund.live.where(returned_to: "efectivo", created_at: range).sum(:amount).to_d
   end
 
   # Ventas registradas por el sistema en el turno

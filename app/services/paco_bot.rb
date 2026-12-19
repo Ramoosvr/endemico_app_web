@@ -121,6 +121,19 @@ module PacoBot
     Rails.logger.error("[paco] annulled #{e.class}: #{e.message}")
   end
 
+  # Un proveedor nos regresó dinero.
+  def refunded(refund, base_url: nil)
+    return if url.blank?
+    p = refund.supplier_payment
+    m = ->(x) { "$#{ActiveSupport::NumberHelper.number_to_delimited(format('%.2f', x.to_d))}" }
+    text = +"↩️ *Devolución de #{p.supplier}*: nos regresó #{m.(refund.amount)} · #{refund.returned_to_label}"
+    text << "\nDel pago de #{m.(p.amount)} del #{p.created_at.in_time_zone.strftime('%d/%m')} (#{p.paid_with_label.downcase}) · Motivo: #{refund.reason}"
+    text << "\nRegistró #{refund.user&.name || 'alguien'}"
+    SlackNotifier.post_later(text, url: url)
+  rescue StandardError => e
+    Rails.logger.error("[paco] refunded #{e.class}: #{e.message}")
+  end
+
   def relinked(payment, base_url:)
     return unless configured?
     p = payment_payload(payment, base_url: base_url, title: "🔗 *Se corrigió en qué se fue un pago*")

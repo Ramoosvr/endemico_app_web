@@ -33,9 +33,15 @@ class EnvelopeWeek
     SupplierPayment.live.where(envelope_week: start).includes(:user).order(:created_at)
   end
 
+  # Lo que los proveedores regresaron a los sobres de esta semana.
+  def refunds
+    SupplierRefund.live.where(returned_to: "sobres", envelope_week: start).includes(:user, :supplier_payment).order(:created_at)
+  end
+
   def sobres_total = cierres.sum(:cash_sobre).to_d
   def payments_total = payments.sum(:amount).to_d
-  def available = sobres_total - payments_total
+  def refunds_total = refunds.sum(:amount).to_d
+  def available = sobres_total - payments_total + refunds_total
 
   # Ventas de la semana (lo que va hasta ahorita), por método de pago.
   def sales

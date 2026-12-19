@@ -5,6 +5,7 @@ module Finance
   # - Ventas: una fila por día, con lo cobrado por método (efectivo, tarjeta,
   #   dólares en su equivalente en pesos, app…). Las cortesías no cobran nada.
   # - Efectivo externo: dinero que se metió a la caja y no es venta.
+  # - Devoluciones de proveedores: lo que un proveedor nos regresó.
   # Egresos:
   # - Pagos a proveedores, con cualquier forma de pago.
   # - Retiros: lo que se sacó de la caja o de los sobres (no anulados).
@@ -17,10 +18,10 @@ module Finance
     }.freeze
 
     KINDS = {
-      venta: "Ventas", externo: "Efectivo externo",
+      venta: "Ventas", externo: "Efectivo externo", reembolso: "Devolución de proveedor",
       proveedor: "Pago a proveedor", retiro: "Retiro", devolucion: "Devolución"
     }.freeze
-    INGRESOS = %i[venta externo].freeze
+    INGRESOS = %i[venta externo reembolso].freeze
 
     Row = Struct.new(:at, :kind, :label, :detail, :method, :amount, :record, keyword_init: true) do
       def ingreso? = INGRESOS.include?(kind)
@@ -30,7 +31,7 @@ module Finance
     attr_reader :rows
 
     def call
-      @rows = ventas + externos + proveedores + retiros + devoluciones
+      @rows = ventas + externos + reembolsos + proveedores + retiros + devoluciones
       @rows.sort_by! { |r| r.at }.reverse!
       self
     end
@@ -102,6 +103,15 @@ module Finance
                 detail: [ p.description, p.user&.name ].compact_blank.join(" · "),
                 method: SupplierPayment::PAID_WITH[p.paid_with]&.split(" (")&.first || "—",
                 amount: p.amount.to_d, record: p)
+      end
+    end
+
+    def reembolsos
+      SupplierRefund.live.includes(:user, :supplier_payment).map do |r|
+        Row.new(at: r.created_at, kind: :reembolso, label: "Devolución de #{r.supplier.presence || 'proveedor'}",
+                detail: [ r.reason, r.user&.name ].compact_blank.join(" · "),
+                method: SupplierPayment::PAID_WITH[r.returned_to]&.split(" (")&.first || "—",
+                amount: r.amount.to_d, record: r)
       end
     end
 

@@ -4,7 +4,9 @@ class SupplierPaymentsController < ApplicationController
   UNPAID_WINDOW = 14.days
 
   # Corregir con qué se pagó un pago ya registrado: solo admin.
-  before_action :require_admin!, only: %i[update annul]
+  before_action :require_admin!, only: %i[update annul annul_refund]
+  # Registrar que un proveedor nos devolvió dinero: gerente o admin.
+  before_action :require_backoffice!, only: :refund
 
   def index
     # Desde Deudas: "Registrar pago" llega con el proveedor y sus entradas.
@@ -79,6 +81,29 @@ class SupplierPaymentsController < ApplicationController
     end
   end
 
+  # El proveedor nos regresó dinero de este pago (todo o una parte).
+  def refund
+    payment = SupplierPayment.find(params[:id])
+    r = payment.refunds.new(user: current_user, amount: params[:amount].to_s.tr(",", ".").presence,
+                            returned_to: params[:returned_to].to_s, reason: params[:reason].to_s)
+    if r.save
+      PacoBot.refunded(r, base_url: request.base_url)
+      donde = r.returned_to == "sobres" ? " Regresó a los sobres de la semana #{EnvelopeWeek.new(r.envelope_week).label}." : (r.returned_to == "efectivo" ? " Entra a la caja: cuéntalo en el corte." : "")
+      redirect_to proveedores_path, notice: "Devolución registrada: #{payment.supplier} nos regresó $#{format('%.2f', r.amount)} (#{r.returned_to_label.downcase}).#{donde}"
+    else
+      redirect_to proveedores_path, alert: r.errors.full_messages.join(". ")
+    end
+  end
+
+  def annul_refund
+    r = SupplierRefund.find(params[:refund_id])
+    if r.annul!(by: current_user, reason: params[:reason])
+      redirect_to proveedores_path, notice: "Devolución anulada: $#{format('%.2f', r.amount)} de #{r.supplier} ya no cuenta."
+    else
+      redirect_to proveedores_path, alert: r.errors.full_messages.join(". ")
+    end
+  end
+
   # "Ligar entradas": corregir qué entradas de Llegó mercancía cubre un pago.
   def ligar
     @payment = SupplierPayment.includes(:user, entradas: :ingredient).find(params[:id])
@@ -110,9 +135,10 @@ class SupplierPaymentsController < ApplicationController
     @today_count = today.count
     @today_cash = today.where(paid_with: "efectivo").sum(:amount)
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
+    @today_refunds = SupplierRefund.live.where(created_at: Time.current.all_day).sum(:amount)
     @week = EnvelopeWeek.current
     @suppliers = SupplierPayment.supplier_suggestions
-    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)
                                .order(:created_at).map do |e|

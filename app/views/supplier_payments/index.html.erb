@@ -10,7 +10,7 @@
     <section>
       <div class="corte-section-head">
         <h2>Historial de pagos</h2>
-        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %></p>
+        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %><% if @today_refunds.positive? %> · nos devolvieron: <strong>$<%= number_with_delimiter(format("%.2f", @today_refunds)) %></strong><% end %></p>
       </div>
       <% if @payments.empty? %>
         <p class="pos-empty">Todavía no hay pagos registrados.</p>
@@ -47,7 +47,10 @@
                     <small class="prov-changed">Antes: <%= p.previous_paid_with_label %> · <%= p.paid_with_note %> · <%= p.paid_with_changed_by&.name %> <%= p.paid_with_changed_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
                   <% end %>
                 </td>
-                <td class="rep-right"><span class="prov-amount">$<%= number_with_delimiter(format("%.2f", p.amount)) %></span></td>
+                <td class="rep-right">
+                  <span class="prov-amount">$<%= number_with_delimiter(format("%.2f", p.amount)) %></span>
+                  <% if p.refunded? && !p.annulled? %><small class="prov-changed">nos devolvieron −$<%= number_with_delimiter(format("%.2f", p.refunded_total)) %><br>pagado de verdad $<%= number_with_delimiter(format("%.2f", p.net_amount)) %></small><% end %>
+                </td>
                 <td>
                   <% if p.annulled? %>
                     <strong class="prov-annulled-tag">Anulado</strong>
@@ -56,6 +59,40 @@
                   <%= payment_balance_label(p) %>
                   <% if p.entradas.any? %><br><small><%= p.entradas.sort_by(&:created_at).map { |e| "#{e.entrada_label} $#{number_with_delimiter(format('%.2f', e.cost.to_d))}" }.join(" · ") %></small><% end %>
                   <br><%= link_to "Ligar entradas", ligar_pago_path(p), class: "prov-link" %>
+                  <% p.refunds.sort_by(&:created_at).each do |r| %>
+                    <div class="prov-refund <%= 'prov-refund--annulled' if r.annulled? %>">
+                      ↩️ <%= r.created_at.in_time_zone.strftime("%d/%m") %> nos devolvió <strong>$<%= number_with_delimiter(format("%.2f", r.amount)) %></strong>
+                      · <%= r.returned_to_label %> · <%= r.reason %> · <%= r.user&.name %>
+                      <% if r.annulled? %>
+                        · <strong class="prov-annulled-tag">Anulada</strong> (<%= r.annul_reason %>, <%= r.annulled_by_user&.name %>)
+                      <% elsif admin? %>
+                        <details class="prov-edit prov-annul">
+                          <summary class="prov-link">Anular devolución</summary>
+                          <%= form_with url: anular_devolucion_path(r), method: :post, local: true, class: "prov-edit-form" do %>
+                            <input type="text" name="reason" required maxlength="300" aria-label="Por qué se anula la devolución" placeholder="¿Por qué? (ej. se registró mal)">
+                            <button type="submit" class="insumo-btn">Anular</button>
+                          <% end %>
+                        </details>
+                      <% end %>
+                    </div>
+                  <% end %>
+                  <% if backoffice? && p.refundable.positive? %>
+                    <details class="prov-edit prov-refund-new">
+                      <summary class="prov-link">↩️ Devolución del proveedor</summary>
+                      <%= form_with url: devolucion_pago_path(p), method: :post, local: true, class: "prov-edit-form" do %>
+                        <input type="number" name="amount" required step="0.01" min="0.01" max="<%= format('%.2f', p.refundable) %>" inputmode="decimal"
+                               aria-label="Cuánto nos devolvieron" placeholder="¿Cuánto? (máx. $<%= format('%.2f', p.refundable) %>)">
+                        <select name="returned_to" aria-label="A dónde regresa el dinero">
+                          <% SupplierRefund::RETURNED_TO.each do |key, label| %>
+                            <option value="<%= key %>" <%= "selected" if key == p.paid_with %>><%= label %></option>
+                          <% end %>
+                        </select>
+                        <input type="text" name="reason" required maxlength="300" aria-label="Por qué nos devuelven"
+                               placeholder="¿Por qué? (ej. se regresaron 5 conchas)">
+                        <button type="submit" class="insumo-btn">Registrar devolución</button>
+                      <% end %>
+                    </details>
+                  <% end %>
                   <% if admin? %>
                     <details class="prov-edit prov-annul">
                       <summary class="prov-link">Anular pago</summary>
