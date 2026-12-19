@@ -58,7 +58,7 @@ module Cash
         end
       end
 
-      SupplierPayment.where(created_at: from..@now, paid_with: %w[efectivo sobres]).includes(:user).find_each do |p|
+      SupplierPayment.live.where(created_at: from..@now, paid_with: %w[efectivo sobres]).includes(:user).find_each do |p|
         list << { at: p.created_at, order: 1, type: (p.paid_with == "sobres" ? :pago_sobres : :pago_caja), amount: p.amount.to_d, record: p }
       end
 

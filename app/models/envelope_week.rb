@@ -30,7 +30,7 @@ class EnvelopeWeek
   end
 
   def payments
-    SupplierPayment.where(envelope_week: start).includes(:user).order(:created_at)
+    SupplierPayment.live.where(envelope_week: start).includes(:user).order(:created_at)
   end
 
   def sobres_total = cierres.sum(:cash_sobre).to_d

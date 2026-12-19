@@ -4,7 +4,7 @@ class SupplierPaymentsController < ApplicationController
   UNPAID_WINDOW = 14.days
 
   # Corregir con qué se pagó un pago ya registrado: solo admin.
-  before_action :require_admin!, only: :update
+  before_action :require_admin!, only: %i[update annul]
 
   def index
     # Desde Deudas: "Registrar pago" llega con el proveedor y sus entradas.
@@ -68,9 +68,21 @@ class SupplierPaymentsController < ApplicationController
     end
   end
 
+  # Anular un pago: solo admin, con justificación. Queda tachado en el historial.
+  def annul
+    payment = SupplierPayment.find(params[:id])
+    if payment.annul!(by: current_user, reason: params[:reason])
+      PacoBot.annulled(payment, base_url: request.base_url)
+      redirect_to proveedores_path, notice: "Pago anulado: $#{format('%.2f', payment.amount)} a #{payment.supplier}. Lo que cubría vuelve a quedar sin pagar (en Deudas)."
+    else
+      redirect_to proveedores_path, alert: payment.errors.full_messages.join(". ")
+    end
+  end
+
   # "Ligar entradas": corregir qué entradas de Llegó mercancía cubre un pago.
   def ligar
     @payment = SupplierPayment.includes(:user, entradas: :ingredient).find(params[:id])
+    return redirect_to(proveedores_path, alert: "Ese pago está anulado.") if @payment.annulled?
     candidates = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient).order(:created_at).to_a
     @linked = @payment.entradas.sort_by(&:created_at)
     @same, @others = candidates.partition { |e| e.supplier_key == @payment.supplier_key }
@@ -78,6 +90,7 @@ class SupplierPaymentsController < ApplicationController
 
   def relink
     payment = SupplierPayment.find(params[:id])
+    return redirect_to(proveedores_path, alert: "Ese pago está anulado.") if payment.annulled?
     ids = Array(params[:entrada_ids]).map(&:to_i).uniq
     SupplierPayment.transaction do
       payment.entradas.where.not(id: ids).update_all(supplier_payment_id: nil)
@@ -92,14 +105,14 @@ class SupplierPaymentsController < ApplicationController
   private
 
   def load_lists
-    today = SupplierPayment.where(created_at: Time.current.all_day)
+    today = SupplierPayment.live.where(created_at: Time.current.all_day)
     @today_total = today.sum(:amount)
     @today_count = today.count
     @today_cash = today.where(paid_with: "efectivo").sum(:amount)
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
     @week = EnvelopeWeek.current
     @suppliers = SupplierPayment.supplier_suggestions
-    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i)
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)
                                .order(:created_at).map do |e|

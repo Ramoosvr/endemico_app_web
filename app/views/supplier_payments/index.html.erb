@@ -21,12 +21,12 @@
           </thead>
           <tbody>
             <% @payments.each do |p| %>
-              <tr>
+              <tr class="<%= 'prov-annulled' if p.annulled? %>">
                 <td><%= p.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
                 <td><strong><%= p.supplier.presence || "—" %></strong></td>
                 <td><%= p.description %></td>
                 <td>
-                  <% if admin? %>
+                  <% if admin? && !p.annulled? %>
                     <details class="prov-edit">
                       <summary title="Cambiar con qué se pagó"><%= p.paid_with_label %> <span class="prov-edit-icon" aria-hidden="true">✎</span></summary>
                       <%= form_with url: proveedor_pago_path(p), method: :patch, local: true, class: "prov-edit-form" do %>
@@ -47,11 +47,27 @@
                     <small class="prov-changed">Antes: <%= p.previous_paid_with_label %> · <%= p.paid_with_note %> · <%= p.paid_with_changed_by&.name %> <%= p.paid_with_changed_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
                   <% end %>
                 </td>
-                <td class="rep-right">$<%= number_with_delimiter(format("%.2f", p.amount)) %></td>
+                <td class="rep-right"><span class="prov-amount">$<%= number_with_delimiter(format("%.2f", p.amount)) %></span></td>
                 <td>
+                  <% if p.annulled? %>
+                    <strong class="prov-annulled-tag">Anulado</strong>
+                    <small class="prov-changed"><%= p.annul_reason %> · <%= p.annulled_by_user&.name %> <%= p.annulled_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
+                  <% else %>
                   <%= payment_balance_label(p) %>
                   <% if p.entradas.any? %><br><small><%= p.entradas.sort_by(&:created_at).map { |e| "#{e.entrada_label} $#{number_with_delimiter(format('%.2f', e.cost.to_d))}" }.join(" · ") %></small><% end %>
                   <br><%= link_to "Ligar entradas", ligar_pago_path(p), class: "prov-link" %>
+                  <% if admin? %>
+                    <details class="prov-edit prov-annul">
+                      <summary class="prov-link">Anular pago</summary>
+                      <%= form_with url: anular_pago_path(p), method: :post, local: true, class: "prov-edit-form",
+                                    data: { turbo_confirm: "¿Anular el pago de $#{format('%.2f', p.amount)} a #{p.supplier}? Lo que cubría vuelve a quedar sin pagar." } do %>
+                        <input type="text" name="reason" required maxlength="300" aria-label="Por qué se anula"
+                               placeholder="¿Por qué? (ej. se registró dos veces)">
+                        <button type="submit" class="insumo-btn">Anular</button>
+                      <% end %>
+                    </details>
+                  <% end %>
+                  <% end %>
                 </td>
                 <td><%= p.user&.name || "—" %></td>
                 <td>

@@ -7000,3 +7000,7 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .bnames-day--on { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
 .asis-rest { display: inline-block; padding: 1px 8px; border-radius: 99px; background: rgba(43, 26, 16, .06); color: var(--ink-mute); font-size: 12px; font-weight: 600; }
 .asis-row--descanso td { color: var(--ink-mute); }
+.prov-annulled td { color: var(--ink-mute); }
+.prov-annulled .prov-amount, .prov-annulled td:nth-child(2) strong, .prov-annulled td:nth-child(3) { text-decoration: line-through; }
+.prov-annulled-tag { color: #b3261e; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.prov-annul summary { color: #b3261e; }

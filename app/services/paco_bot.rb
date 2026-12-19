@@ -109,6 +109,18 @@ module PacoBot
   end
 
   # Alguien corrigió qué entradas cubre un pago ("Ligar entradas").
+  # Un admin anuló un pago.
+  def annulled(payment, base_url: nil)
+    return if url.blank?
+    text = +"🚫 *Pago anulado*: $#{ActiveSupport::NumberHelper.number_to_delimited(format('%.2f', payment.amount))} a #{payment.supplier} (#{payment.paid_with_label.downcase}), del #{payment.created_at.in_time_zone.strftime('%d/%m %H:%M')}"
+    text << "\nAnuló #{payment.annulled_by_user&.name || 'admin'} · Motivo: #{payment.annul_reason}"
+    text << "\nLo que cubría vuelve a quedar sin pagar."
+    text << " <#{base_url}/deudas|Ver deudas>" if base_url.present?
+    SlackNotifier.post_later(text, url: url)
+  rescue StandardError => e
+    Rails.logger.error("[paco] annulled #{e.class}: #{e.message}")
+  end
+
   def relinked(payment, base_url:)
     return unless configured?
     p = payment_payload(payment, base_url: base_url, title: "🔗 *Se corrigió en qué se fue un pago*")

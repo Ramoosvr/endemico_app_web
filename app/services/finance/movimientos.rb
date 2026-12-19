@@ -97,7 +97,7 @@ module Finance
     end
 
     def proveedores
-      SupplierPayment.includes(:user, photo_attachment: :blob).map do |p|
+      SupplierPayment.live.includes(:user, photo_attachment: :blob).map do |p|
         Row.new(at: p.created_at, kind: :proveedor, label: p.supplier.presence || "Pago a proveedor",
                 detail: [ p.description, p.user&.name ].compact_blank.join(" · "),
                 method: SupplierPayment::PAID_WITH[p.paid_with]&.split(" (")&.first || "—",

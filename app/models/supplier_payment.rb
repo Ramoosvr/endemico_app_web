@@ -13,6 +13,7 @@ class SupplierPayment < ApplicationRecord
 
   belongs_to :user
   belongs_to :paid_with_changed_by, class_name: "User", optional: true
+  belongs_to :annulled_by_user, class_name: "User", optional: true
   has_one_attached :photo
   # Las entradas de "Llegó mercancía" que cubre este pago (bot Paco).
   has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
@@ -28,6 +29,33 @@ class SupplierPayment < ApplicationRecord
   before_create :assign_envelope_week
 
   scope :recent, -> { order(created_at: :desc) }
+  # Los anulados no cuentan en caja, sobres, ingresos y egresos ni cuadres.
+  scope :live, -> { where(annulled_at: nil) }
+
+  def annulled? = annulled_at.present?
+
+  # Solo admin, con justificación. No se borra: queda tachado en el historial.
+  # Sus entradas y tickets de Llegó mercancía vuelven a quedar sin pagar (y
+  # aparecen en Deudas); si era de sobres, el dinero regresa a los sobres; si
+  # era efectivo de caja, deja de restarse del turno (un corte ya cerrado
+  # guarda lo que había cuando se hizo).
+  def annul!(by:, reason:)
+    reason = reason.to_s.squish
+    errors.add(:base, "Este pago ya estaba anulado") if annulled?
+    errors.add(:base, "Escribe por qué se anula (ej. se registró dos veces)") if reason.blank?
+    errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
+    return false if errors.any?
+
+    transaction do
+      entradas.update_all(supplier_payment_id: nil)
+      arrival_tickets.update_all(supplier_payment_id: nil)
+      update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason,
+                     envelope_week: nil, updated_at: Time.current)
+    end
+    entradas.reset
+    arrival_tickets.reset
+    true
+  end
 
   def paid_with_label
     PAID_WITH[paid_with] || "—"
@@ -47,6 +75,7 @@ class SupplierPayment < ApplicationRecord
   def change_paid_with!(to:, reason:, by:)
     to = to.to_s
     reason = reason.to_s.squish
+    errors.add(:base, "Este pago está anulado") if annulled?
     errors.add(:base, "Elige con qué se pagó") unless PAID_WITH.key?(to)
     errors.add(:base, "Ya estaba como #{paid_with_label.downcase}") if to == paid_with
     errors.add(:base, "Escribe por qué se cambia (ej. se pagó con dinero de caja, no por transferencia)") if reason.blank?
@@ -115,7 +144,7 @@ class SupplierPayment < ApplicationRecord
   # Pagos recientes que todavía no se completan (se pagó más de lo que ha
   # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
   def self.open_payments(since: 14.days.ago)
-    where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets).select { |p| p.balance > TOLERANCE }
+    live.where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"
