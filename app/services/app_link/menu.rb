@@ -150,7 +150,8 @@ module AppLink
           # Agotada (se acabó su insumo): va como "falta" para que el barista ofrezca otra.
           choice = nil if choice && !choice.available
           if choice
-            picked << [ choice, group.counter? ? count.clamp(1, 10) : 1 ]
+            # Contadores hasta 10; el endulzante, 1 o 2 sobres; lo demás de a 1.
+            picked << [ choice, group.counter? ? count.clamp(1, 10) : group.sachet_count(choice, count) ]
           else
             label = choice_names&.dig(app_choice.to_s)&.first || app_choice
             missing << "#{group&.name || group_names&.first || app_group}: #{label}#{count > 1 ? " ×#{count}" : ""}"
