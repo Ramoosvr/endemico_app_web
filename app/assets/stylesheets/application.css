@@ -7023,3 +7023,48 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .promo-app-bar { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--terracotta) var(--w), var(--cream-deep) var(--w)); }
 .promo-app-nums { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .promo-app-days li { grid-template-columns: 56px 1fr; } .promo-app-nums { grid-column: 1 / -1; } }
+
+/* ---------- Main: botones de arriba más compactos (que quepan en el iPad)
+   y botón redondo de QR en verde para ubicarlo rápido ---------- */
+.pos-top--compact .pos-top-actions { gap: 6px; align-items: center; }
+.pos-top--compact .pos-top-actions .pos-pruebas-btn,
+.pos-top--compact .pos-top-actions .pos-withdraw-btn { padding: 7px 13px; font-size: 13px; line-height: 1.2; }
+.pos-qr { display: inline-flex; }
+.pos-btn-short { display: none; }
+.appc-btn--qr { display: inline-flex; align-items: center; gap: 8px; background: #2F6B5E; border-color: #2F6B5E; color: #F7EBD0; }
+.appc-btn--qr:hover { background: #24564B; }
+.pos-qr-btn {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #2F6B5E; color: #F7EBD0; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(47, 107, 94, .35);
+  transition: background .12s, transform .09s;
+}
+.pos-qr-btn:hover { background: #24564B; }
+.pos-qr-btn:active { transform: scale(.94); }
+@media (max-width: 900px) {
+  .pos-top--compact .pos-top-actions .pos-pruebas-btn,
+  .pos-top--compact .pos-top-actions .pos-withdraw-btn { padding: 6px 10px; font-size: 12px; }
+  .pos-qr-btn { width: 36px; height: 36px; }
+  .pos-top--compact .pos-btn-more { display: none; }
+  .pos-top--compact .pos-btn-short { display: inline; }
+}
+
+/* ---------- Main: botón "Caja ▾" con menú de Agregar / Retiro ---------- */
+.pos-caja { position: relative; }
+.pos-caja > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none; -webkit-user-select: none; }
+.pos-caja > summary::-webkit-details-marker { display: none; }
+.pos-caja-caret { font-size: 11px; transition: transform .15s; }
+.pos-caja[open] .pos-caja-caret { transform: rotate(180deg); }
+.pos-caja-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 210px;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px;
+  background: var(--paper); border: 1px solid rgba(43, 26, 16, .12); border-radius: 14px;
+  box-shadow: var(--shadow-warm);
+}
+.pos-caja-item {
+  min-height: 48px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent;
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--coffee); text-align: left; cursor: pointer;
+  touch-action: manipulation; white-space: nowrap;
+}
+.pos-caja-item:hover, .pos-caja-item:focus-visible { background: var(--cream); outline: none; }
