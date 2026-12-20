@@ -24,6 +24,7 @@ class EntradasController < ApplicationController
     @annulled = annulled_ids
     @suppliers = SupplierPayment.supplier_suggestions
     @open_payments = SupplierPayment.open_payments.map { |p| { id: p.id, key: p.supplier_key, label: p.open_label } }
+    @supplier_terms = SupplierTerms.for_js
     @matriz_sections = Ingredient.matriz_sections
   end
 
@@ -126,9 +127,13 @@ class EntradasController < ApplicationController
         description: items.map { |i| "#{fmt(i[:total])} #{i[:ingredient].unit} #{i[:ingredient].name}" }.join(", ").truncate(200)
       )
       return back_with(new_payment.errors.full_messages.join(". ")) unless new_payment.valid?
-    elsif earlier.nil? && pay != "despues"
+    elsif earlier.nil? && !%w[despues consigna].include?(pay)
       return back_with("Di si lo que llegó de #{supplier} ya se pagó, ya estaba pagado o quedó con pago pendiente.")
     end
+    if pay == "consigna" && !SupplierTerms.consigna?(supplier)
+      return back_with("#{supplier} no está a consigna (Ajustes → Buró de Crédito). Elige otra forma de pago.")
+    end
+    ticket.consignment = (pay == "consigna")
 
     entries = []
     mermas = []
@@ -172,6 +177,7 @@ class EntradasController < ApplicationController
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}." if new_payment
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
     msg << "Queda con pago pendiente: se anotó en Deudas." if pay == "despues"
+    msg << "A consigna: se suma a lo que se le paga el #{SupplierTerms.day_name(supplier)}. No se le paga ahorita." if pay == "consigna"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")

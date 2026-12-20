@@ -29,8 +29,15 @@ class ArrivalTicket < ApplicationRecord
 
   def days_owed(today = Date.current) = (today - created_at.to_date).to_i
 
+  # Qué es lo que se debe, en palabras (Deudas, Slack).
+  def owed_label(annulled = InventoryMovement.annulled_entrada_ids)
+    return "Saldo anterior#{" · #{note}" if note.present?}" if opening_balance?
+    unpaid_entradas(annulled).map(&:entrada_label).join(", ")
+  end
+
   # Deudas abiertas, la más vieja primero, agrupadas por proveedor:
-  # [{ supplier:, total:, oldest:, tickets: [{ ticket:, owed:, entradas: }] }], la deuda más grande primero.
+  # [{ supplier:, total:, oldest:, consigna:, tickets: [{ ticket:, owed:, entradas: }] }], la deuda más grande primero.
+  # consigna: el proveedor es "a consigna" en Ajustes (se paga el día de corte).
   def self.debts
     annulled = InventoryMovement.annulled_entrada_ids
     rows = pending_payment.includes(:user, entradas: :ingredient, photo_attachment: :blob).order(:created_at).filter_map do |t|
@@ -38,8 +45,10 @@ class ArrivalTicket < ApplicationRecord
       { ticket: t, owed: owed, entradas: t.unpaid_entradas(annulled) } if owed.positive?
     end
     rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |_, list|
-      { supplier: list.first[:ticket].supplier, total: list.sum { |r| r[:owed] },
-        oldest: list.first[:ticket].created_at, tickets: list }
+      supplier = list.first[:ticket].supplier
+      { supplier: supplier, total: list.sum { |r| r[:owed] },
+        oldest: list.first[:ticket].created_at, tickets: list,
+        consigna: SupplierTerms.consigna?(supplier) || list.all? { |r| r[:ticket].consignment? } }
     end.sort_by { |d| -d[:total] }
   end
 
@@ -57,12 +66,21 @@ class ArrivalTicket < ApplicationRecord
     end
   end
 
+  # Admin, en Deudas: lo que ya se le debía al proveedor antes de usar el POS.
+  def self.open_balance!(supplier:, amount:, note:, user:)
+    create!(supplier: supplier, user: user, opening_balance: true, extra_cost: amount,
+            extra_note: "Saldo anterior", note: note.presence,
+            consignment: SupplierTerms.consigna?(supplier))
+  end
+
   def invoice_label = invoice? ? "Con factura" : "Sin factura"
   validate :photo_required
 
   private
 
   def photo_required
+    return if opening_balance? # saldo anterior: no hay ticket que fotografiar
+
     if !photo.attached?
       errors.add(:base, "Tómale foto al ticket")
     elsif !photo.blob.content_type.to_s.start_with?("image/")

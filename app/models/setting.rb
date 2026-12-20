@@ -47,6 +47,7 @@ class Setting < ApplicationRecord
     "buro_webhook_url"         => "",
     "buro_enabled"             => "true",
     "buro_hour"                => "9",
+    "supplier_terms"           => '{"calido":{"name":"Calido","type":"consigna","day":5},"jazmin galvez":{"name":"Jazmin Galvez","type":"adelantado"}}',
     "minigeorge_webhook_url"   => "",
     "minigeorge_enabled"       => "true",
     "minigeorge_morning_hour"  => "6",

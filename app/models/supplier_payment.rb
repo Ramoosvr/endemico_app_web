@@ -131,7 +131,7 @@ class SupplierPayment < ApplicationRecord
   # :cuadra, :sobra (se pagó más de lo que llegó), :falta (llegó más de lo
   # que se pagó) o :sin_entradas.
   def balance_status
-    return :sin_entradas if entradas.empty?
+    return :sin_entradas if entradas.empty? && arrival_tickets.none? { |t| t.annulled_at.nil? && t.opening_balance? }
     return :cuadra if balance.abs <= TOLERANCE
     balance.positive? ? :sobra : :falta
   end
@@ -152,8 +152,12 @@ class SupplierPayment < ApplicationRecord
 
   # Pagos recientes que todavía no se completan (se pagó más de lo que ha
   # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
+  # Los abonos de proveedores por adelantado (ej. hielo) duran más: hasta 90 días.
   def self.open_payments(since: 14.days.ago)
-    live.where(created_at: since..).recent.includes(:user, :entradas, :arrival_tickets, :refunds).select { |p| p.balance > TOLERANCE }
+    recent_ones = live.where(created_at: since..)
+    abonos = live.where(created_at: 90.days.ago...since).select { |p| SupplierTerms.adelantado?(p.supplier) }.map(&:id)
+    where(id: recent_ones.select(:id)).or(where(id: abonos))
+      .recent.includes(:user, :entradas, :arrival_tickets, :refunds).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"

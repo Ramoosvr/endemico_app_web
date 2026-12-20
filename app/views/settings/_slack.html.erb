@@ -190,7 +190,7 @@
         <h3>📒 Buró de Crédito <small>· a quién le debemos</small></h3>
         <span class="slack-status<%= ' slack-status--on' if buro_own %>"><%= buro_own ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Avisa al momento cuando llega mercancía con pago pendiente y cada día manda a quién le debemos, cuánto y desde cuándo. Sin link propio usa el de Paco.</p>
+      <p class="slack-card-text">Avisa al momento cuando llega mercancía con pago pendiente o a consigna, cada día manda a quién le debemos, y el día de corte la tabla de cuánto pagar a cada proveedor a consigna. Sin link propio usa el de Paco.</p>
       <label class="ajustes-field">
         <span>Link del webhook del Buró de Crédito</span>
         <input type="url" name="settings[buro_webhook_url]" value="<%= @settings["buro_webhook_url"] %>" placeholder="Pega aquí el link https://hooks.slack.com/…" autocomplete="off">
@@ -210,6 +210,25 @@
           </select>
         </label>
       </div>
+      <details class="prov-terms"<%= " open" if @supplier_terms.any? { |t| t[:type] != "momento" } %>>
+        <summary>Forma de pago de cada proveedor</summary>
+        <p class="slack-card-text"><b>Al momento:</b> se paga cuando llega. <b>Por adelantado:</b> se paga antes; en el iPad sale "ya está pagado, no le pagues". <b>A consigna:</b> entrega, se junta y el Buró avisa el día de corte cuánto pagarle.</p>
+        <div class="prov-terms-list">
+          <% @supplier_terms.each_with_index do |t, i| %>
+            <div class="prov-terms-row">
+              <input type="hidden" name="supplier_terms[<%= i %>][name]" value="<%= t[:name] %>">
+              <span class="prov-terms-name"><%= t[:name] %></span>
+              <select name="supplier_terms[<%= i %>][type]" aria-label="Forma de pago de <%= t[:name] %>">
+                <% SupplierTerms::TYPES.each do |k, label| %><option value="<%= k %>" <%= "selected" if t[:type] == k %>><%= label %></option><% end %>
+              </select>
+              <select class="prov-terms-day" name="supplier_terms[<%= i %>][day]" aria-label="Día de pago de <%= t[:name] %>">
+                <% SupplierTerms::DAYS.each_with_index do |d, w| %><option value="<%= w %>" <%= "selected" if t[:day] == w %>>Corte: <%= d %></option><% end %>
+              </select>
+            </div>
+          <% end %>
+        </div>
+        <small class="slack-card-text">El día de corte solo cuenta para los que son a consigna.</small>
+      </details>
       <button type="submit" name="probar" value="buro" class="slack-try">Guardar y probar</button>
     </article>
 

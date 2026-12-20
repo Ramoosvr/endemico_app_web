@@ -160,12 +160,31 @@ module PacoBot
     Rails.logger.error("[paco] entradas #{e.class}: #{e.message}")
   end
 
+  # Proveedor por adelantado con abono (ej. hielo: se abonan $1,000 y cada
+  # entrega se descuenta): avisa cuánto queda y cuándo hay que volver a abonar.
+  LOW_ABONO = 0.25
+
   def cuadre(payment)
+    return abono_line(payment) if SupplierTerms.adelantado?(payment.supplier) && payment.balance_status != :sin_entradas
+
     case payment.balance_status
     when :cuadra then "✅ Cuadra con lo que llegó (#{money(payment.entradas_total)})"
     when :sobra then "➕ Sobran #{money(payment.balance)}: se pagó más de lo que ha llegado (#{money(payment.entradas_total)})"
     when :falta then "⚠️ Faltan #{money(-payment.balance)}: lo que llegó suma #{money(payment.entradas_total)}"
-    else "⏳ Todavía no llega nada ligado a este pago. Al registrar la mercancía de #{payment.supplier}, elige este pago en \"¿Ya se pagó?\"."
+    else "⏳ Pagado por adelantado: todavía no llega nada. Cuando llegue lo de #{payment.supplier}, en Nuevo ticket va a salir como *ya pagado* para que no se le pague otra vez."
+    end
+  end
+
+  def abono_line(payment)
+    left = payment.balance
+    mentions = Setting.get("roz_mentions").to_s.strip
+    if left <= SupplierPayment::TOLERANCE
+      falta = left.negative? ? " (faltan #{money(-left)} de esta entrega)" : ""
+      "⚠️ *Se acabó el abono con #{payment.supplier}*#{falta}. Hay que volver a abonar. #{mentions}".strip
+    elsif left < payment.amount.to_d * LOW_ABONO
+      "💳 Quedan *#{money(left)}* del abono con #{payment.supplier}. ⚠️ Ya casi se acaba: hay que volver a abonar. #{mentions}".strip
+    else
+      "💳 Quedan *#{money(left)}* del abono de #{money(payment.amount)} con #{payment.supplier}."
     end
   end
 

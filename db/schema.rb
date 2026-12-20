@@ -72,6 +72,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_010000) do
     t.datetime "annulled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "consignment", default: false, null: false
+    t.boolean "opening_balance", default: false, null: false
     t.index ["supplier_payment_id"], name: "index_arrival_tickets_on_supplier_payment_id"
     t.index ["user_id"], name: "index_arrival_tickets_on_user_id"
   end
