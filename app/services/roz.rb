@@ -192,7 +192,7 @@ module Roz
     end
     return if post.nil?
     st = read_state
-    late = late_names(st, now)
+    late = [ late_names(st, now), not_arrived_text(st, now) ].compact.join("\n").presence
     if post == :list
       publish_day(note: late)
     elsif late
@@ -207,6 +207,36 @@ module Roz
     names = Ingredient.where(id: ids).order(:name).pluck(:name)
     owner = Setting.get(:roz_owner_mention).to_s.strip
     ":warning: #{owner} Desde ayer sin pedirse: #{names.join(', ')}".squeeze(" ")
+  end
+
+  # Lo que se marcó como pedido y todavía no llega (Diego, 20 dic 2026): sale
+  # en el resumen de la noche y en la lista de la mañana, cada día hasta que
+  # se registre en "Llegó mercancía". Etiqueta a quien lo marcó.
+  # "⏰ Se pidió y no ha llegado:\n• @Jorge: CIAO (desde mar 15 dic, 5 días)…" o nil.
+  def not_arrived_text(st, now, title: "Se pidió y no ha llegado")
+    rows = st["pending"].select { |_, v| v["pedido_por"].present? }
+    return nil if rows.empty?
+    ings = Ingredient.where(id: rows.keys.map(&:to_i)).index_by { |i| i.id.to_s }
+    by_user = rows.select { |id, _| ings[id] }.group_by { |_, v| v["pedido_por"] }
+    lines = by_user.map do |user, list|
+      items = list.sort_by { |id, v| [ v["pedido_at"].to_s, ings[id].name.downcase ] }.map do |id, v|
+        "#{ings[id].name} (#{since_text(v['pedido_at'], now)})"
+      end
+      "• <@#{user}>: #{items.join(', ')}"
+    end
+    ":alarm_clock: *#{title}:*\n#{lines.join("\n")}"
+  end
+
+  # "pedido hoy" / "desde ayer" / "desde mar 15 dic, 5 días".
+  def since_text(at, now)
+    t = at.presence && Time.zone.parse(at.to_s)
+    return "pedido" if t.nil?
+    days = (now.to_date - t.to_date).to_i
+    case days
+    when ..0 then "pedido hoy"
+    when 1 then "desde ayer"
+    else "desde #{fecha(t.to_date)}, #{days} días"
+    end
   end
 
   # Avisos de mínimo juntados: se agregan a la lista con 🆕 y una sola
@@ -261,7 +291,8 @@ module Roz
     low = StockAlert.list_rows.to_a.map { |r| r[:ing].id }
     open = nil
     update_state do |st|
-      st["pending"].delete_if { |_, v| now - Time.zone.parse(v["at"]) > FORGET_AFTER }
+      # Lo pedido no se olvida: sigue avisando hasta que llegue.
+      st["pending"].delete_if { |_, v| v["pedido_por"].blank? && now - Time.zone.parse(v["at"]) > FORGET_AFTER }
       prune_not_low(st, low)
       day = today_list(st, now)
       next if day.nil? || day["reminders"].to_i >= MAX_REMINDERS_PER_DAY
@@ -352,8 +383,8 @@ module Roz
     camino = ordered_ids_in(st)
     lines = [ ":crescent_moon: *Resumen del día* · #{fecha(now.to_date)}" ]
     lines << "✅ *Se pidió hoy:* #{names.call(pedidos)}"
-    lines << "🚚 *En camino:* #{names.call(camino.to_a)}"
     lines << "📦 *Llegó hoy:* #{names.call(Array(day['arrived']).map(&:to_i))}"
+    lines << (camino.empty? ? "🚚 *Todo lo pedido ya llegó.*" : not_arrived_text(st, now))
     lines << (open.empty? ? "🎉 *No falta nada por pedir.*" : "🛒 *Sigue faltando pedir:* #{names.call(open)}")
     lines.join("\n")
   end
