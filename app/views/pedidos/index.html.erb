@@ -48,7 +48,7 @@
 
           <footer class="ped-card-foot">
             <% if item.reward %>
-              <span class="appc-reward">🎁 <%= item.reward == AppLink::Loyalty::FREE_STAMPS ? "Café gratis por sellos" : "Regalo de la app" %></span>
+              <span class="appc-reward">🎁 <%= item.reward == AppLink::Loyalty::FREE_STAMPS ? "Bebida gratis de la app" : "Regalo de la app" %></span>
               <%= button_to "Cobrar normal", item_reward_cart_path(item), method: :post, class: "ped-card-del" %>
             <% elsif @app_link && !@staff %>
               <% AppLink::Loyalty.options_for(@order, item).each do |label, reward| %>

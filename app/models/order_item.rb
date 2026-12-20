@@ -18,7 +18,9 @@ class OrderItem < ApplicationRecord
     options_sum = chosen_options.sum("extra_price * quantity")
     mods = extras_sum + options_sum
     # Cortesía de barista: guarda su costo en unit_price y extras, pero no cobra nada.
-    total = staff_courtesy? ? 0.to_d : (unit_price.to_d + mods.to_d) * quantity.to_i
+    # Bebida gratis de la app (sellos, promo o regalo): tampoco se cobran los extras
+    # (leche vegetal, shots, proteína). Pedido de Diego, 19/12. El inventario se descuenta igual.
+    total = staff_courtesy? || reward.present? ? 0.to_d : (unit_price.to_d + mods.to_d) * quantity.to_i
     update!(modifiers_price: mods, line_total: total)
   end
 
