@@ -1,0 +1,37 @@
+<%# Promo navideña: el barista elige la que trae el cliente en su captura. Solo POS. %>
+<% promos = Orders::ChristmasPromo::PROMOS %>
+<section class="xmas">
+  <% if order.promo.present? %>
+    <div class="xmas-chip<%= ' xmas-chip--missing' unless result&.ok? %>">
+      <div class="xmas-who">
+        <span class="appc-label">🎄 promo navideña <%= order.promo %></span>
+        <strong><%= Orders::ChristmasPromo.text(order.promo) %></strong>
+        <% if result&.ok? %>
+          <span class="xmas-meta">
+            <% if order.promo == "13" %>
+              <%= order.loyalty_code.present? ? "Se mandan doble sello a #{order.loyalty_name} en los cafés." : "Liga al cliente de la app (QR o teléfono) para darle el doble sello." %>
+            <% else %>
+              Descuento: −$<%= format("%.2f", result.total) %>
+            <% end %>
+          </span>
+        <% else %>
+          <span class="xmas-meta xmas-meta--missing">Falta: <%= result&.missing %></span>
+        <% end %>
+      </div>
+      <%= button_to "Quitar", promo_cart_path, method: :delete, class: "appc-btn appc-btn--ghost" %>
+    </div>
+  <% elsif Orders::ChristmasPromo.active? %>
+    <button type="button" class="xmas-open" onclick="document.getElementById('xmas-pick').showModal()">🎄 Promo navideña</button>
+    <dialog id="xmas-pick" class="appc-dialog xmas-dialog">
+      <p class="xmas-title">¿Qué promo trae en su captura?</p>
+      <div class="xmas-list">
+        <% promos.each do |code, text| %>
+          <%= button_to promo_cart_path, method: :post, params: { promo: code }, class: "xmas-opt" do %>
+            <span class="xmas-num"><%= code %></span><span><%= text %></span>
+          <% end %>
+        <% end %>
+      </div>
+      <button type="button" class="appc-btn appc-btn--ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+    </dialog>
+  <% end %>
+</section>

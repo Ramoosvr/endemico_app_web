@@ -7085,3 +7085,38 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
   touch-action: manipulation; white-space: nowrap;
 }
 .pos-caja-item:hover, .pos-caja-item:focus-visible { background: var(--cream); outline: none; }
+/* --- Promo navideña (pedido) --- */
+.xmas { margin-bottom: 20px; }
+.xmas-open {
+  min-height: 48px; padding: 10px 20px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
+  border: 1px dashed var(--terracotta); background: var(--paper); color: var(--terracotta-dark);
+  font-size: 16px; font-weight: 600;
+}
+.xmas-chip {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 18px; background: var(--paper); border-radius: 14px; border: 1px solid #2F6B5E;
+}
+.xmas-chip--missing { border-color: var(--missing); }
+.xmas-who { display: grid; gap: 2px; flex: 1; min-width: 220px; }
+.xmas-who strong { font-size: 18px; color: var(--coffee); font-weight: 600; }
+.xmas-meta { font-size: 14px; color: #2F6B5E; font-weight: 600; }
+.xmas-meta--missing { color: var(--missing); }
+.xmas-dialog { text-align: left; width: min(94vw, 620px); }
+.xmas-title { margin: 0 0 12px; font-size: 18px; font-weight: 600; color: var(--coffee); }
+.xmas-list { display: grid; gap: 8px; margin-bottom: 14px; max-height: 70vh; overflow-y: auto; }
+.xmas-list form { margin: 0; }
+.xmas-opt {
+  width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+  min-height: 52px; padding: 10px 14px; border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  border: 1px solid rgba(43, 26, 16, .12); background: white; color: var(--ink); font-size: 15px;
+}
+.xmas-opt:active { background: var(--cream-soft); }
+.xmas-num {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--terracotta); color: white; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.pend-promo { margin-left: 8px; font-size: 13px; font-weight: 600; color: #2F6B5E; }
+@media (min-width: 900px) {
+  .xmas-dialog { width: min(94vw, 900px); }
+  .xmas-list { grid-template-columns: 1fr 1fr; }
+}

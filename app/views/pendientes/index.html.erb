@@ -40,6 +40,7 @@
               <% else %>
                 <em>Sin nombre</em>
               <% end %>
+              <% if o.promo.present? %><span class="pend-promo">🎄 Promo <%= o.promo %></span><% end %>
             </div>
             <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
           </header>

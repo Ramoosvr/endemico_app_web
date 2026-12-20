@@ -20,8 +20,15 @@ class OrderItem < ApplicationRecord
     # Cortesía de barista: guarda su costo en unit_price y extras, pero no cobra nada.
     # Bebida gratis de la app (sellos, promo o regalo): tampoco se cobran los extras
     # (leche vegetal, shots, proteína). Pedido de Diego, 19/12. El inventario se descuenta igual.
-    total = staff_courtesy? || reward.present? ? 0.to_d : (unit_price.to_d + mods.to_d) * quantity.to_i
-    update!(modifiers_price: mods, line_total: total)
+    self.modifiers_price = mods
+    # Promo navideña: el descuento lo pone Orders::ChristmasPromo al recalcular el pedido.
+    update!(modifiers_price: mods, line_total: [ gross_total - promo_discount.to_d, 0.to_d ].max)
+  end
+
+  # Lo que costaría la línea sin promo navideña (0 si es cortesía o premio de la app).
+  def gross_total
+    return 0.to_d if staff_courtesy? || reward.present?
+    (unit_price.to_d + modifiers_price.to_d) * quantity.to_i
   end
 
   # Pendientes: el pan va junto al nombre ("Sandwich baguette", "Sandwich masa madre")
