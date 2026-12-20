@@ -7026,6 +7026,21 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .prov-refund--annulled { text-decoration: line-through; }
 .prov-refund--annulled .prov-annulled-tag { text-decoration: none; display: inline-block; }
 
+/* ☰ Promo app: métricas de la bebida gratis por link (solo admins). */
+.promo-app { max-width: 960px; margin: 0 auto; padding: 20px; }
+.promo-app-head h2 { margin: 0; color: var(--coffee); font-family: Georgia, serif; font-size: 26px; font-weight: 500; }
+.promo-app-head h2 small { color: var(--ink-mute); font-size: 14px; font-family: inherit; }
+.promo-app-head p { margin: 6px 0 12px; color: var(--ink-soft); font-size: 14px; }
+.promo-app-state { display: inline-block; margin: 0 0 16px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.promo-app-state.is-on { background: #dfe8cf; color: #3d5a1e; }
+.promo-app-state.is-off { background: var(--cream-deep); color: var(--ink-soft); }
+.promo-app-days { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.promo-app-days li { display: grid; grid-template-columns: 64px minmax(60px, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; background: var(--paper); border-radius: 12px; border: 1px solid rgba(43,26,16,.06); }
+.promo-app-day { font-weight: 600; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.promo-app-bar { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--terracotta) var(--w), var(--cream-deep) var(--w)); }
+.promo-app-nums { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .promo-app-days li { grid-template-columns: 56px 1fr; } .promo-app-nums { grid-column: 1 / -1; } }
+
 /* ---------- Main: botones de arriba más compactos (que quepan en el iPad)
    y botón redondo de QR en verde para ubicarlo rápido ---------- */
 .pos-top--compact .pos-top-actions { gap: 6px; align-items: center; }

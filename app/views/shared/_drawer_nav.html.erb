@@ -34,6 +34,7 @@
   ].compact
   links << [ "Corte", corte_path,   :corte ]   if can_see?(:caja)
   links << [ "Stock", insumos_path, :insumos ] if can_see?(:insumos)
+  links << [ "Promo app", app_promo_path, :app_promo ] if app_on && admin?
 %>
 <input type="checkbox" id="fnav-toggle" class="fnav-toggle" aria-hidden="true">
 

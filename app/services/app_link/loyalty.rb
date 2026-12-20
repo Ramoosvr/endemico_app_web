@@ -69,7 +69,7 @@ module AppLink
       return [] unless order.loyalty_by_qr && eligible?(item)
       used = order.order_items.map(&:reward).compact
       opts = []
-      opts << [ "Usar café gratis", FREE_STAMPS ] if free_drinks_available(order).positive?
+      opts << [ "Usar bebida gratis", FREE_STAMPS ] if free_drinks_available(order).positive?
       gifts(order).each do |g|
         next unless g["pos_id"].to_i == item.product_id
         next if used.include?("gift:#{g['id']}")
@@ -78,7 +78,7 @@ module AppLink
       opts
     end
 
-    # Deja la bebida en $0 (más los extras que pidió aparte: leche vegetal, shots...).
+    # Deja la bebida en $0, con todo y extras (leche vegetal, shots...; ver OrderItem#recalc_line_total!).
     def apply_reward!(order, item, reward)
       raise Error, "Para canjear hay que escanear el QR del cliente." unless order.loyalty_by_qr
       unless options_for(order, item).any? { |_, r| r == reward }

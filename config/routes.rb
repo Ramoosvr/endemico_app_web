@@ -35,6 +35,7 @@ Rails.application.routes.draw do
   post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
   post "pedidos-app/:id/cambio"   => "app_orders#offer_swap", as: :app_order_offer_swap
   post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
+  get  "promo-app"                => "app_promos#show",    as: :app_promo
 
   # Procesos: checklists de cafetería por turno; compras y almacén aún por definir.
   checklists = /abrir_manana|cerrar_manana|abrir_tarde|cerrar_tarde/
