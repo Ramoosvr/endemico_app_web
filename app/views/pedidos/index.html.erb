@@ -20,6 +20,7 @@
     </section>
 
     <%= render "app_customer", order: @order if @app_link && !@staff %>
+    <%= render "promo", order: @order, result: @promo_result unless @staff %>
 
     <section class="ped-grid">
       <% @items.each do |item| %>
@@ -47,8 +48,11 @@
           <% end %>
 
           <footer class="ped-card-foot">
+            <% if item.promo_discount.to_d.positive? %>
+              <span class="appc-reward">🎄 Promo <%= @order.promo %> · −$<%= format("%.2f", item.promo_discount) %></span>
+            <% end %>
             <% if item.reward %>
-              <span class="appc-reward">🎁 <%= item.reward == AppLink::Loyalty::FREE_STAMPS ? "Café gratis por sellos" : "Regalo de la app" %></span>
+              <span class="appc-reward">🎁 <%= item.reward == AppLink::Loyalty::FREE_STAMPS ? "Bebida gratis de la app" : "Regalo de la app" %></span>
               <%= button_to "Cobrar normal", item_reward_cart_path(item), method: :post, class: "ped-card-del" %>
             <% elsif @app_link && !@staff %>
               <% AppLink::Loyalty.options_for(@order, item).each do |label, reward| %>

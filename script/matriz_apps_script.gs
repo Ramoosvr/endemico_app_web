@@ -166,7 +166,7 @@ function readLayout_(sheet) {
     unidad: unidades[0], paquete: h.indexOf('PAQUETE'), precio: h.indexOf('PRECIO'),
     precio_unitario: h.indexOf('PRECIO UNITARIO'), stock: h.indexOf('STOCK'), stock_unidad: unidades[1],
     donde_comprar: h.indexOf('DONDE COMPRAR'), minimo: h.indexOf('MINIMO'),
-    caducidad: h.indexOf('FECHA DE CADUCIDAD')
+    caducidad: h.indexOf('FECHA DE CADUCIDAD'), urgente: h.indexOf('URGENTE')
   };
   var items = [], section = '', sectionPos = 0, sectionLastRow = {};
   for (var r = headerRow + 1; r < values.length; r++) {

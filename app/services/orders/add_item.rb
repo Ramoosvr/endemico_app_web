@@ -74,13 +74,16 @@ module Orders
         # In "elegir varias" groups with included picks (Sandwich "Aderezo"),
         # the first pick is included and each one after it costs extra.
         picks = Hash.new(0)
+        sachets = hash_param(:choice_qty)
         choices.each do |oc|
           og = oc.option_group
           item.chosen_options.create!(
             option_choice_id: oc.id,
             option_group_name: og.name,
             choice_name: oc.name,
-            extra_price: money { @order.choice_extra_for(@product, oc, og.pick_price(oc, picks[og.id])) }
+            extra_price: money { @order.choice_extra_for(@product, oc, og.pick_price(oc, picks[og.id])) },
+            # Endulzante: 1 o 2 sobres (choice_qty[group_id]); lo demás va de a 1.
+            quantity: og.sachet_count(oc, sachets[og.id.to_s])
           )
           picks[og.id] += 1
         end

@@ -9,7 +9,7 @@
     <header class="proc-hist-head">
       <div>
         <h2 class="proc-hist-title">Semana del <%= @days.first.day %><%= " de #{ProcesosHelper::MESES[@days.first.month - 1]}" if @days.first.month != @days.last.month %> al <%= @days.last.day %> de <%= ProcesosHelper::MESES[@days.last.month - 1] %></h2>
-        <p class="proc-hist-sub">Entradas y salidas checadas con Face ID. Retardo = después de la hora de entrada + <%= Setting.get(:late_tolerance_minutes) %> min.</p>
+        <p class="proc-hist-sub">Entradas y salidas checadas con Face ID. Retardo = después de la hora de entrada + <%= Setting.get(:late_tolerance_minutes) %> min. Los días de descanso se ponen en Ajustes › Baristas.</p>
       </div>
       <nav class="asis-nav">
         <%= link_to "← Anterior", asistencia_path(semana: (@week_start - 7).iso8601), class: "proc-hist-edit" %>
@@ -26,6 +26,8 @@
           <span class="asis-total-hours"><%= hrs.call(@report.total_hours(b)) %> h</span>
           <% miss = @report.missing_exits(b) %>
           <% if miss.positive? %><span class="asis-flag"><%= miss %> sin salida</span><% end %>
+          <% gone = @report.absences(b) %>
+          <% if gone.positive? %><span class="asis-flag"><%= gone %> sin checar</span><% end %>
         </div>
       <% end %>
     </div>
@@ -49,6 +51,14 @@
                   <td><%= fmt.call(s.entrada) %><% if late.positive? %> <span class="asis-flag">+<%= late %> min</span><% end %></td>
                   <td><%= s.salida ? fmt.call(s.salida) : content_tag(:span, "sin salida", class: "asis-flag") %></td>
                   <td><%= hrs.call(s.hours) %></td>
+                </tr>
+              <% end %>
+              <% if (absence = @report.absence(b, day)) %>
+                <% any = true %>
+                <tr class="asis-row--<%= absence %>">
+                  <td class="proc-hist-day"><%= day == Date.current ? "Hoy" : fecha_corta(day).capitalize %></td>
+                  <td><%= b.name %></td>
+                  <td colspan="4"><%= absence == :descanso ? content_tag(:span, "Descanso", class: "asis-rest") : content_tag(:span, "Sin checar", class: "asis-flag") %></td>
                 </tr>
               <% end %>
             <% end %>

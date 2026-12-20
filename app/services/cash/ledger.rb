@@ -6,6 +6,7 @@ module Cash
   # - Ventas en efectivo: + caja (each order's cash part, also from "dividido").
   # - Devoluciones of cash sales: − caja.
   # - Pagos a proveedores: "efectivo" − caja, "sobres" − sobres.
+  # - Devoluciones de proveedores: "efectivo" + caja, "sobres" + sobres.
   # - Retiros: from caja or from sobres (bank deposit, etc.).
   # - Entradas: cash put into the drawer that isn't a sale: + caja; when it
   #   comes from the sobres, − sobres too (externo is new money).
@@ -58,8 +59,12 @@ module Cash
         end
       end
 
-      SupplierPayment.where(created_at: from..@now, paid_with: %w[efectivo sobres]).includes(:user).find_each do |p|
+      SupplierPayment.live.where(created_at: from..@now, paid_with: %w[efectivo sobres]).includes(:user).find_each do |p|
         list << { at: p.created_at, order: 1, type: (p.paid_with == "sobres" ? :pago_sobres : :pago_caja), amount: p.amount.to_d, record: p }
+      end
+
+      SupplierRefund.live.where(created_at: from..@now, returned_to: %w[efectivo sobres]).includes(:supplier_payment).find_each do |r|
+        list << { at: r.created_at, order: 1, type: (r.returned_to == "sobres" ? :reembolso_sobres : :reembolso_caja), amount: r.amount.to_d, record: r }
       end
 
       CashWithdrawal.valid.where(created_at: from..@now).includes(:user).find_each do |w|
@@ -93,6 +98,10 @@ module Cash
         push(e[:at], :pago, "Pago a proveedor (de caja)", [ r.supplier, r.description ].compact_blank.join(" · "), caja: -e[:amount])
       when :pago_sobres
         push(e[:at], :pago, "Pago a proveedor (de sobres)", [ r.supplier, r.description ].compact_blank.join(" · "), sobres: -e[:amount])
+      when :reembolso_caja
+        push(e[:at], :entrada, "Devolución de proveedor (a caja)", [ r.supplier, r.reason ].compact_blank.join(" · "), caja: e[:amount])
+      when :reembolso_sobres
+        push(e[:at], :entrada, "Devolución de proveedor (a sobres)", [ r.supplier, r.reason ].compact_blank.join(" · "), sobres: e[:amount])
       when :retiro_caja
         push(e[:at], :retiro, "Retiro de caja", r.reason.to_s, caja: -e[:amount])
       when :entrada

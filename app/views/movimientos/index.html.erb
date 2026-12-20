@@ -17,6 +17,7 @@
         <ul class="rep-summary-list">
           <li>Ventas <strong><%= money.(kinds[:venta].to_d) %></strong></li>
           <li>Efectivo externo <strong><%= money.(kinds[:externo].to_d) %></strong></li>
+          <% if kinds[:reembolso].to_d.positive? %><li>Devoluciones de proveedores <strong><%= money.(kinds[:reembolso].to_d) %></strong></li><% end %>
         </ul>
       </div>
       <div class="rep-summary-card">

@@ -40,9 +40,22 @@ export default class extends Controller {
     const choiceId = event.target.dataset.choiceId
     const hidden = this.element.querySelector(`[data-group-hidden="${groupId}"]`)
     if (hidden) hidden.value = choiceId
+    this.toggleSachets(groupId, event.target.dataset.countable === "true")
     const msg = this.element.querySelector(`[data-required-error="${groupId}"]`)
     if (msg) msg.hidden = true
     this.recalc()
+  }
+
+  // Endulzante: "Sobres 1 · 2" solo con un endulzante (no con "Sin endulzante").
+  // Al esconderse vuelve a 1 para que no se quede un 2 olvidado.
+  toggleSachets(groupId, show) {
+    const box = this.element.querySelector(`[data-sachets-group="${groupId}"]`)
+    if (!box) return
+    box.hidden = !show
+    if (!show) {
+      const one = box.querySelector('input[value="1"]')
+      if (one) one.checked = true
+    }
   }
 
   // Optional single-choice groups (e.g. Latte "Sabor"): tapping the chosen

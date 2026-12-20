@@ -69,7 +69,7 @@ module AppLink
       return [] unless order.loyalty_by_qr && eligible?(item)
       used = order.order_items.map(&:reward).compact
       opts = []
-      opts << [ "Usar café gratis", FREE_STAMPS ] if free_drinks_available(order).positive?
+      opts << [ "Usar bebida gratis", FREE_STAMPS ] if free_drinks_available(order).positive?
       gifts(order).each do |g|
         next unless g["pos_id"].to_i == item.product_id
         next if used.include?("gift:#{g['id']}")
@@ -78,7 +78,7 @@ module AppLink
       opts
     end
 
-    # Deja la bebida en $0 (más los extras que pidió aparte: leche vegetal, shots...).
+    # Deja la bebida en $0, con todo y extras (leche vegetal, shots...; ver OrderItem#recalc_line_total!).
     def apply_reward!(order, item, reward)
       raise Error, "Para canjear hay que escanear el QR del cliente." unless order.loyalty_by_qr
       unless options_for(order, item).any? { |_, r| r == reward }
@@ -127,8 +127,11 @@ module AppLink
           end
         Rails.logger.warn("[app] canje #{order.id}: #{response['error']}") unless response["ok"]
       end
+      # Promo navideña 13: doble sello en los cafés.
+      double = order.promo.to_s == "13"
       paid = items.reject(&:reward).select { |it| stamps?(it.product) }.map do |it|
-        { product_id: it.product_id.to_s, kind: it.product.kind, subkind: it.product.subkind, qty: it.quantity, name: it.product.name }
+        qty = double && ::Orders::ChristmasPromo.coffee?(it.product) ? it.quantity.to_i * 2 : it.quantity
+        { product_id: it.product_id.to_s, kind: it.product.kind, subkind: it.product.subkind, qty: qty, name: it.product.name }
       end
       Client.loyalty("award", phone: order.loyalty_code, pos_order_id: order.id.to_s, items: paid) if paid.any?
       order.update_columns(loyalty_status: "done")

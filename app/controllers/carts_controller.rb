@@ -71,10 +71,37 @@ class CartsController < ApplicationController
     redirect_back fallback_location: main_path, notice: "Artículo quitado."
   end
 
+  # Promo navideña que trae el cliente en su captura (una por ticket).
+  def set_promo
+    code = params[:promo].to_s
+    if @order.staff? || !Orders::ChristmasPromo.active? || !Orders::ChristmasPromo.valid?(code)
+      redirect_to pedido_path, alert: "Esa promo no se puede usar en este pedido." and return
+    end
+    @order.update!(promo: code)
+    @order.recalc_total!
+    result = Orders::ChristmasPromo.evaluate(@order)
+    msg = "🎄 #{Orders::ChristmasPromo.label(code)} en el pedido."
+    if result.ok?
+      redirect_to pedido_path, notice: msg
+    else
+      redirect_to pedido_path, alert: "#{msg} Falta: #{result.missing}"
+    end
+  end
+
+  def remove_promo
+    @order.update!(promo: nil)
+    @order.recalc_total!
+    redirect_to pedido_path, notice: "Se quitó la promo navideña."
+  end
+
   def checkout
     if @order.order_items.empty?
       redirect_to main_path, alert: "El carrito está vacío."
       return
+    end
+
+    if (blocker = @order.promo_blocker)
+      redirect_to pedido_path, alert: blocker and return
     end
 
     if @order.staff?

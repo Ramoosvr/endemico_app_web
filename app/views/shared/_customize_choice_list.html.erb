@@ -30,6 +30,7 @@
                  data-choice-id="<%= oc.id %>"
                  data-extra-price="<%= pos_extra(oc.extra_price).to_f %>"
                  data-action="change->customize#selectSingle<%= " click->customize#toggleOptional" unless og.required %>"
+                 <% if og.sachets? %>data-countable="<%= oc.countable? %>"<% end %>
                  <% if oc == preselected %>checked data-was-checked="true"<% end %>
                  <%= "disabled" unless oc.available %>>
         <% else %>
@@ -52,6 +53,20 @@
 </ul>
 <% if og.multiple? && og.must_pick? %>
   <p class="cmz-error" data-required-error="multi-<%= og.id %>" hidden>Elige <%= og.name %>.</p>
+<% end %>
+<% if og.sachets? %>
+  <%# Diego (19/12): Splenda, Azúcar… → 1 o 2 sobres. Con "Sin endulzante" no sale. %>
+  <div class="cmz-sachets" data-sachets-group="<%= og.id %>"<%= " hidden" unless preselected&.countable? %>>
+    <span class="cmz-sachets-label">Sobres <span class="cmz-sachets-hint"><%= OptionGroup::SACHET_GRAMS %> g c/u</span></span>
+    <div class="cmz-seg" role="radiogroup" aria-label="Sobres de <%= og.name.downcase %>">
+      <% (1..og.max_per_choice).each do |n| %>
+        <label class="cmz-seg-item">
+          <input type="radio" name="choice_qty[<%= og.id %>]" value="<%= n %>"<%= " checked" if n == 1 %>>
+          <span><%= n %></span>
+        </label>
+      <% end %>
+    </div>
+  </div>
 <% end %>
 <% if og.single? %>
   <%= hidden_field_tag "option_choice_ids[]", preselected&.id, data: { group_hidden: og.id, required_name: (og.name if og.must_pick?) } %>

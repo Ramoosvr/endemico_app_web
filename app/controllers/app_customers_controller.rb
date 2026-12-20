@@ -19,6 +19,9 @@ class AppCustomersController < ApplicationController
 
   # Cobro con el saldo de la app (QR de pago que cambia cada 30 s).
   def pay
+    if (blocker = @order.promo_blocker)
+      redirect_to pedido_path, alert: blocker and return
+    end
     result = AppLink::Wallet.charge!(@order, params[:code])
     who = result["name"].to_s.strip.presence || "el cliente"
     redirect_to main_path, notice: "Pedido cobrado con saldo de #{who}: $#{format('%.2f', @order.total)}. Le quedan $#{format('%.2f', result['balance'].to_d)}."

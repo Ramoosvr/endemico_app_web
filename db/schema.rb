@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -112,6 +112,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "webauthn_id"
+    t.string "rest_days", default: "", null: false
     t.index ["name"], name: "index_baristas_on_name", unique: true
     t.index ["webauthn_id"], name: "index_baristas_on_webauthn_id", unique: true
   end
@@ -247,6 +248,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
     t.integer "alternate_of_id"
     t.decimal "pending_package_price", precision: 10, scale: 2
     t.datetime "pending_price_at"
+    t.boolean "urgent", default: false, null: false
     t.index "LOWER(name)", name: "index_ingredients_on_lower_name", unique: true
     t.index ["alternate_of_id"], name: "index_ingredients_on_alternate_of_id"
     t.index ["category"], name: "index_ingredients_on_category"
@@ -399,6 +401,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
     t.string "reward"
     t.boolean "staff_courtesy", default: false, null: false
     t.bigint "app_item_id"
+    t.decimal "promo_discount", precision: 10, scale: 2, default: "0.0", null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -446,11 +449,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
     t.datetime "app_swap_deadline"
     t.string "app_customer_language"
     t.datetime "app_preparing_at"
+    t.string "promo"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
+    t.index ["promo"], name: "index_orders_on_promo"
     t.index ["refunded_at"], name: "index_orders_on_refunded_at"
     t.index ["refunded_by_user_id"], name: "index_orders_on_refunded_by_user_id"
     t.index ["source", "app_status"], name: "index_orders_on_source_and_app_status"
@@ -647,10 +652,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
     t.text "paid_with_note"
     t.datetime "paid_with_changed_at"
     t.integer "paid_with_changed_by_id"
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.text "annul_reason"
     t.index ["created_at"], name: "index_supplier_payments_on_created_at"
     t.index ["envelope_week"], name: "index_supplier_payments_on_envelope_week"
     t.index ["supplier"], name: "index_supplier_payments_on_supplier"
     t.index ["user_id"], name: "index_supplier_payments_on_user_id"
+  end
+
+  create_table "supplier_refunds", force: :cascade do |t|
+    t.integer "supplier_payment_id", null: false
+    t.integer "user_id", null: false
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.string "returned_to", null: false
+    t.date "envelope_week"
+    t.text "reason", null: false
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.text "annul_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_supplier_refunds_on_created_at"
+    t.index ["envelope_week"], name: "index_supplier_refunds_on_envelope_week"
+    t.index ["supplier_payment_id"], name: "index_supplier_refunds_on_supplier_payment_id"
+    t.index ["user_id"], name: "index_supplier_refunds_on_user_id"
   end
 
   create_table "users", force: :cascade do |t|
@@ -725,4 +751,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
   add_foreign_key "stock_counts", "users"
   add_foreign_key "stock_counts", "users", column: "closed_by_id"
   add_foreign_key "supplier_payments", "users"
+  add_foreign_key "supplier_refunds", "supplier_payments"
+  add_foreign_key "supplier_refunds", "users"
 end

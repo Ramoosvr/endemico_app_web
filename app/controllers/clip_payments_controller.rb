@@ -7,6 +7,9 @@ class ClipPaymentsController < ApplicationController
     if @order.order_items.empty?
       redirect_to main_path, alert: "El carrito está vacío." and return
     end
+    if (blocker = @order.promo_blocker)
+      redirect_to pedido_path, alert: blocker and return
+    end
     if @order.staff?
       redirect_to baristas_path, alert: "Elige quién eres antes de cobrar." and return if @order.barista.nil?
       Orders::StaffAllowance.apply!(@order)

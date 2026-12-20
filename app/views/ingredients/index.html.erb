@@ -108,7 +108,7 @@
                     data-supplier="<%= ing.supplier.to_s.strip %>"
                     data-status="<%= st.join(' ') %>">
                   <header class="insumo-head">
-                    <strong><%= ing.name %></strong>
+                    <strong><%= "🔴 " if ing.urgent %><%= ing.name %></strong>
                     <span class="insumo-unit"><%= ing.external_id %></span>
                   </header>
                   <dl class="insumo-meta">

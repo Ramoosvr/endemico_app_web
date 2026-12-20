@@ -35,6 +35,7 @@ Rails.application.routes.draw do
   post "pedidos-app/:id/devolver" => "app_orders#refund",  as: :app_order_refund
   post "pedidos-app/:id/cambio"   => "app_orders#offer_swap", as: :app_order_offer_swap
   post "pedidos-app/abrir"        => "app_orders#store",   as: :app_orders_store
+  get  "promo-app"                => "app_promos#show",    as: :app_promo
 
   # Procesos: checklists de cafetería por turno; compras y almacén aún por definir.
   checklists = /abrir_manana|cerrar_manana|abrir_tarde|cerrar_tarde/
@@ -117,6 +118,9 @@ Rails.application.routes.draw do
   get  "proveedores/:id/ligar" => "supplier_payments#ligar", as: :ligar_pago
   post "proveedores/:id/ligar" => "supplier_payments#relink"
   patch "proveedores/:id" => "supplier_payments#update", as: :proveedor_pago
+  post "proveedores/:id/anular" => "supplier_payments#annul", as: :anular_pago
+  post "proveedores/:id/devolucion" => "supplier_payments#refund", as: :devolucion_pago
+  post "proveedores/devoluciones/:refund_id/anular" => "supplier_payments#annul_refund", as: :anular_devolucion
 
   get  "caja"        => "cash_counts#index",  as: :cash_counts
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count
@@ -152,6 +156,7 @@ Rails.application.routes.draw do
   patch "ajustes" => "settings#update"
   post  "ajustes/baristas" => "barista_names#create", as: :ajustes_baristas
   patch "ajustes/baristas/:id/activa" => "barista_names#toggle", as: :ajustes_barista_toggle
+  patch "ajustes/baristas/:id/descanso/:wday" => "barista_names#rest_day", as: :ajustes_barista_descanso
   post  "ajustes/slack-prueba" => "settings#slack_test", as: :ajustes_slack_test
   post  "ajustes/reporte-diario-prueba" => "settings#daily_report_test", as: :ajustes_daily_report_test
 
@@ -183,6 +188,8 @@ Rails.application.routes.draw do
     delete "cliente-app",   to: "app_customers#destroy"
     post   "saldo-app",     to: "app_customers#pay",     as: :app_wallet_pay
     post   "items/:id/premio", to: "app_customers#reward", as: :item_reward
+    post   "promo",         to: "carts#set_promo",    as: :promo
+    delete "promo",         to: "carts#remove_promo"
   end
 
   resource :clip_payment, only: [ :create, :show, :destroy ], controller: "clip_payments"

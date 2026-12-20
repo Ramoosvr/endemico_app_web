@@ -90,7 +90,7 @@ class SettingsController < ApplicationController
   def send_paco_test
     url = PacoBot.url
     return [ "falta pegar el link del webhook de Paco o el de ROZ", nil ] if url.blank?
-    last = SupplierPayment.recent.first
+    last = SupplierPayment.live.recent.first
     error =
       if last
         p = PacoBot.payment_payload(last, base_url: request.base_url, title: PacoBot.test_text + "\nAsí se ve un pago (el último registrado):")

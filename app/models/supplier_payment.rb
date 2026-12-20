@@ -13,11 +13,14 @@ class SupplierPayment < ApplicationRecord
 
   belongs_to :user
   belongs_to :paid_with_changed_by, class_name: "User", optional: true
+  belongs_to :annulled_by_user, class_name: "User", optional: true
   has_one_attached :photo
   # Las entradas de "Llegó mercancía" que cubre este pago (bot Paco).
   has_many :entradas, class_name: "InventoryMovement", dependent: :nullify
   # Tickets pagados con este pago: sus otros cargos (envío…) también cuentan.
   has_many :arrival_tickets, dependent: :nullify
+  # Lo que el proveedor nos regresó de este pago.
+  has_many :refunds, class_name: "SupplierRefund", dependent: :restrict_with_error
 
   # Diferencia permitida para decir que cuadra (redondeos).
   TOLERANCE = 1
@@ -28,6 +31,34 @@ class SupplierPayment < ApplicationRecord
   before_create :assign_envelope_week
 
   scope :recent, -> { order(created_at: :desc) }
+  # Los anulados no cuentan en caja, sobres, ingresos y egresos ni cuadres.
+  scope :live, -> { where(annulled_at: nil) }
+
+  def annulled? = annulled_at.present?
+
+  # Solo admin, con justificación. No se borra: queda tachado en el historial.
+  # Sus entradas y tickets de Llegó mercancía vuelven a quedar sin pagar (y
+  # aparecen en Deudas); si era de sobres, el dinero regresa a los sobres; si
+  # era efectivo de caja, deja de restarse del turno (un corte ya cerrado
+  # guarda lo que había cuando se hizo).
+  def annul!(by:, reason:)
+    reason = reason.to_s.squish
+    errors.add(:base, "Este pago ya estaba anulado") if annulled?
+    errors.add(:base, "Primero anula sus devoluciones") if refunds.any? { |r| r.persisted? && r.annulled_at.nil? }
+    errors.add(:base, "Escribe por qué se anula (ej. se registró dos veces)") if reason.blank?
+    errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
+    return false if errors.any?
+
+    transaction do
+      entradas.update_all(supplier_payment_id: nil)
+      arrival_tickets.update_all(supplier_payment_id: nil)
+      update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason,
+                     envelope_week: nil, updated_at: Time.current)
+    end
+    entradas.reset
+    arrival_tickets.reset
+    true
+  end
 
   def paid_with_label
     PAID_WITH[paid_with] || "—"
@@ -47,6 +78,7 @@ class SupplierPayment < ApplicationRecord
   def change_paid_with!(to:, reason:, by:)
     to = to.to_s
     reason = reason.to_s.squish
+    errors.add(:base, "Este pago está anulado") if annulled?
     errors.add(:base, "Elige con qué se pagó") unless PAID_WITH.key?(to)
     errors.add(:base, "Ya estaba como #{paid_with_label.downcase}") if to == paid_with
     errors.add(:base, "Escribe por qué se cambia (ej. se pagó con dinero de caja, no por transferencia)") if reason.blank?
@@ -68,6 +100,12 @@ class SupplierPayment < ApplicationRecord
     where.not(supplier: [ nil, "" ]).group(:supplier).order(Arel.sql("MAX(created_at) DESC")).limit(50).pluck(:supplier)
   end
 
+  def refunded_total = refunds.select { |r| r.persisted? && r.annulled_at.nil? }.sum { |r| r.amount.to_d }
+  # Lo que de verdad se pagó: el pago menos lo que nos devolvieron.
+  def net_amount = amount.to_d - refunded_total
+  def refundable = [ net_amount, 0.to_d ].max
+  def refunded? = refunded_total.positive?
+
   def from_envelopes?
     paid_with == "sobres"
   end
@@ -87,7 +125,7 @@ class SupplierPayment < ApplicationRecord
 
   # Lo pagado menos lo que costaron las entradas ligadas: + sobra, − falta.
   def balance
-    amount.to_d - entradas_total
+    net_amount - entradas_total
   end
 
   # :cuadra, :sobra (se pagó más de lo que llegó), :falta (llegó más de lo
@@ -116,10 +154,10 @@ class SupplierPayment < ApplicationRecord
   # llegado, o no ha llegado nada): en Llegó mercancía se pregunta "¿Ya se pagó?".
   # Los abonos de proveedores por adelantado (ej. hielo) duran más: hasta 90 días.
   def self.open_payments(since: 14.days.ago)
-    recent_ones = where(created_at: since..)
-    abonos = where(created_at: 90.days.ago...since).select { |p| SupplierTerms.adelantado?(p.supplier) }.map(&:id)
+    recent_ones = live.where(created_at: since..)
+    abonos = live.where(created_at: 90.days.ago...since).select { |p| SupplierTerms.adelantado?(p.supplier) }.map(&:id)
     where(id: recent_ones.select(:id)).or(where(id: abonos))
-      .recent.includes(:user, :entradas, :arrival_tickets).select { |p| p.balance > TOLERANCE }
+      .recent.includes(:user, :entradas, :arrival_tickets, :refunds).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"

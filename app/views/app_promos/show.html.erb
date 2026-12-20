@@ -1,0 +1,70 @@
+<% content_for :title, "Promo app · Endémico" %>
+<% money = ->(v) { "$#{number_with_delimiter(format('%.2f', v))}" } %>
+<% meses = %w[_ ene feb mar abr may jun jul ago sep oct nov dic] %>
+<% corto = ->(d) { d = Date.parse(d.to_s); "#{d.day} #{meses[d.month]}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Promo app", active: :app_promo, zone: :frontoffice %>
+
+  <section class="promo-app">
+    <header class="promo-app-head">
+      <h2>Bebida gratis por link <small>Navidad 2026</small></h2>
+      <p>Página: <strong>endemicocafe.com/bebida-gratis</strong>. Las bebidas gratis van en $0: no suman a ventas, solo a costo.</p>
+    </header>
+
+    <% if @error %>
+      <div class="pos-flash pos-flash--error">No se pudieron leer las métricas: <%= @error %></div>
+    <% elsif !@stats["found"] %>
+      <div class="pos-flash pos-flash--error">La promoción no existe en la app.</div>
+    <% else %>
+      <% fin = Time.zone.parse(@stats["claim_until"].to_s) %>
+      <% abierta = @stats["active"] && fin && Time.current < fin %>
+      <p class="promo-app-state <%= abierta ? 'is-on' : 'is-off' %>">
+        <%= abierta ? "Activa" : "Terminada" %>
+        <% if fin %> · se apuntan hasta el <%= corto.((fin - 1.second).to_date) %><% end %>
+      </p>
+
+      <% linked = @stats["linked"].to_i %>
+      <% nuevas = @stats["linked_new"].to_i %>
+      <section class="rep-summary">
+        <div class="rep-summary-card">
+          <span class="rep-summary-label">Dejaron su número</span>
+          <strong class="rep-summary-value"><%= @stats["claims"].to_i %></strong>
+          <small>en la página</small>
+        </div>
+        <div class="rep-summary-card">
+          <span class="rep-summary-label">Con bebida en su app</span>
+          <strong class="rep-summary-value"><%= linked %></strong>
+          <small><%= nuevas %> <%= nuevas == 1 ? "cuenta nueva" : "cuentas nuevas" %> · <%= linked - nuevas %> ya tenían la app</small>
+        </div>
+        <div class="rep-summary-card">
+          <span class="rep-summary-label">Canjeadas en barra</span>
+          <strong class="rep-summary-value"><%= @stats["redeemed"].to_i %></strong>
+          <small><%= linked.positive? ? "#{(100.0 * @stats['redeemed'].to_i / linked).round}% de los que la tienen" : "todavía nadie" %></small>
+        </div>
+        <div class="rep-summary-card rep-summary-card--money">
+          <span class="rep-summary-label">Costo regalado</span>
+          <strong class="rep-summary-value"><%= money.(@cost) %></strong>
+          <small>insumos (Matriz) de lo canjeado</small>
+        </div>
+      </section>
+
+      <% days = Array(@stats["by_day"]) %>
+      <% if days.any? %>
+        <% top = [ days.map { |d| d["claims"].to_i }.max, 1 ].max %>
+        <h3 class="rep-table-title">Por día</h3>
+        <ol class="promo-app-days">
+          <% days.reverse_each do |d| %>
+            <li>
+              <span class="promo-app-day"><%= corto.(d["day"]) %></span>
+              <span class="promo-app-bar" style="--w: <%= (100.0 * d['claims'].to_i / top).round %>%"></span>
+              <span class="promo-app-nums"><strong><%= d["claims"] %></strong> números · <%= d["linked"] %> en la app · <%= d["redeemed"] %> <%= d["redeemed"].to_i == 1 ? "canje" : "canjes" %></span>
+            </li>
+          <% end %>
+        </ol>
+      <% else %>
+        <p class="rep-summary-empty">Todavía nadie deja su número.</p>
+      <% end %>
+    <% end %>
+  </section>
+</div>

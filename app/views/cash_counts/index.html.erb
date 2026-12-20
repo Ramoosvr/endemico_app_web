@@ -33,20 +33,25 @@
       <dl class="caja-sobres-sum">
         <div><dt>Guardado en sobres</dt><dd>$<%= number_with_delimiter(format('%.2f', @week.sobres_total)) %></dd></div>
         <div><dt>Pagado a proveedores</dt><dd>−$<%= number_with_delimiter(format('%.2f', @week.payments_total)) %></dd></div>
+        <% if @week.refunds_total.positive? %><div><dt>Devoluciones de proveedores</dt><dd>+$<%= number_with_delimiter(format('%.2f', @week.refunds_total)) %></dd></div><% end %>
         <div class="caja-sobres-left <%= 'caja-sobres-left--neg' if @week.available.negative? %>"><dt>Debe quedar en sobres</dt><dd>$<%= number_with_delimiter(format('%.2f', @week.available)) %></dd></div>
       </dl>
-      <% cierres = @week.cierres.to_a; pagos = @week.payments.to_a %>
-      <% if cierres.any? || pagos.any? %>
+      <% cierres = @week.cierres.to_a; pagos = @week.payments.to_a; regresos = @week.refunds.to_a %>
+      <% if cierres.any? || pagos.any? || regresos.any? %>
         <table class="caja-table">
           <thead><tr><th>Fecha</th><th>Concepto</th><th>Quién</th><th class="rep-right">Monto</th></tr></thead>
           <tbody>
-            <% (cierres.map { |c| [ c.created_at, c ] } + pagos.map { |p| [ p.created_at, p ] }).sort_by(&:first).each do |at, r| %>
+            <% (cierres.map { |c| [ c.created_at, c ] } + pagos.map { |p| [ p.created_at, p ] } + regresos.map { |x| [ x.created_at, x ] }).sort_by(&:first).each do |at, r| %>
               <tr>
                 <td><%= at.in_time_zone.strftime("%d/%m %H:%M") %></td>
                 <% if r.is_a?(CashCount) %>
                   <td>✉️ Sobre <%= link_to r.code || "corte", cash_count_path(r) %> · <%= r.shift_label.split(' ').first %><% unless r.cuadra? %> <span class="caja-badge-bad">no cuadró</span><% end %></td>
                   <td><%= r.user.name %></td>
                   <td class="rep-right">+$<%= number_with_delimiter(format('%.2f', r.cash_sobre)) %></td>
+                <% elsif r.is_a?(SupplierRefund) %>
+                  <td>↩️ Devolución de <%= r.supplier %> · <%= r.reason %></td>
+                  <td><%= r.user&.name || "—" %></td>
+                  <td class="rep-right">+$<%= number_with_delimiter(format('%.2f', r.amount)) %></td>
                 <% else %>
                   <td>🧾 <%= r.supplier %> · <%= r.description %><% unless r.created_at.between?(@week.range.begin, @week.range.end) %> <span class="caja-badge-note">pagado <%= r.created_at.in_time_zone.strftime('%d/%m') %></span><% end %></td>
                   <td><%= r.user&.name || "—" %></td>
