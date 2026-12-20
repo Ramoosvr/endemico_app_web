@@ -19,7 +19,7 @@
         </span>
       </div>
       <% unless order.loyalty_by_qr %>
-        <button type="button" class="appc-btn" data-action="qr-scanner#open">📷 Escanear QR</button>
+        <button type="button" class="appc-btn appc-btn--qr" data-action="qr-scanner#open"><%= render "shared/qr_icon", size: 20 %> Escanear QR</button>
       <% end %>
       <%= button_to "Quitar", app_customer_cart_path, method: :delete, class: "appc-btn appc-btn--ghost",
             form: { data: { turbo_confirm: "¿Quitar a #{order.loyalty_name} del pedido? Se quitan los premios." } } %>
@@ -27,7 +27,7 @@
   <% else %>
     <div class="appc-add">
       <span class="appc-label">¿cliente de la app?</span>
-      <button type="button" class="appc-btn" data-action="qr-scanner#open">📷 Escanear QR</button>
+      <button type="button" class="appc-btn appc-btn--qr" data-action="qr-scanner#open"><%= render "shared/qr_icon", size: 20 %> Escanear QR</button>
       <%= form_with url: app_customer_cart_path, method: :post, class: "appc-phone" do |f| %>
         <%= f.telephone_field :code, placeholder: "o su teléfono", inputmode: "tel", autocomplete: "off", class: "appc-input", required: true %>
         <%= f.submit "Buscar", class: "appc-btn appc-btn--ghost" %>
