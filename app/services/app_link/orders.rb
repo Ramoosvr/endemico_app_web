@@ -54,6 +54,22 @@ module AppLink
       raise Error, "#{e.message} No se devolvió nada; intenta cuando regrese el internet."
     end
 
+    CUSTOMER_CANCEL_REASON = "Cancelado por el cliente desde la app".freeze
+
+    # El cliente canceló en la app antes de que la barra empezara (la app solo lo deja en
+    # "Recibido"). Sin PIN ni preguntas: se le devuelve el dinero y los insumos regresan al
+    # stock. Si por una carrera la barra ya lo había marcado listo, lo usado se va a merma.
+    # Devuelve true si quedó devuelto.
+    def customer_cancel!(order)
+      return true if order.status == "refunded"
+      prepared = %w[ready completed].include?(order.app_status)
+      refund!(order, reason: CUSTOMER_CANCEL_REASON, prepared: prepared, user: Importer.app_user)
+      true
+    rescue Error, ArgumentError, ActiveRecord::RecordInvalid => e
+      Rails.logger.error("[app] no se pudo cancelar el pedido #{order.id} (lo pidió el cliente): #{e.message}")
+      false
+    end
+
     def refund_error(code)
       case code
       when "refund_failed" then "Stripe no pudo devolver el pago. Intenta otra vez o revisa Stripe."

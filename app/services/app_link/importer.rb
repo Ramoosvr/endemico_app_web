@@ -37,6 +37,10 @@ module AppLink
       orders = Array(Client.orders("inbox")["orders"])
       orders.each do |remote|
         local = Order.find_by(app_order_id: remote["id"])
+        if remote["cancel_requested_at"].present?
+          note_cancelled(remote) if cancel_for_customer(local, remote)
+          next
+        end
         if local
           # Ya está en el POS pero la app no se enteró (se cortó internet): avisarle otra vez.
           acknowledge(local, remote) if remote["pos_order_id"].blank?
@@ -58,6 +62,7 @@ module AppLink
       remote_ids = orders.map { |o| o["id"] }
       Order.from_app.completed.where(app_status: Order::APP_SWAP_STATUS).where.not(app_order_id: remote_ids)
            .find_each { |local| Swap.reconcile(local, nil) }
+      errors = recent_cancellations + errors
       Rails.cache.write("app_link:errors", errors, expires_in: 1.minute)
       Result.new(imported: imported, errors: errors)
     rescue Client::Error => e
@@ -116,6 +121,31 @@ module AppLink
         order.complete!(payment_method: "app")
         order
       end
+    end
+
+    CANCEL_NOTICE_FOR = 2.minutes
+
+    # El cliente canceló desde la app. Si ya estaba en el POS se devuelve la venta completa;
+    # si todavía no entraba, solo se le regresa su dinero y nunca se registra la venta.
+    def cancel_for_customer(local, remote)
+      return Orders.customer_cancel!(local) if local
+      response = Client.orders("refund", order_id: remote["id"], reason: Orders::CUSTOMER_CANCEL_REASON)
+      Rails.logger.error("[app] cancelación del pedido #{remote['number']}: #{response['error']}") unless response["ok"]
+      response["ok"] ? true : false
+    end
+
+    # Aviso para la barra (sale un par de minutos en la franja de avisos del POS).
+    def note_cancelled(remote)
+      who = remote["customer"].to_s.strip.presence || "el cliente"
+      message = "Pedido de la app ##{remote['number']} de #{who}: lo canceló el cliente. " \
+                "No lo prepares; ya se le devolvió su dinero y los insumos regresaron al stock."
+      list = (Rails.cache.read("app_link:cancelled") || []) << { "message" => message, "at" => Time.current.to_f }
+      Rails.cache.write("app_link:cancelled", list.last(10), expires_in: CANCEL_NOTICE_FOR)
+    end
+
+    def recent_cancellations
+      (Rails.cache.read("app_link:cancelled") || [])
+        .select { |c| c["at"].to_f > CANCEL_NOTICE_FOR.ago.to_f }.map { |c| c["message"] }
     end
 
     def absorb_difference(order, diff)
