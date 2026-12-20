@@ -1,6 +1,12 @@
 class OptionGroup < ApplicationRecord
   SELECTION_MODES = %w[single multiple counter].freeze
   SIZE_NAMES = [ "tamaño", "tamano" ].freeze
+  # Diego (19/12): en "Endulzante" se elige 1 o 2 sobres de la opción
+  # (Splenda ×2). Cada sobre descuenta lo de su fila en Equivalencias POS.
+  SACHET_NAMES = [ "endulzante" ].freeze
+  MAX_SACHETS = 2
+  # Diego (19/12): cada sobre es de 1 g, sea cual sea el endulzante.
+  SACHET_GRAMS = 1
 
   belongs_to :product
   has_many :option_choices, -> { where(active: true).order(:position, :id) }, dependent: :destroy, inverse_of: :option_group
@@ -54,6 +60,18 @@ class OptionGroup < ApplicationRecord
     price = choice.extra_price.to_d
     price += extra_choice_price.to_d if charges_extra_picks? && index >= included_choices.to_i
     price
+  end
+
+  # "Endulzante": la opción elegida lleva cuántos sobres (1 o 2).
+  def sachets? = single? && SACHET_NAMES.include?(name.to_s.strip.downcase)
+
+  # Cuántas de la misma opción se pueden pedir (1 salvo los sobres).
+  def max_per_choice = sachets? ? MAX_SACHETS : 1
+
+  # Sobres de una opción: "Sin endulzante" siempre es 1; las demás de 1 a max.
+  def sachet_count(choice, wanted)
+    return 1 unless sachets? && choice&.countable?
+    wanted.to_i.clamp(1, max_per_choice)
   end
 
   # Required groups go at the top of the pop-up; the rest go under "Extras".

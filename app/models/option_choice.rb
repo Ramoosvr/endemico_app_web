@@ -26,6 +26,9 @@ class OptionChoice < ApplicationRecord
 
   def manually_available? = self[:available]
 
+  # "Sin endulzante", "Sin aderezo": no hay sobres que contar.
+  def countable? = !name.to_s.strip.match?(/\Asin\b/i)
+
   # Agotada por stock: su insumo (o uno de los que descuenta) está en 0 o menos,
   # contando sus marcas alternas.
   # Una sola consulta por petición.
