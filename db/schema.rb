@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -399,6 +399,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
     t.string "reward"
     t.boolean "staff_courtesy", default: false, null: false
     t.bigint "app_item_id"
+    t.decimal "promo_discount", precision: 10, scale: 2, default: "0.0", null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -446,11 +447,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_200000) do
     t.datetime "app_swap_deadline"
     t.string "app_customer_language"
     t.datetime "app_preparing_at"
+    t.string "promo"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
     t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
+    t.index ["promo"], name: "index_orders_on_promo"
     t.index ["refunded_at"], name: "index_orders_on_refunded_at"
     t.index ["refunded_by_user_id"], name: "index_orders_on_refunded_by_user_id"
     t.index ["source", "app_status"], name: "index_orders_on_source_and_app_status"

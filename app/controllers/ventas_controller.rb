@@ -25,6 +25,14 @@ class VentasController < ApplicationController
                               .select { |_, n| n.positive? }
                               .sort_by { |b, _| b.name }
 
+    # Promos navideñas del día: cuántas de cada una y cuánto se regaló.
+    promo_orders = paid.select { |o| o.promo.present? }
+    @promos = {
+      count: promo_orders.size,
+      given: promo_orders.sum { |o| o.order_items.sum { |i| i.promo_discount.to_d } },
+      by_code: promo_orders.group_by(&:promo).transform_values(&:size).sort_by { |c, _| c.to_i }
+    }
+
     @shifts = CashCount::SHIFTS.map do |shift|
       list = paid.select { |o| shift_of(o) == shift }
       ranking = product_ranking(list)

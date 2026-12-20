@@ -48,7 +48,17 @@ class Order < ApplicationRecord
     choice.option_group.size? ? OptionChoice.staff_size_delta(product, choice) : 0.to_d
   end
 
+  # Si la promo navideña elegida todavía no se cumple, el mensaje para el barista.
+  def promo_blocker
+    return nil if promo.blank?
+    result = Orders::ChristmasPromo.evaluate(self)
+    return nil if result.ok?
+    "La #{Orders::ChristmasPromo.label(promo)} todavía no aplica: #{result.missing} O quita la promo."
+  end
+
   def recalc_total!
+    # Promo navideña: ajusta el descuento de cada línea antes de sumar.
+    Orders::ChristmasPromo.refresh!(self) if promo.present? || order_items.where("promo_discount > 0").exists?
     update!(total: order_items.sum(:line_total))
   end
 

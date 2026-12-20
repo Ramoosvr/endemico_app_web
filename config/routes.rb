@@ -187,6 +187,8 @@ Rails.application.routes.draw do
     delete "cliente-app",   to: "app_customers#destroy"
     post   "saldo-app",     to: "app_customers#pay",     as: :app_wallet_pay
     post   "items/:id/premio", to: "app_customers#reward", as: :item_reward
+    post   "promo",         to: "carts#set_promo",    as: :promo
+    delete "promo",         to: "carts#remove_promo"
   end
 
   resource :clip_payment, only: [ :create, :show, :destroy ], controller: "clip_payments"

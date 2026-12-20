@@ -127,8 +127,11 @@ module AppLink
           end
         Rails.logger.warn("[app] canje #{order.id}: #{response['error']}") unless response["ok"]
       end
+      # Promo navideña 13: doble sello en los cafés.
+      double = order.promo.to_s == "13"
       paid = items.reject(&:reward).select { |it| stamps?(it.product) }.map do |it|
-        { product_id: it.product_id.to_s, kind: it.product.kind, subkind: it.product.subkind, qty: it.quantity, name: it.product.name }
+        qty = double && ::Orders::ChristmasPromo.coffee?(it.product) ? it.quantity.to_i * 2 : it.quantity
+        { product_id: it.product_id.to_s, kind: it.product.kind, subkind: it.product.subkind, qty: qty, name: it.product.name }
       end
       Client.loyalty("award", phone: order.loyalty_code, pos_order_id: order.id.to_s, items: paid) if paid.any?
       order.update_columns(loyalty_status: "done")
