@@ -21,9 +21,7 @@
         <%# Botón redondo para escanear el QR del cliente de la app: lo liga al pedido y abre el carrito. %>
         <span class="pos-qr" data-controller="qr-scanner">
           <button type="button" class="pos-qr-btn" data-action="qr-scanner#open" title="Escanear QR del cliente" aria-label="Escanear QR del cliente de la app">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
-              <path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm2 2h2v2h-2v-2zm-6 2h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm2 2h2v2h-2v-2z"/>
-            </svg>
+            <%= render "shared/qr_icon" %>
           </button>
           <dialog class="appc-dialog" data-qr-scanner-target="dialog" data-action="close->qr-scanner#close">
             <video class="appc-video" data-qr-scanner-target="video" muted playsinline></video>
@@ -50,14 +48,28 @@
       <%= link_to produccion_path, class: "pos-pruebas-btn" do %>
         🥪 Preparación
       <% end %>
-      <button type="button" class="pos-withdraw-btn" onclick="document.getElementById('deposit-dialog').showModal()">
-        💵 Agregar<span class="pos-btn-more"> a caja</span>
-      </button>
-      <% if admin? %>
-        <button type="button" class="pos-withdraw-btn" onclick="document.getElementById('withdraw-dialog').showModal()">
-          💰 Retiro<span class="pos-btn-more"> de caja</span>
-        </button>
-      <% end %>
+      <%# Caja: un solo botón que abre un menú chico con Agregar y Retiro (Retiro solo admin). %>
+      <details class="pos-caja" data-pos-caja>
+        <summary class="pos-withdraw-btn pos-caja-btn">💵 Caja <span class="pos-caja-caret" aria-hidden="true">▾</span></summary>
+        <div class="pos-caja-menu" role="menu">
+          <button type="button" role="menuitem" class="pos-caja-item" onclick="this.closest('details').open=false;document.getElementById('deposit-dialog').showModal()">💵 Agregar a caja</button>
+          <% if admin? %>
+            <button type="button" role="menuitem" class="pos-caja-item" onclick="this.closest('details').open=false;document.getElementById('withdraw-dialog').showModal()">💰 Retiro de caja</button>
+          <% end %>
+        </div>
+      </details>
+      <script>
+        (() => {
+          const closeCaja = (e) => document.querySelectorAll("details[data-pos-caja][open]").forEach((d) => {
+            if (e.type === "keydown" ? e.key === "Escape" : !d.contains(e.target)) d.open = false
+          })
+          if (!window.posCajaBound) {
+            window.posCajaBound = true
+            document.addEventListener("pointerdown", closeCaja)
+            document.addEventListener("keydown", closeCaja)
+          }
+        })()
+      </script>
     </div>
   </div>
   <% end %>
