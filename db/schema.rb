@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_091000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -402,6 +402,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_091000) do
     t.boolean "staff_courtesy", default: false, null: false
     t.bigint "app_item_id"
     t.decimal "promo_discount", precision: 10, scale: 2, default: "0.0", null: false
+    t.decimal "discount_percent", precision: 5, scale: 2, default: "0.0", null: false
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end

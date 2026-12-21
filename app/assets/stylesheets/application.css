@@ -2281,6 +2281,12 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 }
 .cmz-notes:focus { outline: none; border-color: var(--terracotta); }
 .cmz-notes-section { margin-top: 2px; }
+.cmz-discount-custom { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+.cmz-discount-custom[hidden] { display: none; }
+.cmz-discount-custom input { width: 90px; padding: 8px 10px; font: inherit; font-size: 16px; border: 1px solid var(--cream-deep); border-radius: 10px; background: white; }
+.cmz-discount-note { margin: 8px 0 0; color: var(--terracotta); font-size: 13px; font-weight: 600; }
+.cart-item-discount { margin: 2px 0 0; color: var(--terracotta); font-size: 12px; font-weight: 600; }
+.cart-item-discount s { color: var(--ink-mute); font-weight: 400; }
 .cmz-notes-details { }
 .cmz-notes-summary {
   cursor: pointer;

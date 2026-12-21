@@ -13,6 +13,9 @@
               <strong class="cart-item-name"><%= item.quantity %>× <%= item.product.name %></strong>
               <% if item.staff_courtesy? %><span class="cart-item-price cart-item-courtesy">Cortesía</span><% else %><span class="cart-item-price">$<%= format("%.2f", item.line_total) %></span><% end %>
             </div>
+            <% if item.discounted? && !item.staff_courtesy? %>
+              <p class="cart-item-discount">🏷️ Descuento <%= item.discount_label %> · −$<%= format("%.2f", item.discount_amount) %> <s>$<%= format("%.2f", item.list_total) %></s></p>
+            <% end %>
             <% mods = item.modifier_lines %>
             <% if mods.any? %>
               <ul class="cart-item-mods">
