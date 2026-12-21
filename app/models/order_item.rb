@@ -25,10 +25,30 @@ class OrderItem < ApplicationRecord
     update!(modifiers_price: mods, line_total: [ gross_total - promo_discount.to_d, 0.to_d ].max)
   end
 
-  # Lo que costaría la línea sin promo navideña (0 si es cortesía o premio de la app).
+  # Lo que costaría la línea sin promo navideña (0 si es cortesía o premio de la app),
+  # ya con el descuento por producto que eligió el barista (10%, 20%…).
   def gross_total
     return 0.to_d if staff_courtesy? || reward.present?
+    (list_total - discount_amount).round(2)
+  end
+
+  # Precio de lista de la línea, sin ningún descuento.
+  def list_total
     (unit_price.to_d + modifiers_price.to_d) * quantity.to_i
+  end
+
+  def discounted? = discount_percent.to_d.positive?
+
+  # Lo que se descontó por el % de descuento.
+  def discount_amount
+    return 0.to_d unless discounted?
+    (list_total * discount_percent.to_d / 100).round(2)
+  end
+
+  # "20%" o "12.5%"
+  def discount_label
+    pct = discount_percent.to_d
+    "#{pct == pct.to_i ? pct.to_i : pct.round(2).to_s('F')}%"
   end
 
   # Pendientes: el pan va junto al nombre ("Sandwich baguette", "Sandwich masa madre")

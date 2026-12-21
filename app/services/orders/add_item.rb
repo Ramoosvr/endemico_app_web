@@ -56,6 +56,7 @@ module Orders
           unit_price: price,
           modifiers_price: 0,
           line_total: price * quantity,
+          discount_percent: @free ? 0 : discount_percent,
           notes: @notes
         )
 
@@ -108,6 +109,16 @@ module Orders
 
     def money
       @free ? 0.to_d : yield
+    end
+
+    # Descuento del pop-up: discount_percent = 10/15/20/30/40/50, o "custom"
+    # con discount_custom (1 a 100). Sin elegir = 0.
+    def discount_percent
+      raw = @params[:discount_percent].to_s
+      raw = @params[:discount_custom].to_s if raw == "custom"
+      pct = raw.tr(",", ".").to_d
+      raise Invalid, "El descuento debe ser de 0 a 100%." if pct.negative? || pct > 100
+      pct.round(2)
     end
 
     # Counter groups arrive as counter_qty[group_id] = n and, when the group has

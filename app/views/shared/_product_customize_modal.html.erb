@@ -170,6 +170,29 @@
               placeholder: "ej. muestra de chef, cliente insatisfecho, test de nueva receta…" %>
       </section>
       <% else %>
+      <% unless staff_mode? %>
+      <section class="cmz-section cmz-discount">
+        <h3 class="cmz-section-title">Descuento <span class="cmz-hint-inline">· opcional</span></h3>
+        <ul class="cmz-list cmz-list--chips">
+          <% [ [ "0", "Sin descuento" ], *[ 10, 15, 20, 30, 40, 50 ].map { |n| [ n.to_s, "#{n}%" ] }, [ "custom", "Otro" ] ].each do |value, label| %>
+            <li class="cmz-item">
+              <label class="cmz-check">
+                <input type="radio" name="discount_percent" value="<%= value %>" <%= "checked" if value == "0" %>
+                       data-action="change->customize#pickDiscount">
+                <span class="cmz-item-name"><%= label %></span>
+              </label>
+            </li>
+          <% end %>
+        </ul>
+        <label class="cmz-discount-custom" data-customize-target="discountCustomBox" hidden>
+          <span>Descuento personalizado</span>
+          <input type="number" name="discount_custom" min="1" max="100" step="0.5" inputmode="decimal" placeholder="ej. 25"
+                 data-customize-target="discountCustom" data-action="input->customize#recalc">
+          <span>%</span>
+        </label>
+        <p class="cmz-discount-note" data-customize-target="discountNote" hidden></p>
+      </section>
+      <% end %>
       <section class="cmz-section cmz-notes-section">
         <details class="cmz-notes-details">
           <summary class="cmz-notes-summary">+ Agregar comentario</summary>

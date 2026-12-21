@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 const MAX_COUNTER = 10
 
 export default class extends Controller {
-  static targets = ["form", "total", "qty", "error"]
+  static targets = ["form", "total", "qty", "error", "discountCustomBox", "discountCustom", "discountNote"]
   static values  = { basePrice: Number }
 
   connect() {
@@ -194,9 +194,37 @@ export default class extends Controller {
       modifiers += n * parseFloat(box.dataset.extraPrice || "0")
     })
 
-    const total = (this.basePriceValue + modifiers) * qty
+    const list = (this.basePriceValue + modifiers) * qty
+    const pct = this.discountPercent()
+    const off = Math.round(list * pct) / 100
+    const total = list - off
     if (this.hasTotalTarget) {
       this.totalTarget.textContent = "$" + total.toFixed(2)
     }
+    if (this.hasDiscountNoteTarget) {
+      this.discountNoteTarget.hidden = pct <= 0
+      this.discountNoteTarget.textContent = pct > 0 ? `−$${off.toFixed(2)} (${pct}%) · antes $${list.toFixed(2)}` : ""
+    }
+  }
+
+  // Descuento elegido: 0, 10…50, o el personalizado (1 a 100).
+  discountPercent() {
+    const picked = this.element.querySelector('input[name="discount_percent"]:checked')
+    if (!picked) return 0
+    const raw = picked.value === "custom" ? (this.hasDiscountCustomTarget ? this.discountCustomTarget.value : "") : picked.value
+    const pct = parseFloat(String(raw).replace(",", "."))
+    if (isNaN(pct) || pct <= 0) return 0
+    return Math.min(pct, 100)
+  }
+
+  pickDiscount(event) {
+    const custom = event.target.value === "custom"
+    if (this.hasDiscountCustomBoxTarget) {
+      this.discountCustomBoxTarget.hidden = !custom
+      this.discountCustomTarget.required = custom
+      if (custom) this.discountCustomTarget.focus()
+      else this.discountCustomTarget.value = ""
+    }
+    this.recalc()
   }
 }

@@ -29,8 +29,8 @@
     ] },
     [ "Pruebas",      pruebas_path,        :pruebas ],
     [ "Merma",        merma_path,          :merma ],
-    [ "Preparación",  produccion_path,     :produccion ],
-    [ "Proveedores",  proveedores_path,    :proveedores ]
+    [ "Preparación",  produccion_path,     :produccion ]
+    # Proveedores ya no sale en el menú (la página sigue en /proveedores).
   ].compact
   links << [ "Corte", corte_path,   :corte ]   if can_see?(:caja)
   links << [ "Stock", insumos_path, :insumos ] if can_see?(:insumos)
