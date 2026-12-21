@@ -26,7 +26,7 @@
 
       <% @lines.each do |l| %>
         <% ing = l.ingredient %>
-        <div class="alm-diff<%= ' alm-diff--done' if l.reason.present? %>" id="linea-<%= l.id %>">
+        <div class="alm-diff<%= ' alm-diff--done' if l.reason_ok? %>" id="linea-<%= l.id %>">
           <div class="alm-diff-top">
             <div>
               <p class="alm-diff-name"><%= ing.name %></p>
@@ -41,13 +41,30 @@
           </div>
           <p class="alm-diff-q"><%= l.short? ? "¿Por qué falta?" : "¿Por qué sobra?" %></p>
           <div class="alm-chips alm-chips--reasons">
+            <% other = l.short? ? StockCountLine::OTHER : nil %>
             <% l.reasons.each do |r| %>
-              <%= button_to r, almacen_motivo_path(l.id), method: :patch, params: { reason: r },
-                    class: "alm-reason#{' alm-reason--on' if l.reason == r}", form: { class: "alm-reason-form" } %>
+              <% if r == other %>
+                <%= link_to r, almacen_revisar_path(otro: l.id, anchor: "linea-#{l.id}"),
+                      class: "alm-reason alm-reason--link#{' alm-reason--on' if l.other? && l.reason_ok?}" %>
+              <% else %>
+                <%= button_to r, almacen_motivo_path(l.id), method: :patch, params: { reason: r },
+                      class: "alm-reason#{' alm-reason--on' if l.reason == r}", form: { class: "alm-reason-form" } %>
+              <% end %>
             <% end %>
             <% fam = c.groups(@count).find { |_, items| items.include?(ing) }&.first %>
             <%= link_to "Volver a contar", almacen_contar_path(familia: slug(fam), anchor: "alm-card-#{ing.id}"), class: "alm-recount" %>
           </div>
+          <% if l.short? && (params[:otro].to_i == l.id || l.other?) %>
+            <%= form_with url: almacen_motivo_path(l.id), method: :patch, class: "alm-other" do |f| %>
+              <%= f.hidden_field :reason, value: StockCountLine::OTHER %>
+              <%= f.text_field :detail, value: l.other_detail.presence, required: true, minlength: StockCountLine::OTHER_MIN,
+                    maxlength: 120, placeholder: "Escribe qué pasó", class: "alm-other-input", autocomplete: "off",
+                    autofocus: params[:otro].to_i == l.id %>
+              <%= f.submit "Guardar motivo", class: "alm-other-save" %>
+            <% end %>
+          <% elsif l.short? && l.reason.present? && !l.reason_ok? %>
+            <p class="alm-diff-old">"<%= l.reason %>" ya no es un motivo. Elige qué pasó.</p>
+          <% end %>
         </div>
       <% end %>
     </article>
