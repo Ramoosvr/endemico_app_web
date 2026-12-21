@@ -21,6 +21,15 @@ module Almacen
       mode(ing) == "envases" ? 1000.to_d : (mode(ing) == "piezas" ? 1.to_d : 0.to_d)
     end
 
+    # Diego (21 dic): lo que más se mueve se cuenta de verdad, sin "Sí, hay
+    # eso". En el domingo 20 se confirmaron 108 de 142 sin contar y las
+    # diferencias brincaban de un día a otro (azúcar: 0, 3 kg, 0).
+    MUST_COUNT_SECTIONS = /\A(CAF|LECHE|POLVOS|JARABE|ENDULZ|DESECHABLE)/i
+    MUST_COUNT_NAMES = /matcha|fresa|frutos|mango|piña|manga|queso|lechuga|jitomate|cebolla|pan masa/i
+    def must_count?(ing)
+      ing.daily_count || ing.section.to_s.match?(MUST_COUNT_SECTIONS) || ing.name.to_s.match?(MUST_COUNT_NAMES)
+    end
+
     def sachets?(ing) = mode(ing) == "piezas" && ing.unit.to_s != "pza"
 
     # Palabra para un envase / bolsa: "botella", "envase", "bolsa", "paquete".

@@ -75,7 +75,10 @@ class AlmacenController < ApplicationController
     confirmed = params[:confirmar].present?
     counted = confirmed ? [ system, 0 ].max : Almacen::Counting.counted_from(ing, params)
     @warning = nil
-    if !confirmed && params[:seguro].blank? && StockCountLine.suspicious?(ing, system, counted)
+    if confirmed && Almacen::Counting.must_count?(ing)
+      # Este se cuenta de verdad: no se guarda nada y se abre para contarlo.
+      @must_count = true
+    elsif !confirmed && params[:seguro].blank? && StockCountLine.suspicious?(ing, system, counted)
       @warning = { counted: counted, text: "Es mucha diferencia: #{Almacen::Counting.diff_text(ing, counted - system)}. Vuelve a contar y guarda otra vez para confirmar." }
     else
       line = @count.lines.find_or_initialize_by(ingredient: ing)
@@ -86,7 +89,7 @@ class AlmacenController < ApplicationController
     end
     @count.reset_cache!
     @ing = ing
-    @open = @warning.present?
+    @open = @warning.present? || @must_count
     respond_to do |format|
       format.turbo_stream
       format.html { redirect_to almacen_contar_path(familia: params[:familia]) }

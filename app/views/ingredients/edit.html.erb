@@ -10,6 +10,14 @@
         <h2>Llegó producto</h2>
         <span>Stock actual: <%= number_with_delimiter(@ingredient.stock.to_f.round(2)) %> <%= @ingredient.unit %></span>
       </div>
+      <%# Diego (21 dic): toda la mercancía entra con su ticket y su precio, en Llegó mercancía. %>
+      <% if !admin? %>
+        <p class="insumo-hint">La mercancía se registra con su ticket y su precio.</p>
+        <div class="insumo-form-actions">
+          <%= link_to "Ir a Llegó mercancía", entradas_path, class: "insumo-submit" %>
+        </div>
+      <% else %>
+      <p class="insumo-hint">Solo admin, para correcciones. Lo que llega de un proveedor va en <%= link_to "Llegó mercancía", entradas_path %>, con ticket y precio.</p>
       <%= form_with url: compra_ingredient_path(@ingredient), method: :post, local: true, class: "insumo-form" do %>
         <div class="insumo-field-row">
           <label class="insumo-field">
@@ -27,12 +35,13 @@
           </label>
         </div>
         <label class="insumo-field">
-          <span>Nota (opcional)</span>
-          <input type="text" name="note" placeholder="ej. compra Costco">
+          <span>¿Por qué va sin ticket?</span>
+          <input type="text" name="note" required placeholder="ej. corrección de una entrada mal capturada">
         </label>
         <div class="insumo-form-actions">
           <button type="submit" class="insumo-submit">Sumar al stock</button>
         </div>
+      <% end %>
       <% end %>
     </aside>
 

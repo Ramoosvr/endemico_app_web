@@ -76,7 +76,14 @@ class IngredientsController < ApplicationController
   end
 
   # "Llegó producto": adds to stock, in units or in packages.
+  # Diego (21 dic): toda la mercancía entra por Llegó mercancía, con ticket y
+  # precio (el 16 dic entraron aquí 10 L de leche de coco que no existían).
+  # Aquí solo un admin, para correcciones, y diciendo por qué.
   def compra
+    return redirect_to(entradas_path, alert: "La mercancía se registra aquí, con su ticket y su precio.") unless admin?
+    if params[:note].to_s.strip.blank?
+      redirect_to edit_ingredient_path(@ingredient), alert: "Escribe por qué entra sin ticket." and return
+    end
     amount = number(params[:amount])
     amount *= @ingredient.package_size.to_d if amount && params[:mode] == "paquetes" && @ingredient.package_size.to_d.positive?
     if amount.nil? || amount <= 0

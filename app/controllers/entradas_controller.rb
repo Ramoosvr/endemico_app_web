@@ -288,7 +288,8 @@ class EntradasController < ApplicationController
           { id: i.id, name: i.name, brand: brand_of(i), unit: i.unit,
             stock: i.stock.to_f.round(3), package: package_size(i)&.to_f,
             renew: i.renew_every_days, supplier: StockAlert.tienda(i),
-            unit_cost: i.effective_unit_cost.to_f, expires: i.expires?, alt: i.alternate_of_id }
+            unit_cost: i.effective_unit_cost.to_f, expires: i.expires?, alt: i.alternate_of_id,
+            sachet: sachet_grams(i) }
         end
       }
     end
@@ -297,6 +298,14 @@ class EntradasController < ApplicationController
   def brand_of(ingredient)
     b = ingredient.brand.to_s.strip
     b.blank? || b == "—" || b == "-" ? NO_BRAND : b
+  end
+
+  # Endulzantes (Diego, 21 dic): llegan en sobres o en bolsa a granel y
+  # siempre se registran en gramos. Gramos de un sobre, para la pista.
+  def sachet_grams(ingredient)
+    size = ingredient.package_size.to_d
+    return nil unless ingredient.unit == "g" && ingredient.section.to_s.match?(/ENDULZ/i) && size.positive? && size <= 10
+    size.to_f
   end
 
   def package_size(ingredient)
