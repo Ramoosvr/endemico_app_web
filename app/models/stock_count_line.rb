@@ -9,8 +9,12 @@ class StockCountLine < ApplicationRecord
 
   validates :counted_qty, numericality: { greater_than_or_equal_to: 0 }
 
+  # Diego (21 dic): ya no existe "No sé". Si ningún motivo aplica, "Otro" pide
+  # escribir qué pasó.
+  OTHER = "Otro".freeze
+  OTHER_MIN = 5
   SHORT_REASONS = [ "Regalado sin cobrar", "Se cayó o derramó", "Caducó o se echó a perder",
-                    "Error al preparar", "Prueba o capacitación", "No sé" ].freeze
+                    "Error al preparar", "Prueba o capacitación", "Se contó mal antes", OTHER ].freeze
   EXTRA_REASONS = [ "Llegó y no se registró", "Se contó mal antes", "Otro" ].freeze
   WITHIN_TOLERANCE = "Diferencia de conteo".freeze
 
@@ -25,6 +29,17 @@ class StockCountLine < ApplicationRecord
     return EXTRA_REASONS unless short?
     ingredient.renews? ? [ PAN_REASON ] + SHORT_REASONS : SHORT_REASONS
   end
+  # Motivo que sí cuenta: uno de la lista, u "Otro: <qué pasó>" cuando falta.
+  # Un "No sé" de antes ya no vale: hay que elegir otro para poder guardar.
+  def reason_ok?
+    return false if reason.blank?
+    return reasons.include?(reason) unless short?
+    return other_detail.length >= OTHER_MIN if reason.start_with?("#{OTHER}:")
+    reason != OTHER && reasons.include?(reason)
+  end
+  def other? = short? && reason.to_s.start_with?("#{OTHER}:")
+  def other_detail = reason.to_s.delete_prefix("#{OTHER}:").strip
+
   def estimated_value = (diff * ingredient.effective_unit_cost.to_d).round(2)
 
   # Es mucha diferencia: el POS pide volver a contar una vez antes de aceptarla.
@@ -38,7 +53,7 @@ class StockCountLine < ApplicationRecord
   # Aplica la diferencia al stock. Falta → merma; sobra → ajuste.
   def apply!(user:, count:)
     return if applied_at.present? || diff.zero?
-    why = needs_reason? ? reason.presence || "No sé" : WITHIN_TOLERANCE
+    why = needs_reason? ? reason.presence || "Sin motivo" : WITHIN_TOLERANCE
     note = "#{StockCount::NOTE_PREFIX} (#{count.kind} #{count.day.strftime('%d/%m')}): #{why}"
     if short?
       m = Merma.create!(ingredient: ingredient, user: user, amount: -diff, reason: note)

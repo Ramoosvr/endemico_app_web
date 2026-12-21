@@ -15,7 +15,8 @@ class Merma < ApplicationRecord
                    "No era merma" ].freeze
   MOTIVES = (MANUAL_MOTIVES + AUTO_MOTIVES).freeze
   # Motivo del conteo de Almacén → motivo de merma.
-  COUNT_REASONS = { "Caducó o se echó a perder" => "Caducado", "No sé" => "No se sabe" }.freeze
+  COUNT_REASONS = { "Caducó o se echó a perder" => "Caducado", "No sé" => "No se sabe",
+                    "Se contó mal antes" => "Diferencia de conteo" }.freeze
 
   before_validation -> { self.motive = self.class.infer_motive(reason) if motive.blank? }
   validates :motive, inclusion: { in: MOTIVES }

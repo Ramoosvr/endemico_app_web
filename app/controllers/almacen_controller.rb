@@ -104,7 +104,17 @@ class AlmacenController < ApplicationController
 
   def motivo
     line = @count.lines.find(params[:id])
-    line.update!(reason: params[:reason].to_s.strip.presence) if line.reasons.include?(params[:reason])
+    reason = params[:reason].to_s.strip
+    if line.short? && reason == StockCountLine::OTHER
+      detail = params[:detail].to_s.squish.first(120)
+      if detail.length < StockCountLine::OTHER_MIN
+        return redirect_to almacen_revisar_path(otro: line.id, anchor: "linea-#{line.id}"),
+                           alert: "Escribe qué pasó con #{line.ingredient.name}."
+      end
+      line.update!(reason: "#{reason}: #{detail}")
+    elsif line.reasons.include?(reason)
+      line.update!(reason: reason)
+    end
     redirect_to almacen_revisar_path(anchor: "linea-#{line.id}")
   end
 

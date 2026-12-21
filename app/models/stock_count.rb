@@ -73,7 +73,7 @@ class StockCount < ApplicationRecord
 
   # Diferencias que piden motivo (fuera de tolerancia).
   def lines_needing_reason = lines.includes(:ingredient).select(&:needs_reason?)
-  def missing_reasons = lines_needing_reason.select { |l| l.reason.blank? }
+  def missing_reasons = lines_needing_reason.reject(&:reason_ok?)
 
   def reset_cache!
     @items = @lines_by_ingredient = nil

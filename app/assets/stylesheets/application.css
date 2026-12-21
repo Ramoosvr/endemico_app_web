@@ -6844,6 +6844,11 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .alm-reason { min-height: 46px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--cream-deep); color: var(--coffee); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .alm-reason--on { background: var(--coffee); color: #fff; }
 .alm-recount { align-self: center; padding: 0 8px; font-weight: 600; }
+.alm-reason--link { display: inline-flex; align-items: center; text-decoration: none; }
+.alm-other { display: flex; gap: 8px; margin-top: 10px; }
+.alm-other-input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--cream-deep); background: #fff; font: inherit; font-size: 16px; }
+.alm-other-save { min-height: 46px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--coffee); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.alm-diff-old { margin: 8px 0 0; font-size: 14px; color: var(--danger, #b3261e); }
 .alm-diff--done { background: #f6f2e2; }
 .alm-close-form { margin: 0; }
 .alm-expiry { scroll-margin: 120px; }
