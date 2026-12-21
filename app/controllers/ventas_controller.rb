@@ -14,7 +14,10 @@ class VentasController < ApplicationController
     @day = parse_day(params[:dia]) || Time.zone.today
     orders = completed_in(@day.all_day).includes(:user, :barista, order_items: :product).to_a
     @orders = orders.sort_by(&:completed_at).reverse
-    paid = orders.reject { |o| o.payment_method == "cortesía" }
+    # Los devueltos no son venta: solo se listan, tachados, para ver qué pasó.
+    @refunded = Order.refunded.where(completed_at: @day.all_day)
+                     .includes(:user, :refunded_by_user, order_items: :product).order(completed_at: :desc).to_a
+    paid =orders.reject { |o| o.payment_method == "cortesía" }
 
     @summary = summarize(paid)
     @courtesies = orders.count { |o| o.payment_method == "cortesía" }

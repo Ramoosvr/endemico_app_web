@@ -2286,6 +2286,14 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 .cmz-discount-custom input { width: 90px; padding: 8px 10px; font: inherit; font-size: 16px; border: 1px solid var(--cream-deep); border-radius: 10px; background: white; }
 .cmz-discount-note { margin: 8px 0 0; color: var(--terracotta); font-size: 13px; font-weight: 600; }
 .cart-item-discount { margin: 2px 0 0; color: var(--terracotta); font-size: 12px; font-weight: 600; }
+.rep-item-discount { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: rgba(181, 80, 44, .12); color: var(--terracotta); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ven-refund-btn { padding: 5px 12px; border: 1px solid rgba(181, 80, 44, .35); border-radius: 99px; background: transparent; color: var(--terracotta); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ven-refund-btn:hover { background: rgba(181, 80, 44, .08); }
+.ven-order--refunded td { color: var(--ink-mute); }
+.ven-order--refunded .rep-item { text-decoration: line-through; }
+.ven-refunded-tag { display: inline-block; padding: 1px 8px; border-radius: 99px; background: rgba(179, 38, 30, .1); color: #b3261e; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ven-refunded-why { display: block; max-width: 220px; margin-top: 3px; margin-left: auto; font-size: 11px; line-height: 1.3; text-align: right; }
+.rep-discount-sum { color: var(--terracotta); font-family: inherit; }
 .cart-item-discount s { color: var(--ink-mute); font-weight: 400; }
 .cmz-notes-details { }
 .cmz-notes-summary {

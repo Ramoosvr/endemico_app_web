@@ -96,8 +96,9 @@
   <% end %>
 
   <section class="rep-table-wrap ven-orders">
-    <h2 class="rep-table-title">Pedidos del día <small>(<%= @orders.size %>)</small></h2>
-    <% if @orders.empty? %>
+    <% disc_items = @orders.flat_map(&:order_items).select { |i| i.discounted? && !i.staff_courtesy? } %>
+    <h2 class="rep-table-title">Pedidos del día <small>(<%= @orders.size %>)</small><% if disc_items.any? %> <small class="rep-discount-sum">· 🏷️ <%= disc_items.size %> con descuento, −$<%= number_with_delimiter(format("%.2f", disc_items.sum(&:discount_amount))) %></small><% end %></h2>
+    <% if @orders.empty? && @refunded.empty? %>
       <p class="pos-empty">Sin pedidos este día.</p>
     <% else %>
       <table class="rep-table">
@@ -108,6 +109,7 @@
             <th>Método de pago</th>
             <th>Cajero</th>
             <th class="rep-right">Total</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -116,16 +118,68 @@
               <td><%= o.completed_at.in_time_zone.strftime("%H:%M") %> <small class="rep-row-id">#<%= o.id %></small></td>
               <td class="rep-items">
                 <% o.order_items.each do |item| %>
-                  <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %></div>
+                  <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %><% if item.discounted? && !item.staff_courtesy? %> <span class="rep-item-discount" title="Antes $<%= format('%.2f', item.list_total) %>">🏷️ −<%= item.discount_label %> · −$<%= format("%.2f", item.discount_amount) %></span><% end %></div>
                 <% end %>
               </td>
               <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span><% if o.staff? %> <span class="ven-method ven-method--staff">Barista · <%= o.barista&.name || "costo" %></span><% end %><% if o.promo.present? %> <span class="ven-method ven-method--staff">🎄 Promo <%= o.promo %></span><% end %></td>
               <td><%= o.user&.name || "—" %></td>
               <td class="rep-right rep-total"><%= o.payment_method == "cortesía" ? "—" : "$#{number_with_delimiter(format("%.2f", o.total))}" %></td>
+              <td class="rep-right">
+                <button type="button" class="ven-refund-btn" onclick="document.getElementById('ven-refund-<%= o.id %>').showModal()">Devolver</button>
+              </td>
+            </tr>
+          <% end %>
+          <% @refunded.each do |o| %>
+            <tr class="ven-order--refunded">
+              <td><%= o.completed_at.in_time_zone.strftime("%H:%M") %> <small class="rep-row-id">#<%= o.id %></small></td>
+              <td class="rep-items">
+                <% o.order_items.each do |item| %>
+                  <div class="rep-item"><strong><%= item.quantity %>×</strong><%= item.product&.name || "Producto eliminado" %></div>
+                <% end %>
+              </td>
+              <td><span class="ven-method ven-method--<%= o.payment_method.presence || "none" %>"><%= method_label(o) %></span></td>
+              <td><%= o.user&.name || "—" %></td>
+              <td class="rep-right rep-total"><s>$<%= number_with_delimiter(format("%.2f", o.total)) %></s></td>
+              <td class="rep-right">
+                <span class="ven-refunded-tag">↩️ Devuelto</span>
+                <small class="ven-refunded-why"><%= o.refunded_at&.in_time_zone&.strftime("%H:%M") %> · <%= o.refunded_by_user&.name %> · <%= o.refund_reason %></small>
+              </td>
             </tr>
           <% end %>
         </tbody>
       </table>
+      <% @orders.reject { |o| o.payment_method == "cortesía" }.each do |o| %>
+        <dialog id="ven-refund-<%= o.id %>" class="cmz cname-dialog">
+          <%= form_with url: devoluciones_path, method: :post, local: true, class: "cmz-form cname-form" do %>
+            <input type="hidden" name="order_id" value="<%= o.id %>">
+            <header class="cmz-head">
+              <h2 class="cmz-title">Devolver pedido #<%= o.id %></h2>
+              <button type="button" class="cmz-close" onclick="document.getElementById('ven-refund-<%= o.id %>').close()" aria-label="Cerrar">×</button>
+            </header>
+            <div class="cmz-body cname-body" style="display:grid; gap:14px;">
+              <div style="font-size:14px; color: var(--ink-mute);">
+                <%= o.order_items.map { |it| "#{it.quantity}× #{it.product&.name}" }.join(", ") %><br>
+                Se devuelven <strong>$<%= format("%.2f", o.total) %></strong> cobrados en <strong><%= method_label(o) %></strong>: dejan de contar en las ventas y en el corte<%= ", y el efectivo sale de la caja" if o.amounts_by_method["efectivo"].to_d.positive? %>.
+              </div>
+              <%= render "shared/refund_prepared_choice" %>
+              <label class="cname-label">
+                Motivo (obligatorio)
+                <textarea name="reason" rows="2" placeholder="ej. cliente canceló, método de pago equivocado…" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input" style="font-size:15px; font-family:inherit;" required></textarea>
+              </label>
+              <% unless admin? %>
+                <label class="cname-label">
+                  PIN de autorización (4 dígitos)
+                  <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" required
+                         class="cname-input" style="font-size:24px; letter-spacing:12px; text-align:center; font-family:Georgia,serif;" placeholder="••••">
+                </label>
+              <% end %>
+            </div>
+            <footer class="cmz-foot cname-foot">
+              <button type="submit" class="auth-button cname-submit">Confirmar devolución</button>
+            </footer>
+          <% end %>
+        </dialog>
+      <% end %>
     <% end %>
   </section>
 
