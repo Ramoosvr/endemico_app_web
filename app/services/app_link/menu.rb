@@ -95,9 +95,14 @@ module AppLink
     # Diego (17/dic): en el POS la leche ya no viene marcada, el barista la
     # elige en cada bebida. Un pedido de la app que no manda leche (builds
     # viejos en Smoothies) sigue tomando Entera, como antes.
+    # Diego (21/dic): el Frappé lleva crema batida en su receta; mientras la
+    # app no la pregunte, un pedido de la app va con crema batida.
+    APP_DEFAULTS = { "leche" => "Entera", "crema batida" => "Con crema batida" }.freeze
+
     def app_default_choice(group)
-      return nil unless norm(group.name) == "leche"
-      choice = find_choice(group, "Entera")
+      name = APP_DEFAULTS[norm(group.name)]
+      return nil unless name
+      choice = find_choice(group, name)
       choice if choice&.available
     end
 

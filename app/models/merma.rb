@@ -10,7 +10,9 @@ class Merma < ApplicationRecord
   OTHER = "Otro".freeze
   # Motivos que ponen otras partes del POS (devoluciones, Preparación, conteos).
   AUTO_MOTIVES = [ "Devolución ya preparada", "Sobrante al preparar", "Regalado sin cobrar",
-                   "Prueba o capacitación", "Diferencia de conteo", "No se sabe", "Sin motivo" ].freeze
+                   "Prueba o capacitación", "Diferencia de conteo", "No se sabe", "Sin motivo",
+                   # Una merma que resultó no serlo (entrada falsa, conteo en otra unidad): queda en $0.
+                   "No era merma" ].freeze
   MOTIVES = (MANUAL_MOTIVES + AUTO_MOTIVES).freeze
   # Motivo del conteo de Almacén → motivo de merma.
   COUNT_REASONS = { "Caducó o se echó a perder" => "Caducado", "No sé" => "No se sabe" }.freeze

@@ -275,7 +275,11 @@ export default class extends Controller {
     if (!item) return
     const word = this.unitWord(item.unit)
     let text = `Se registra en <strong>${word} (${this.esc(item.unit)})</strong>, como en el inventario. Escribe el total que llegó, no los paquetes.`
-    if (item.package) {
+    if (item.sachet) {
+      // Diego (21/12): el azúcar llega en sobres o en bolsa; siempre se anota en gramos.
+      text = `Se registra en <strong>gramos</strong>. Si llegó en <strong>sobres</strong>: sobres × ${this.num(item.sachet)} g ` +
+             `(ej. 500 sobres = <strong>${this.num(item.sachet * 500)}</strong>). Si llegó en <strong>bolsa</strong>: los gramos que dice la bolsa.`
+    } else if (item.package) {
       const pkg = `${this.num(item.package)} ${this.esc(item.unit)}`
       text += ` Ej.: 2 paquetes de ${pkg} = <strong>${this.num(item.package * 2)}</strong>.`
     } else if (item.unit === "pza") {
@@ -470,8 +474,8 @@ export default class extends Controller {
       const d = this.lineData(line)
       const info = line.querySelector("[data-info]")
       const diff = d && this.matrizDiff(d, true)
-      const odd = d && this.looksLikePackages(d)
-      info.innerHTML = odd ? `<b>⚠️ ${odd}</b>`
+      const odd = d && this.oddPrice(d)
+      info.innerHTML = odd ? `<b>⚠️ ${odd.text}</b>`
                      : d ? this.priceLine(d) + (diff ? ` · <b>${diff}</b>` : "")
                          : (item ? `Hay ${this.num(item.stock)} ${item.unit} en stock` +
                                    (item.expires && !this.field(line, "expires_on").value ? " · falta la caducidad" : "") : "")
@@ -691,8 +695,8 @@ export default class extends Controller {
       const how = it.pkg ? `${this.num(it.amount)} paq. de ${this.num(it.pkg)} ${it.unit} = ` : ""
       const exp = it.expiresOn ? ` · caduca <strong>${this.dateLabel(it.expiresOn)}</strong>` : ""
       this.line(`• ${how}<strong>${this.num(it.total)} ${it.unit}</strong> de <strong>${this.esc(it.name)}</strong> por <strong>$${this.money(it.cost)}</strong>${exp}<br><small>${this.priceLine(it)}</small>`)
-      const odd = this.looksLikePackages(it)
-      if (odd) this.confirmLoose(it, odd)
+      const odd = this.oddPrice(it)
+      if (odd) this.confirmOdd(odd)
       const diff = odd ? null : this.matrizDiff(it)
       if (diff) this.line(diff, "entrada-warn")
       if (it.pkg && it.amount > 50) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
@@ -743,24 +747,32 @@ export default class extends Controller {
   }
 
   // Diego (14/12): llegaron 8 paquetes de 50 vasos y se capturaron "8 pza".
-  // Si cada unidad sale 4 veces (o más) más cara que en Matriz, casi seguro
-  // son paquetes: se avisa en el renglón y hay que confirmarlo para guardar.
-  looksLikePackages(it) {
+  // Diego (21/12): los precios tienen que tener sentido. Si cada unidad sale
+  // al doble (o más) o a la mitad (o menos) de lo que cuesta en Matriz, casi
+  // seguro la cantidad o el precio están mal: se avisa en el renglón y hay
+  // que confirmarlo para guardar.
+  oddPrice(it) {
     if (!(it.unitCost > 0)) return null
     const paid = it.cost / it.total
-    if (paid < it.unitCost * 4) return null
-    return `Sale a $${this.money(paid)} por ${it.unit} y en el inventario cuesta $${this.money(it.unitCost)}. ` +
-           `¿Escribiste paquetes? Se registra en ${this.unitWord(it.unit, 2)}: suma lo que trae cada paquete.`
+    const head = `Sale a $${this.money(paid)} por ${it.unit} y en el inventario cuesta $${this.money(it.unitCost)}`
+    const confirm = ` Sí, de verdad llegaron ${this.num(it.total)} ${it.unit} de ${it.name} por $${this.money(it.cost)}.`
+    if (paid >= it.unitCost * 2) {
+      return { confirm, text: `${head}: el doble o más. ¿Escribiste paquetes? Se registra en ${this.unitWord(it.unit, 2)}: suma lo que trae cada paquete.` }
+    }
+    if (paid <= it.unitCost / 2) {
+      return { confirm, text: `${head}: la mitad o menos. Revisa que la cantidad no esté de más y que el precio sea el del ticket.` }
+    }
+    return null
   }
 
-  confirmLoose(it, text) {
-    this.line(text, "entrada-warn")
+  confirmOdd(odd) {
+    this.line(odd.text, "entrada-warn")
     const label = document.createElement("label")
     label.className = "entrada-leftover"
     const box = document.createElement("input")
     box.type = "checkbox"
     box.required = true
-    label.append(box, document.createTextNode(` Sí, de verdad llegaron ${this.num(it.total)} ${it.unit} de ${it.name} (no son paquetes).`))
+    label.append(box, document.createTextNode(odd.confirm))
     this.summaryTarget.appendChild(label)
   }
 
