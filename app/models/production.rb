@@ -1,6 +1,6 @@
 # Preparación (pantalla "Preparación" de los baristas). Dos tipos:
 #
-# - "sandwich": "Sandwich × 8 con Baguette". Descuenta la receta de 8
+# - "sandwich": "Sandwich × 8 con Bagel". Descuenta la receta de 8
 #   sándwiches sin el aderezo (más el pan elegido) y suma 8 al contador de
 #   preparados del producto. Al venderlo solo se descuenta el aderezo que se
 #   eligió (Order#complete!).
@@ -184,7 +184,7 @@ class Production < ApplicationRecord
     ids.empty? ? [] : OptionChoice.unscoped.where(id: ids).includes(:option_group).order(:position, :id).to_a
   end
 
-  # "Baguette · sin Jitomate": what was left out of the prep groups.
+  # "Bagel · sin Jitomate": what was left out of the prep groups.
   def detail_text
     parts = [ bread_choice&.name ]
     if extra_choice_ids

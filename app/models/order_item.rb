@@ -51,7 +51,7 @@ class OrderItem < ApplicationRecord
     "#{pct == pct.to_i ? pct.to_i : pct.round(2).to_s('F')}%"
   end
 
-  # Pendientes: el pan va junto al nombre ("Sandwich baguette", "Sandwich masa madre")
+  # Pendientes: el pan va junto al nombre ("Sandwich bagel", "Sandwich masa madre")
   # para que el barista lo vea de un vistazo. Pedido de Diego, 12/12.
   def kitchen_name
     bread = bread_choice&.choice_name.to_s.strip.sub(/\Apan de /i, "")
