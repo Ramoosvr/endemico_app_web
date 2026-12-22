@@ -20,7 +20,7 @@
       data-extra-pick-price="<%= og.charges_extra_picks? ? pos_extra(og.extra_choice_price).to_f : 0 %>"
       <% if og.must_pick? %>data-required-multi="<%= og.name %>"<% end %>
     <% end %>>
-  <% og.option_choices.each do |oc| %>
+  <% og.visible_choices.each do |oc| %>
     <li class="cmz-item<%= " cmz-item--soldout" unless oc.available %>">
       <label class="cmz-check">
         <% if og.single? %>
@@ -44,6 +44,7 @@
         <% end %>
         <span class="cmz-item-name"><%= oc.name %></span>
         <% unless oc.available %><span class="cmz-soldout-tag">agotado</span><% end %>
+        <% if og.only_in_stock? && oc.ingredient %><span class="cmz-left">quedan <%= oc.ingredient.total_stock.to_i %></span><% end %>
         <% if oc.available && pos_extra(oc.extra_price) > 0 %>
           <span class="cmz-item-price">+$<%= fmt.(oc.extra_price) %></span>
         <% end %>
