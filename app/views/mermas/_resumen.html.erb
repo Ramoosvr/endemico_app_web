@@ -1,20 +1,16 @@
 <%
-  refund_cost   = ->(o) { Array(@refund_insumos[o.id]).sum(&:cost) }
-  refunds_cost  = @prepared_refunds.sum { |o| refund_cost.(o) }
-  refunds_sales = @prepared_refunds.sum { |o| o.total.to_d }
-  manual_value  = @recent.sum(&:cost)
+  refund_cost = ->(o) { Array(@refund_insumos[o.id]).sum(&:cost) }
   missing_costs = (@recent + @refund_insumos.values.flatten).any? { |m| m.cost.zero? }
 %>
 <section class="pruebas-recent merma-resumen">
-  <h3>Resumen de merma (últimos 30 días)</h3>
-  <div class="pruebas-summary">
-    <div><strong>$<%= format("%.2f", refunds_cost + manual_value) %></strong><span>costo total perdido</span></div>
-    <div><strong><%= @prepared_refunds.size %></strong><span>devoluciones ya preparadas</span></div>
-    <div><strong>$<%= format("%.2f", refunds_cost) %></strong><span>costo de esos productos</span></div>
-    <div><strong>$<%= format("%.2f", refunds_sales) %></strong><span>venta devuelta</span></div>
-    <div><strong><%= @recent.size %></strong><span>mermas de insumos</span></div>
-    <div><strong>$<%= format("%.2f", manual_value) %></strong><span>valor insumos</span></div>
-  </div>
+  <h3>Merma de los últimos 30 días</h3>
+  <button type="button" class="merma-real-btn" onclick="document.getElementById('merma-real').showModal()">
+    <strong>$<%= number_with_delimiter(@real.real.round) %></strong>
+    <span>Merma real<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></span>
+    <em>Ver detalle ›</em>
+  </button>
+  <details class="merma-registro"<%= " open" if flash[:registro] %>>
+  <summary>Ver todo lo registrado</summary>
   <p class="merma-note">El costo sale del precio unitario de la pestaña Inventario de Matriz.</p>
   <% if missing_costs %>
     <p class="merma-note">Algunos insumos no tienen precio unitario en Matriz, así que valen $0 y no suman al total.</p>
@@ -54,11 +50,11 @@
   <% if @recent.any? %>
     <table class="pruebas-table">
       <thead>
-        <tr><th>Fecha</th><th>Quién</th><th>Insumo</th><th>Cantidad</th><th>Costo unitario</th><th>Valor</th><th>Motivo</th></tr>
+        <tr><th>Fecha</th><th>Quién</th><th>Insumo</th><th>Cantidad</th><th>Costo unitario</th><th>Valor</th><th>Motivo</th><th>Qué fue</th></tr>
       </thead>
       <tbody>
         <% @recent.each do |m| %>
-          <tr>
+          <tr id="merma-<%= m.id %>">
             <td><%= m.created_at.strftime("%d/%m %H:%M") %></td>
             <td><%= m.user&.name %></td>
             <td><%= m.ingredient.name %></td>
@@ -66,6 +62,16 @@
             <td>$<%= format("%.4f", m.ingredient.effective_unit_cost) %> / <%= m.ingredient.unit %></td>
             <td><%= m.cost.zero? ? "sin costo" : "$#{format("%.2f", m.cost)}" %></td>
             <td><strong><%= m.motive %></strong><% if m.reason.present? && m.reason != m.motive %><br><small><%= m.reason.delete_prefix("#{m.motive}: ") %></small><% end %></td>
+            <td>
+              <% if admin? %>
+                <%= form_with url: clasificar_merma_path(m), method: :post, local: true do %>
+                  <%= select_tag :verdict, options_for_select(Merma::VERDICTS.invert, m.verdict_key), id: "verdict_#{m.id}",
+                        class: "merma-verdict", "aria-label": "Qué fue: #{m.ingredient.name}", onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% else %>
+                <%= Merma::VERDICTS[m.verdict_key] %>
+              <% end %>
+            </td>
           </tr>
         <% end %>
       </tbody>
@@ -73,4 +79,6 @@
   <% else %>
     <p class="pruebas-empty">Sin mermas de insumos en los últimos 30 días.</p>
   <% end %>
+  </details>
 </section>
+<%= render "real" %>

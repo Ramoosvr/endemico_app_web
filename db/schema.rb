@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_200000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -288,6 +288,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_190000) do
     t.index ["user_id"], name: "index_inventory_movements_on_user_id"
   end
 
+  create_table "merma_corrections", force: :cascade do |t|
+    t.integer "ingredient_id", null: false
+    t.date "day", null: false
+    t.decimal "value", precision: 12, scale: 2, null: false
+    t.string "note", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_merma_corrections_on_day"
+    t.index ["ingredient_id"], name: "index_merma_corrections_on_ingredient_id"
+  end
+
   create_table "mermas", force: :cascade do |t|
     t.integer "ingredient_id", null: false
     t.integer "user_id", null: false
@@ -297,10 +308,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_190000) do
     t.datetime "updated_at", null: false
     t.decimal "value", precision: 12, scale: 2
     t.string "motive"
+    t.string "verdict"
+    t.integer "verdict_by_id"
     t.index ["created_at"], name: "index_mermas_on_created_at"
     t.index ["ingredient_id"], name: "index_mermas_on_ingredient_id"
     t.index ["motive"], name: "index_mermas_on_motive"
     t.index ["user_id"], name: "index_mermas_on_user_id"
+    t.index ["verdict_by_id"], name: "index_mermas_on_verdict_by_id"
   end
 
   create_table "option_choice_ingredients", force: :cascade do |t|
@@ -735,8 +749,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_190000) do
   add_foreign_key "ingredients", "ingredients", column: "alternate_of_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify
+  add_foreign_key "merma_corrections", "ingredients"
   add_foreign_key "mermas", "ingredients"
   add_foreign_key "mermas", "users"
+  add_foreign_key "mermas", "users", column: "verdict_by_id"
   add_foreign_key "option_choice_ingredients", "ingredients"
   add_foreign_key "option_choice_ingredients", "option_choices"
   add_foreign_key "option_choices", "option_groups"
