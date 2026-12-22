@@ -1,4 +1,6 @@
 class MermasController < ApplicationController
+  before_action :require_admin!, only: :verdict
+
   def index
     @prepared_products = Product.where(active: true, batch_production: true).order(:name).to_a
     @prepared_wastes = PreparedWaste.includes(:product, :user).where(created_at: 30.days.ago..).order(created_at: :desc).limit(50)
@@ -9,6 +11,7 @@ class MermasController < ApplicationController
     @supplier_returns = SupplierReturn.where(created_at: 30.days.ago..).or(SupplierReturn.pending)
                                       .includes(:ingredient, :user).recent.limit(50).to_a
     range = 30.days.ago..Time.current
+    @real = MermaReal.new(range)
     recent = Merma.includes(:ingredient, :user)
                   .where(created_at: range)
                   .order(created_at: :desc)
@@ -24,6 +27,16 @@ class MermasController < ApplicationController
                              .where(refund_prepared: true, refunded_at: range)
                              .includes(:refunded_by_user, order_items: :product)
                              .order(refunded_at: :desc)
+  end
+
+  # Un admin corrige qué fue de verdad una merma. No cambia su valor ni el stock.
+  def verdict
+    merma = Merma.find(params[:id])
+    if merma.update(verdict: params[:verdict].to_s, verdict_by: current_user)
+      redirect_to merma_path(anchor: "merma-#{merma.id}"), notice: "#{merma.ingredient.name}: #{Merma::VERDICTS[merma.verdict].downcase}."
+    else
+      redirect_to merma_path, alert: "Elige qué fue."
+    end
   end
 
   # Sándwiches preparados que no se vendieron.

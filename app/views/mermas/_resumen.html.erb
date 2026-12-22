@@ -8,7 +8,10 @@
 <section class="pruebas-recent merma-resumen">
   <h3>Resumen de merma (últimos 30 días)</h3>
   <div class="pruebas-summary">
-    <div><strong>$<%= format("%.2f", refunds_cost + manual_value) %></strong><span>costo total perdido</span></div>
+    <button type="button" class="merma-real-btn" onclick="document.getElementById('merma-real').showModal()">
+      <strong>$<%= format("%.2f", @real.real) %></strong><span>merma real · ver detalle ›</span>
+    </button>
+    <div><strong>$<%= format("%.2f", @real.registered) %></strong><span>registrado en total</span></div>
     <div><strong><%= @prepared_refunds.size %></strong><span>devoluciones ya preparadas</span></div>
     <div><strong>$<%= format("%.2f", refunds_cost) %></strong><span>costo de esos productos</span></div>
     <div><strong>$<%= format("%.2f", refunds_sales) %></strong><span>venta devuelta</span></div>
@@ -54,11 +57,11 @@
   <% if @recent.any? %>
     <table class="pruebas-table">
       <thead>
-        <tr><th>Fecha</th><th>Quién</th><th>Insumo</th><th>Cantidad</th><th>Costo unitario</th><th>Valor</th><th>Motivo</th></tr>
+        <tr><th>Fecha</th><th>Quién</th><th>Insumo</th><th>Cantidad</th><th>Costo unitario</th><th>Valor</th><th>Motivo</th><th>Qué fue</th></tr>
       </thead>
       <tbody>
         <% @recent.each do |m| %>
-          <tr>
+          <tr id="merma-<%= m.id %>">
             <td><%= m.created_at.strftime("%d/%m %H:%M") %></td>
             <td><%= m.user&.name %></td>
             <td><%= m.ingredient.name %></td>
@@ -66,6 +69,16 @@
             <td>$<%= format("%.4f", m.ingredient.effective_unit_cost) %> / <%= m.ingredient.unit %></td>
             <td><%= m.cost.zero? ? "sin costo" : "$#{format("%.2f", m.cost)}" %></td>
             <td><strong><%= m.motive %></strong><% if m.reason.present? && m.reason != m.motive %><br><small><%= m.reason.delete_prefix("#{m.motive}: ") %></small><% end %></td>
+            <td>
+              <% if admin? %>
+                <%= form_with url: clasificar_merma_path(m), method: :post, local: true do %>
+                  <%= select_tag :verdict, options_for_select(Merma::VERDICTS.invert, m.verdict_key), id: "verdict_#{m.id}",
+                        class: "merma-verdict", "aria-label": "Qué fue: #{m.ingredient.name}", onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% else %>
+                <%= Merma::VERDICTS[m.verdict_key] %>
+              <% end %>
+            </td>
           </tr>
         <% end %>
       </tbody>
@@ -74,3 +87,4 @@
     <p class="pruebas-empty">Sin mermas de insumos en los últimos 30 días.</p>
   <% end %>
 </section>
+<%= render "real" %>

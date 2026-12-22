@@ -7161,3 +7161,21 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .dev-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .dev-actions form { margin: 0; }
 .prov-method-option:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+
+/* Merma real: botón del resumen y su detalle */
+.merma-real-btn { font: inherit; text-align: left; cursor: pointer; background: var(--terracotta); color: white; border: 0; border-radius: 12px; padding: 12px 16px; min-height: 44px; }
+.merma-real-btn strong { display: block; color: white; }
+.merma-real-btn span { color: white; }
+.merma-real-btn:active { transform: scale(.98); }
+.merma-real { width: min(640px, 94vw); }
+.mreal-total strong { font-family: Georgia, serif; font-size: 44px; font-weight: 500; line-height: 1; color: var(--terracotta); font-variant-numeric: tabular-nums; }
+.mreal-total span { margin-left: 10px; color: var(--ink-mute); }
+.mreal-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mreal-bars li { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 64px; gap: 12px; align-items: center; font-size: 15px; }
+.mreal-bars i { display: block; height: 14px; }
+.mreal-bars b { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--terracotta); }
+.mreal-bars strong { text-align: right; font-variant-numeric: tabular-nums; }
+.mreal-table td { font-variant-numeric: tabular-nums; }
+.mreal-table td.rep-right { text-align: right; white-space: nowrap; }
+.mreal-sum td { font-weight: 700; }
+.merma-verdict { font: inherit; font-size: 14px; min-height: 40px; max-width: 170px; }
