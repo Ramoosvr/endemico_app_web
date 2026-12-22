@@ -7149,7 +7149,9 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 /* Merma: registrar arriba, merma real por periodo abajo */
 .mm { display: grid; gap: 20px; }
 .mm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.mm-actions h2 { width: 100%; margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: 20px; color: var(--coffee); }
+.mm-actions h2, .mm-split { width: 100%; margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: 24px; color: var(--coffee); }
+.mm-actions p { width: 100%; margin: -4px 0 6px; font-size: 15px; color: var(--ink-soft); }
+.mm-split { margin-top: 14px; padding-top: 28px; border-top: 1.5px solid rgba(43, 26, 16, .18); }
 .mm-actions button { font: inherit; font-size: 16px; font-weight: 600; min-height: 52px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--terracotta); color: white; cursor: pointer; }
 .mm-actions button:active { transform: scale(.98); }
 .mm-actions .mm-actions-alt { background: transparent; color: var(--terracotta); box-shadow: inset 0 0 0 1.5px var(--terracotta); }
