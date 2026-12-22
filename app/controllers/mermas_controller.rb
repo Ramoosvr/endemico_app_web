@@ -5,6 +5,9 @@ class MermasController < ApplicationController
     @ingredients = Ingredient.by_section.group_by(&:section_label)
     # Pan dulce (se renueva cada N días): tarjeta rápida como la de sándwiches.
     @pan_dulce = Ingredient.by_section.where("renew_every_days > 0").to_a
+    @returnable = SupplierReturn.returnable
+    @supplier_returns = SupplierReturn.where(created_at: 30.days.ago..).or(SupplierReturn.pending)
+                                      .includes(:ingredient, :user).recent.limit(50).to_a
     range = 30.days.ago..Time.current
     recent = Merma.includes(:ingredient, :user)
                   .where(created_at: range)

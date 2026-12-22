@@ -22,6 +22,9 @@ class SupplierPayment < ApplicationRecord
   # Lo que el proveedor nos regresó de este pago.
   has_many :refunds, class_name: "SupplierRefund", dependent: :restrict_with_error
 
+  # Mercancía regresada que se descontó en este pago.
+  has_many :returns, class_name: "SupplierReturn", dependent: :nullify
+
   # Diferencia permitida para decir que cuadra (redondeos).
   TOLERANCE = 1
 
@@ -52,11 +55,13 @@ class SupplierPayment < ApplicationRecord
     transaction do
       entradas.update_all(supplier_payment_id: nil)
       arrival_tickets.update_all(supplier_payment_id: nil)
+      returns.update_all(supplier_payment_id: nil)
       update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason,
                      envelope_week: nil, updated_at: Time.current)
     end
     entradas.reset
     arrival_tickets.reset
+    returns.reset
     true
   end
 
@@ -111,8 +116,10 @@ class SupplierPayment < ApplicationRecord
   end
 
   def entradas_total
-    entradas.sum { |e| e.cost.to_d } + extra_total
+    entradas.sum { |e| e.cost.to_d } + extra_total - returns_total
   end
+
+  def returns_total = returns.sum { |r| r.value.to_d }
 
   def extra_total
     arrival_tickets.select { |t| t.annulled_at.nil? }.sum { |t| t.extra_cost.to_d }
@@ -157,7 +164,7 @@ class SupplierPayment < ApplicationRecord
     recent_ones = live.where(created_at: since..)
     abonos = live.where(created_at: 90.days.ago...since).select { |p| SupplierTerms.adelantado?(p.supplier) }.map(&:id)
     where(id: recent_ones.select(:id)).or(where(id: abonos))
-      .recent.includes(:user, :entradas, :arrival_tickets, :refunds).select { |p| p.balance > TOLERANCE }
+      .recent.includes(:user, :entradas, :arrival_tickets, :refunds, :returns).select { |p| p.balance > TOLERANCE }
   end
 
   # "$850 a Fresko, Ana, hoy"

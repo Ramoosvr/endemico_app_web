@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_180000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -680,6 +680,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.index ["user_id"], name: "index_supplier_refunds_on_user_id"
   end
 
+  create_table "supplier_returns", force: :cascade do |t|
+    t.string "supplier", null: false
+    t.integer "ingredient_id", null: false
+    t.integer "user_id", null: false
+    t.integer "inventory_movement_id"
+    t.integer "supplier_payment_id"
+    t.integer "quantity", null: false
+    t.decimal "value", precision: 10, scale: 2, default: "0.0", null: false
+    t.string "handed_to", null: false
+    t.string "resolution"
+    t.datetime "resolved_at"
+    t.integer "resolved_by_id"
+    t.datetime "annulled_at"
+    t.integer "annulled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["annulled_by_id"], name: "index_supplier_returns_on_annulled_by_id"
+    t.index ["ingredient_id"], name: "index_supplier_returns_on_ingredient_id"
+    t.index ["inventory_movement_id"], name: "index_supplier_returns_on_inventory_movement_id"
+    t.index ["resolved_by_id"], name: "index_supplier_returns_on_resolved_by_id"
+    t.index ["supplier_payment_id"], name: "index_supplier_returns_on_supplier_payment_id"
+    t.index ["user_id"], name: "index_supplier_returns_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name", null: false
     t.string "password_digest", null: false
@@ -754,4 +778,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   add_foreign_key "supplier_payments", "users"
   add_foreign_key "supplier_refunds", "supplier_payments"
   add_foreign_key "supplier_refunds", "users"
+  add_foreign_key "supplier_returns", "ingredients"
+  add_foreign_key "supplier_returns", "inventory_movements"
+  add_foreign_key "supplier_returns", "supplier_payments"
+  add_foreign_key "supplier_returns", "users"
+  add_foreign_key "supplier_returns", "users", column: "annulled_by_id"
+  add_foreign_key "supplier_returns", "users", column: "resolved_by_id"
 end

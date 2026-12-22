@@ -49,7 +49,7 @@ module Inventory
       sales   = -(by_kind["venta"] + by_kind["devolucion"] + by_kind["produccion"]) - prepared_refunds
       merma   = -by_kind["merma"] + prepared_refunds
       adjust  = by_kind["ajuste"]
-      entries = by_kind["compra"] + by_kind["carga_inicial"]
+      entries = by_kind["compra"] + by_kind["carga_inicial"] + by_kind["devolucion_proveedor"]
 
       Summary.new(
         loaded_at: loaded_at, initial: initial, sales: sales, merma: merma,
