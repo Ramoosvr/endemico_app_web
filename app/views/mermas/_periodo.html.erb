@@ -1,0 +1,102 @@
+<%# Merma real del día, la semana o el mes, con su desglose. %>
+<% link = ->(period, date) { merma_path(periodo: period, fecha: date.iso8601, anchor: "merma-real") } %>
+<section class="mm-card" id="merma-real">
+  <div class="mm-bar">
+    <nav class="tmp-periods" aria-label="Periodo">
+      <% MermaReal::PERIODS.each do |key, text| %>
+        <%= link_to text, link.(key, [ @real.last, Date.current ].min.clamp(@real.first, @real.last)), class: "tmp-period #{'tmp-period--on' if @real.period == key}",
+              aria: (@real.period == key ? { current: "page" } : {}) %>
+      <% end %>
+    </nav>
+    <div class="mm-nav">
+      <%= link_to "‹", link.(@real.period, @real.previous_date), "aria-label": "Anterior" %>
+      <strong><%= @real.label %></strong>
+      <% if @real.next_date %>
+        <%= link_to "›", link.(@real.period, @real.next_date), "aria-label": "Siguiente" %>
+      <% else %>
+        <span aria-hidden="true">›</span>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="mm-total">
+    <strong><%= money.(@real.real) %></strong>
+    <span>merma real<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></span>
+  </div>
+
+  <div class="mm-cols<%= " mm-cols--one" if @real.parts.empty? %>">
+    <div>
+      <h3>Qué se perdió</h3>
+      <% peak = @real.by_product.map { |_, v, _| v }.max.to_d %>
+      <% if @real.by_product.any? %>
+        <div class="mm-rows">
+          <% top, rest = @real.by_product.first(MermaReal::TOP), @real.by_product.drop(MermaReal::TOP) %>
+          <% top.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
+          <% if rest.any? %>
+            <details class="mm-rest">
+              <summary><span>Otros <%= rest.size %></span><%= render "barra", value: rest.sum { |_, v, _| v }, peak: peak %><strong><%= money.(rest.sum { |_, v, _| v }) %></strong></summary>
+              <% rest.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
+            </details>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="mm-empty">No se ha registrado merma real aquí.</p>
+      <% end %>
+    </div>
+
+    <% if @real.parts.any? %>
+      <div>
+        <h3><%= @real.period == "mes" ? "Por semana" : "Por día" %></h3>
+        <% part_peak = @real.parts.map(&:value).max.to_d %>
+        <div class="mm-rows">
+          <% @real.parts.reverse_each do |p| %>
+            <%= link_to link.(p.period, p.date), class: "mm-part" do %>
+              <span><%= p.label %></span>
+              <%= render "barra", value: p.value, peak: part_peak %>
+              <strong><%= money.(p.value) %></strong>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <% if (unexplained = @real.total("sin_explicar")).positive? %>
+    <p class="mm-note">Aparte, faltan <strong><%= money.(unexplained) %></strong> sin explicación. No están sumados aquí.</p>
+  <% end %>
+
+  <% if @real.entries.any? %>
+    <details class="mm-log"<%= " open" if flash[:registro] %>>
+      <summary>Ver todo lo registrado (<%= @real.entries.size %>)</summary>
+      <div class="mm-scroll">
+        <table class="pruebas-table">
+          <thead><tr><th>Fecha</th><th>Qué</th><th>Cantidad</th><th>Valor</th><th>Motivo</th><th>Quién</th><th>Qué fue</th></tr></thead>
+          <tbody>
+            <% @real.entries.each do |e| %>
+              <tr>
+                <td><%= e.day.strftime("%d/%m") %></td>
+                <td><%= e.name %></td>
+                <td><%= e.amount || "—" %></td>
+                <td><%= e.value.zero? ? "sin costo" : money.(e.value) %></td>
+                <td><%= e.why %></td>
+                <td><%= e.who || "—" %></td>
+                <td>
+                  <% if e.merma && admin? %>
+                    <%= form_with url: clasificar_merma_path(e.merma), method: :post, local: true do %>
+                      <%= hidden_field_tag :periodo, @real.period, id: nil %>
+                      <%= hidden_field_tag :fecha, @real.date.iso8601, id: nil %>
+                      <%= select_tag :verdict, options_for_select(Merma::VERDICTS.invert, e.verdict), id: "verdict_#{e.merma.id}",
+                            class: "merma-verdict", "aria-label": "Qué fue: #{e.name}", onchange: "this.form.requestSubmit()" %>
+                    <% end %>
+                  <% else %>
+                    <%= Merma::VERDICTS[e.verdict] %>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  <% end %>
+</section>

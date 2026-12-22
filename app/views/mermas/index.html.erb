@@ -1,4 +1,5 @@
 <% content_for :title, "Merma · Endémico" %>
+<% money = ->(v) { "#{'−' if v.negative?}$#{number_with_delimiter(v.abs.round)}" } %>
 
 <div class="pos">
   <%= render "shared/header", heading: "Merma", active: :merma, zone: (backoffice? ? :backoffice : :frontoffice) %>
@@ -6,54 +7,9 @@
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
-  <div class="pruebas-wrap">
-    <%= render "preparados" if @prepared_products.any? %>
-    <%= render "pan_dulce" if @pan_dulce.any? %>
-    <%= render "devoluciones" if @returnable.any? %>
-    <% if admin? %>
-      <%= render "resumen" %>
-      <%= render "registrar" %>
-    <% else %>
-      <%= render "registrar" %>
-      <%= render "resumen" %>
-    <% end %>
-
-    <% @ingredients.values.flatten.each do |ing| %>
-      <dialog id="merma-dialog-<%= ing.id %>" class="cmz cname-dialog">
-        <%= form_with url: merma_path, method: :post, local: true, class: "cmz-form cname-form" do %>
-          <input type="hidden" name="ingredient_id" value="<%= ing.id %>">
-          <header class="cmz-head">
-            <h2 class="cmz-title">Merma de <%= ing.name %></h2>
-            <button type="button" class="cmz-close" onclick="document.getElementById('merma-dialog-<%= ing.id %>').close()" aria-label="Cerrar">×</button>
-          </header>
-          <div class="cmz-body cname-body" style="display:grid; gap:14px;">
-            <div style="font-size:13px; color: var(--ink-mute);">
-              Stock actual: <strong><%= ing.stock.to_f.round(2) %> <%= ing.unit %></strong>.
-            </div>
-            <label class="cname-label">
-              Cantidad merma (<%= ing.unit %>)
-              <input type="number" step="0.001" min="0.001" name="amount" required autofocus
-                     class="cname-input" style="font-size:22px; text-align:right; font-family:Georgia,serif;" placeholder="0">
-            </label>
-            <fieldset class="merma-motives">
-              <legend class="cname-label">¿Por qué es merma?</legend>
-              <div class="alm-chips">
-                <% Merma::MANUAL_MOTIVES.each do |m| %>
-                  <label class="alm-chip merma-motive"><input type="radio" name="motive" value="<%= m %>" required><span><%= m %></span></label>
-                <% end %>
-              </div>
-            </fieldset>
-            <label class="cname-label">
-              Detalle (obligatorio si es "Otro")
-              <textarea name="reason" rows="2" maxlength="200" placeholder="ej. se cayó al piso, se quemó…" class="cname-input" style="font-size:15px; font-family:inherit;"></textarea>
-            </label>
-          </div>
-          <footer class="cmz-foot cname-foot">
-            <button type="submit" class="auth-button cname-submit">Registrar merma</button>
-          </footer>
-        <% end %>
-      </dialog>
-    <% end %>
-
+  <div class="mm">
+    <%= render "registrar" %>
+    <%= render "pendientes" if @pending_returns.any? %>
+    <%= render "periodo", money: money %>
   </div>
 </div>

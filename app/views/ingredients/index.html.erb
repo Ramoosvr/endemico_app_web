@@ -9,7 +9,7 @@
   <% v = @valuation %>
   <% money = ->(x) { "$" + number_with_delimiter(format("%.2f", x.abs)) } %>
   <% loaded_label = v.loaded_at && "#{v.loaded_at.day} #{%w[ene feb mar abr may jun jul ago sep oct nov dic][v.loaded_at.month - 1]}, #{v.loaded_at.strftime("%-I:%M %p")}" %>
-  <section class="corte-metrics">
+  <section class="corte-metrics corte-metrics--stock">
     <div class="corte-metric corte-metric--primary">
       <span class="corte-metric-label">valor en stock (tiempo real)</span>
       <strong class="corte-metric-value"><%= money.(v.current) %></strong>
@@ -22,6 +22,11 @@
       <span class="corte-metric-label">consumido a costo</span>
       <strong class="corte-metric-value"><%= money.(v.sales) %></strong>
     </div>
+    <%= link_to merma_path, class: "corte-metric corte-metric--link" do %>
+      <span class="corte-metric-label">merma real · <%= @merma_real.label.downcase %></span>
+      <strong class="corte-metric-value">$<%= number_with_delimiter(@merma_real.real.round) %></strong>
+      <% if @merma_real.share %><span class="corte-metric-label"><%= @merma_real.share %>% de lo vendido</span><% end %>
+    <% end %>
     <div class="corte-metric">
       <span class="corte-metric-label">debajo del mínimo</span>
       <strong class="corte-metric-value"><%= @below_min_count %></strong>
@@ -30,7 +35,6 @@
   <% if v.loaded_at %>
     <p class="stock-valuation-note">
       Desde la carga inicial, a costo:
-      merma <%= money.(v.merma) %> ·
       conteos <%= v.adjustments.negative? ? "−" : "+" %><%= money.(v.adjustments) %> ·
       llegó producto +<%= money.(v.entries) %>
       <% if v.unrecorded.abs >= 1 %>

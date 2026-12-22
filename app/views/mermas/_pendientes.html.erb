@@ -1,0 +1,24 @@
+<%# Mercancía que un proveedor se llevó y todavía nos debe. %>
+<section class="mm-card">
+  <h2>Nos deben los proveedores</h2>
+  <ul class="mm-pending">
+    <% @pending_returns.each do |r| %>
+      <li>
+        <div>
+          <strong><%= r.label %> · <%= r.supplier %></strong>
+          <small>$<%= number_with_delimiter(r.value.round) %> · se lo llevó <%= r.handed_to %> el <%= r.created_at.in_time_zone.strftime("%d/%m") %></small>
+        </div>
+        <div class="dev-actions">
+          <% SupplierReturn::RESOLUTIONS.each do |how, text| %>
+            <%= button_to text, resolver_devolucion_proveedor_path(r), params: { how: how }, class: "insumo-btn",
+                  data: { turbo_confirm: "¿#{text}? #{r.label} de #{r.supplier}." } %>
+          <% end %>
+          <% if admin? %>
+            <%= button_to "Anular", anular_devolucion_proveedor_path(r), class: "insumo-btn",
+                  data: { turbo_confirm: "¿Anular la devolución? #{r.label} regresa al stock." } %>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+</section>

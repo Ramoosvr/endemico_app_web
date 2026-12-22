@@ -1,0 +1,12 @@
+<%# items: [[valor, texto, detalle, deshabilitado], …] %>
+<fieldset class="mm-field">
+  <legend class="mm-label"><%= label %></legend>
+  <div class="prov-method-options">
+    <% items.each_with_index do |(value, text, hint, disabled), i| %>
+      <label class="prov-method-option">
+        <%= radio_button_tag name, value, local_assigns[:first] && i.zero?, required: true, disabled: disabled, id: nil %>
+        <%= text %><% if hint %> <small class="prod-stock"><%= hint %></small><% end %>
+      </label>
+    <% end %>
+  </div>
+</fieldset>
