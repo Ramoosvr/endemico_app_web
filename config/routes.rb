@@ -89,6 +89,7 @@ Rails.application.routes.draw do
 
   get  "merma" => "mermas#index",  as: :merma
   post "merma" => "mermas#create"
+  post "merma/:id/clasificar" => "mermas#verdict", as: :clasificar_merma
   post "merma/preparados" => "mermas#preparados", as: :merma_preparados
   post "merma/devoluciones" => "supplier_returns#create", as: :devoluciones_proveedor
   post "merma/devoluciones/:id/resolver" => "supplier_returns#resolve", as: :resolver_devolucion_proveedor
