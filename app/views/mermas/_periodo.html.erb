@@ -1,4 +1,4 @@
-<%# Merma real del día, la semana o el mes, con su desglose. %>
+<%# Merma del día, la semana o el mes: un renglón por tema, que se abre para ver el desglose. %>
 <% link = ->(period, date) { merma_path(periodo: period, fecha: date.iso8601, anchor: "merma-real") } %>
 <section class="mm-card" id="merma-real">
   <div class="mm-bar">
@@ -19,121 +19,136 @@
     </div>
   </div>
 
-  <div class="mm-totals">
-    <div class="mm-total">
+  <details class="mm-sec mm-sec--main" name="merma">
+    <summary>
+      <span>Se tiró<small>Caducó o se desperdició<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></small></span>
       <strong><%= money.(@real.real) %></strong>
-      <span>se tiró<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></span>
-      <small>Merma real: se tiró, caducó o se desperdició.</small>
-    </div>
-    <div class="mm-total">
-      <strong><%= money.(@real.over_use.total) %></strong>
-      <span>se usó de más</span>
-      <small>No se tiró: se sirvió más de lo que pide la receta.</small>
-    </div>
-  </div>
-
-  <div class="mm-cols<%= " mm-cols--one" if @real.parts.empty? %>">
-    <div>
-      <h3>Qué se tiró</h3>
-      <% peak = @real.by_product.map { |_, v, _| v }.max.to_d %>
-      <% if @real.by_product.any? %>
-        <div class="mm-rows">
-          <% top, rest = @real.by_product.first(MermaReal::TOP), @real.by_product.drop(MermaReal::TOP) %>
-          <% top.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
-          <% if rest.any? %>
-            <details class="mm-rest">
-              <summary><span>Otros <%= rest.size %></span><%= render "barra", value: rest.sum { |_, v, _| v }, peak: peak %><strong><%= money.(rest.sum { |_, v, _| v }) %></strong></summary>
-              <% rest.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
-            </details>
+    </summary>
+    <div class="mm-sec-body">
+      <div class="mm-cols<%= " mm-cols--one" if @real.parts.empty? %>">
+        <div>
+          <h3>Qué se tiró</h3>
+          <% peak = @real.by_product.map { |_, v, _| v }.max.to_d %>
+          <% if @real.by_product.any? %>
+            <div class="mm-rows">
+              <% top, rest = @real.by_product.first(MermaReal::TOP), @real.by_product.drop(MermaReal::TOP) %>
+              <% top.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
+              <% if rest.any? %>
+                <details class="mm-rest">
+                  <summary><span>Otros <%= rest.size %></span><%= render "barra", value: rest.sum { |_, v, _| v }, peak: peak %><strong><%= money.(rest.sum { |_, v, _| v }) %></strong></summary>
+                  <% rest.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: peak, money: money %><% end %>
+                </details>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="mm-empty">No se ha registrado merma real aquí.</p>
           <% end %>
         </div>
-      <% else %>
-        <p class="mm-empty">No se ha registrado merma real aquí.</p>
-      <% end %>
-    </div>
 
-    <% if @real.parts.any? %>
-      <div>
-        <h3><%= @real.period == "mes" ? "Por semana" : "Por día" %></h3>
-        <% part_peak = @real.parts.map(&:value).max.to_d %>
-        <div class="mm-rows">
-          <% @real.parts.reverse_each do |p| %>
-            <%= link_to link.(p.period, p.date), class: "mm-part" do %>
-              <span><%= p.label %></span>
-              <%= render "barra", value: p.value, peak: part_peak %>
-              <strong><%= money.(p.value) %></strong>
-            <% end %>
-          <% end %>
-        </div>
+        <% if @real.parts.any? %>
+          <div>
+            <h3><%= @real.period == "mes" ? "Por semana" : "Por día" %></h3>
+            <% part_peak = @real.parts.map(&:value).max.to_d %>
+            <div class="mm-rows">
+              <% @real.parts.reverse_each do |p| %>
+                <%= link_to link.(p.period, p.date), class: "mm-part" do %>
+                  <span><%= p.label %></span>
+                  <%= render "barra", value: p.value, peak: part_peak %>
+                  <strong><%= money.(p.value) %></strong>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
       </div>
-    <% end %>
-  </div>
-
+    </div>
+  </details>
   <% if @real.over_use.rows.any? %>
-    <h3 class="mm-sub">Qué se usó de más</h3>
-    <div class="mm-rows mm-over">
-      <% @real.over_use.rows.each do |r| %><%= render "de_mas", r: r, money: money %><% end %>
-    </div>
-    <p class="mm-note">Es un promedio entre un conteo y el siguiente. Si al medir la receta no llena el vaso, hay que corregir la receta.</p>
-  <% end %>
-
-  <% if @bread.any? %>
-    <h3 class="mm-sub">Pan dulce por tipo</h3>
-    <div class="mm-scroll">
-      <table class="mm-bread">
-        <thead><tr><th>Pan</th><th>Llegó</th><th>Se vendió</th><th>Se tiró</th></tr></thead>
-        <tbody>
-          <% @bread.each do |r| %>
-            <tr><td><%= r.name %></td><td><%= r.arrived %></td><td><%= r.sold %></td><td class="<%= 'mm-bread-bad' if r.thrown > r.sold %>"><%= r.thrown %></td></tr>
-          <% end %>
-        </tbody>
-        <tfoot><tr><td>Total</td><td><%= @bread.sum(&:arrived) %></td><td><%= @bread.sum(&:sold) %></td><td><%= @bread.sum(&:thrown) %></td></tr></tfoot>
-      </table>
-    </div>
-  <% end %>
-
-  <% if @real.missing.any? %>
-    <details class="mm-log">
-      <summary>Faltó al contar: <%= money.(@real.missing_total) %> (no suma en la merma)</summary>
-      <p class="mm-note">Al contar había menos de lo que decía el sistema. Nadie registró que se tirara: puede ser que se usó sin anotarlo o que se contó mal.</p>
-      <div class="mm-rows">
-        <% missing_peak = @real.missing.map { |_, v, _| v }.max.to_d %>
-        <% @real.missing.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: missing_peak, money: money %><% end %>
+    <details class="mm-sec" name="merma">
+      <summary>
+        <span>Se usó de más<small>Se sirvió más de lo que pide la receta</small></span>
+        <strong><%= money.(@real.over_use.total) %></strong>
+      </summary>
+      <div class="mm-sec-body">
+        <div class="mm-rows mm-over">
+          <% @real.over_use.rows.each do |r| %><%= render "de_mas", r: r, money: money %><% end %>
+        </div>
+        <p class="mm-note">Es un promedio entre un conteo y el siguiente. Si al medir la receta no llena el vaso, hay que corregir la receta.</p>
       </div>
     </details>
   <% end %>
-
+  <% if @real.missing.any? %>
+    <details class="mm-sec" name="merma">
+      <summary>
+        <span>Faltó al contar<small>No se sabe por qué; no suma en la merma</small></span>
+        <strong><%= money.(@real.missing_total) %></strong>
+      </summary>
+      <div class="mm-sec-body">
+        <p class="mm-note">Al contar había menos de lo que decía el sistema. Nadie registró que se tirara: puede ser que se usó sin anotarlo o que se contó mal.</p>
+        <div class="mm-rows">
+          <% missing_peak = @real.missing.map { |_, v, _| v }.max.to_d %>
+          <% @real.missing.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: missing_peak, money: money %><% end %>
+        </div>
+      </div>
+    </details>
+  <% end %>
+  <% if @bread.any? %>
+    <details class="mm-sec" name="merma">
+      <summary>
+        <span>Pan dulce<small>De los que llegaron, se vendieron <%= @bread.sum(&:sold) %> y se tiraron <%= @bread.sum(&:thrown) %></small></span>
+        <strong><%= @bread.sum(&:arrived) %></strong>
+      </summary>
+      <div class="mm-sec-body">
+        <div class="mm-scroll">
+          <table class="mm-bread">
+            <thead><tr><th>Pan</th><th>Llegó</th><th>Se vendió</th><th>Se tiró</th></tr></thead>
+            <tbody>
+              <% @bread.each do |r| %>
+                <tr><td><%= r.name %></td><td><%= r.arrived %></td><td><%= r.sold %></td><td class="<%= 'mm-bread-bad' if r.thrown > r.sold %>"><%= r.thrown %></td></tr>
+              <% end %>
+            </tbody>
+            <tfoot><tr><td>Total</td><td><%= @bread.sum(&:arrived) %></td><td><%= @bread.sum(&:sold) %></td><td><%= @bread.sum(&:thrown) %></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </details>
+  <% end %>
   <% if @real.entries.any? %>
-    <details class="mm-log"<%= " open" if flash[:registro] %>>
-      <summary>Ver todo lo registrado (<%= @real.entries.size %>)</summary>
-      <div class="mm-scroll">
-        <table class="pruebas-table">
-          <thead><tr><th>Fecha</th><th>Qué</th><th>Cantidad</th><th>Valor</th><th>Motivo</th><th>Quién</th><th>Qué fue</th></tr></thead>
-          <tbody>
-            <% @real.entries.each do |e| %>
-              <tr>
-                <td><%= e.day.strftime("%d/%m") %></td>
-                <td><%= e.name %></td>
-                <td><%= e.amount || "—" %></td>
-                <td><%= e.value.zero? ? "sin costo" : money.(e.value) %></td>
-                <td><%= e.why %></td>
-                <td><%= e.who || "—" %></td>
-                <td>
-                  <% if e.merma && admin? %>
-                    <%= form_with url: clasificar_merma_path(e.merma), method: :post, local: true do %>
-                      <%= hidden_field_tag :periodo, @real.period, id: nil %>
-                      <%= hidden_field_tag :fecha, @real.date.iso8601, id: nil %>
-                      <%= select_tag :verdict, options_for_select(Merma::VERDICTS.invert, e.verdict), id: "verdict_#{e.merma.id}",
-                            class: "merma-verdict", "aria-label": "Qué fue: #{e.name}", onchange: "this.form.requestSubmit()" %>
+    <details class="mm-sec" name="merma"<%= " open" if flash[:registro] %>>
+      <summary>
+        <span>Todo lo registrado<small>Cada merma con su motivo y quién la anotó</small></span>
+        <strong><%= @real.entries.size %></strong>
+      </summary>
+      <div class="mm-sec-body">
+        <div class="mm-scroll">
+          <table class="pruebas-table">
+            <thead><tr><th>Fecha</th><th>Qué</th><th>Cantidad</th><th>Valor</th><th>Motivo</th><th>Quién</th><th>Qué fue</th></tr></thead>
+            <tbody>
+              <% @real.entries.each do |e| %>
+                <tr>
+                  <td><%= e.day.strftime("%d/%m") %></td>
+                  <td><%= e.name %></td>
+                  <td><%= e.amount || "—" %></td>
+                  <td><%= e.value.zero? ? "sin costo" : money.(e.value) %></td>
+                  <td><%= e.why %></td>
+                  <td><%= e.who || "—" %></td>
+                  <td>
+                    <% if e.merma && admin? %>
+                      <%= form_with url: clasificar_merma_path(e.merma), method: :post, local: true do %>
+                        <%= hidden_field_tag :periodo, @real.period, id: nil %>
+                        <%= hidden_field_tag :fecha, @real.date.iso8601, id: nil %>
+                        <%= select_tag :verdict, options_for_select(Merma::VERDICTS.invert, e.verdict), id: "verdict_#{e.merma.id}",
+                              class: "merma-verdict", "aria-label": "Qué fue: #{e.name}", onchange: "this.form.requestSubmit()" %>
+                      <% end %>
+                    <% else %>
+                      <%= Merma::VERDICTS[e.verdict] %>
                     <% end %>
-                  <% else %>
-                    <%= Merma::VERDICTS[e.verdict] %>
-                  <% end %>
-                </td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
       </div>
     </details>
   <% end %>

@@ -7165,10 +7165,19 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .mm-nav a, .mm-nav span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 26px; line-height: 1; color: var(--terracotta); text-decoration: none; }
 .mm-nav a:hover { background: var(--cream-soft); }
 .mm-nav span { color: var(--ink-mute); opacity: .35; }
-.mm-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 22px 0 24px; }
-.mm-total strong { font-family: Georgia, serif; font-weight: 500; font-size: 52px; line-height: 1; color: var(--terracotta); font-variant-numeric: tabular-nums; }
-.mm-total span { font-size: 16px; color: var(--ink-soft); }
-.mm-totals { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 36px; align-items: start; }
+.mm-sec { border-top: 1px solid rgba(43, 26, 16, .1); }
+.mm-bar + .mm-sec { margin-top: 16px; }
+.mm-sec > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: 14px; min-height: 68px; padding: 8px 0; list-style: none; cursor: pointer; }
+.mm-sec > summary::-webkit-details-marker { display: none; }
+.mm-sec > summary::after { content: ""; width: 9px; height: 9px; border: solid var(--ink-mute); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .18s ease-out; }
+.mm-sec[open] > summary::after { transform: rotate(45deg); }
+.mm-sec > summary > span { font-size: 17px; font-weight: 600; color: var(--coffee); }
+.mm-sec > summary small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--ink-soft); }
+.mm-sec > summary > strong { font-family: Georgia, serif; font-weight: 500; font-size: 24px; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.mm-sec--main > summary > strong { font-size: 40px; line-height: 1; color: var(--terracotta); }
+.mm-sec-body { padding: 6px 0 26px; }
+.mm-sec-body > .mm-note:first-child { margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) { .mm-sec > summary::after { transition: none; } }
 .mm-over summary { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 68px; }
 .mm-over-qty { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .mm-over-qty b { font-weight: 600; color: var(--terracotta-dark); }
@@ -7185,8 +7194,6 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .mm-rows li { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--ink-soft); }
 .mm-rows li small { display: block; color: var(--ink-mute); font-size: 13px; }
 .mm-rows li strong { font-weight: 500; font-variant-numeric: tabular-nums; }
-.mm-total small { width: 100%; font-size: 15px; color: var(--ink-soft); }
-.mm-card h3.mm-sub { margin-top: 28px; }
 .mm-bread { width: 100%; max-width: 560px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 .mm-bread th { padding: 8px 0; font-size: 14px; font-weight: 500; color: var(--ink-soft); text-align: right; }
 .mm-bread td { padding: 11px 0; border-top: 1px solid rgba(43, 26, 16, .07); text-align: right; }
@@ -7195,8 +7202,6 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .mm-bread .mm-bread-bad { color: var(--terracotta-dark); }
 .mm-note { margin: 20px 0 0; font-size: 14px; color: var(--ink-soft); }
 .mm-empty { margin: 0; padding: 12px 0; font-size: 15px; color: var(--ink-mute); }
-.mm-log { margin-top: 14px; }
-.mm-log > summary { cursor: pointer; padding: 12px 0; font-size: 14px; color: var(--ink-mute); }
 .mm-scroll { overflow-x: auto; }
 .merma-verdict { font: inherit; font-size: 14px; min-height: 44px; max-width: 170px; }
 .mm-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -7229,8 +7234,6 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 
 @media (max-width: 860px) {
   .mm-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .mm-totals { grid-template-columns: minmax(0, 1fr); }
-  .mm-totals .mm-total + .mm-total { margin-top: 0; }
   .mm-over summary { grid-template-columns: minmax(0, 1fr) 68px; gap: 2px 14px; padding: 8px 0; }
   .mm-over-qty { grid-row: 2; font-size: 14px; }
 }
@@ -7240,7 +7243,6 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
   .mm-bar .tmp-periods { display: flex; width: 100%; }
   .mm-bar .tmp-period { flex: 1; justify-content: center; }
   .mm-nav { width: 100%; justify-content: space-between; }
-  .mm-total strong { font-size: 44px; }
 }
 /* Stock: resumen de arriba (tres tarjetas y la cuenta plegada). */
 .st-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
