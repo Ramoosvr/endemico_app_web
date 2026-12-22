@@ -18,17 +18,22 @@ class Merma < ApplicationRecord
   COUNT_REASONS = { "Caducó o se echó a perder" => "Caducado", "No sé" => "No se sabe",
                     "Se contó mal antes" => "Diferencia de conteo" }.freeze
 
-  # Qué fue de verdad (Diego, 22 dic). Sin elegir, sale del motivo; un admin lo
-  # puede cambiar en la lista de Merma.
-  VERDICTS = { "real" => "Merma real", "sin_explicar" => "Sin explicación",
+  # Qué fue de verdad (Diego, 22 dic). Real = se tiró, caducó o se desperdició, y
+  # alguien lo registró en ese momento. Lo que sale de un conteo solo faltó: el
+  # motivo se elige después y no prueba que se tirara. Un admin lo puede cambiar.
+  VERDICTS = { "real" => "Merma real", "sin_explicar" => "Faltó al contar",
                "registro" => "Error de registro", "cortesia" => "Cortesía o devolución" }.freeze
   MOTIVE_VERDICTS = { "Diferencia de conteo" => "registro", "No era merma" => "registro",
                       "Regalado sin cobrar" => "cortesia", "Devolución ya preparada" => "cortesia",
-                      "No se sabe" => "sin_explicar", "Sin motivo" => "sin_explicar", "Otro" => "sin_explicar" }.freeze
+                      "No se sabe" => "sin_explicar", "Sin motivo" => "sin_explicar" }.freeze
   belongs_to :verdict_by, class_name: "User", optional: true
   validates :verdict, inclusion: { in: VERDICTS.keys }, allow_nil: true
 
-  def verdict_key = verdict || MOTIVE_VERDICTS.fetch(motive, "real")
+  def verdict_key
+    verdict || MOTIVE_VERDICTS.fetch(motive) { from_count? ? "sin_explicar" : "real" }
+  end
+
+  def from_count? = reason.to_s.start_with?(StockCount::NOTE_PREFIX)
 
   before_validation -> { self.motive = self.class.infer_motive(reason) if motive.blank? }
   validates :motive, inclusion: { in: MOTIVES }
