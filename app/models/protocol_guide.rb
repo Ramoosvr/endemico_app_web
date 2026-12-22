@@ -48,7 +48,7 @@ class ProtocolGuide
             { say: "¿Te gustaría acompañarlo con algo?" },
             { say: "Tenemos pan dulce: concha, oreja, strudel, chocolatín o muffin.", note: "$60" },
             { say: "Un rol de canela con tu moka es la mejor combinación.", note: "$95" },
-            { say: "Si vienes con hambre, el sándwich está riquísimo: en baguette, bagel o masa madre.", note: "$135" },
+            { say: "Si vienes con hambre, el sándwich está riquísimo: en bagel o en pan de masa madre.", note: "$135" },
             { say: "También hay pie de guayaba, queso o plátano, y pan de plátano.", note: "$95 · $65" },
             { tip: "Si en el POS sale «agotado», no lo ofrezcas: recomienda otro." }
           ]
