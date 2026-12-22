@@ -1,0 +1,38 @@
+<%# Tres datos arriba de Stock; la cuenta completa queda plegada. %>
+<% money = ->(x) { "$#{number_with_delimiter(x.abs.round)}" } %>
+<div class="st-top">
+  <div class="st-card st-card--main">
+    <span class="st-label">Valor en stock</span>
+    <strong class="st-value"><%= "−" if v.current.negative? %><%= money.(v.current) %></strong>
+    <span class="st-sub">Lo que hay hoy, a costo</span>
+    <%= link_to "Costo por lote", lotes_path, class: "st-more" %>
+  </div>
+  <%= render "por_comprar", ingredients: ingredients %>
+  <%= link_to merma_path, class: "st-card" do %>
+    <span class="st-label">Merma real de <%= merma.label.downcase.split.first %></span>
+    <strong class="st-value"><%= money.(merma.real) %></strong>
+    <span class="st-sub"><%= merma.share ? "#{merma.share}% de lo vendido" : "Sin ventas en el mes" %></span>
+    <span class="st-more">Ver merma</span>
+  <% end %>
+</div>
+
+<% if v.loaded_at %>
+  <%
+    rows = [
+      [ "Inventario inicial", v.initial ],
+      [ "Llegó producto", v.entries ],
+      [ "Usado en ventas", -v.sales ],
+      [ "Conteos, merma y otros cambios", v.adjustments - v.merma + v.unrecorded ]
+    ]
+  %>
+  <details class="st-detail">
+    <summary>De dónde sale el valor en stock</summary>
+    <dl>
+      <% rows.each_with_index do |(label, value), i| %>
+        <div><dt><%= label %></dt><dd><%= value.negative? ? "−" : ("+" if i.positive?) %><%= money.(value) %></dd></div>
+      <% end %>
+      <div class="st-detail-total"><dt>Valor en stock hoy</dt><dd><%= money.(v.current) %></dd></div>
+    </dl>
+    <p>Desde el <%= v.loaded_at.day %> de <%= MermaReal::MONTHS[v.loaded_at.month - 1].downcase %>, todo al costo de hoy.</p>
+  </details>
+<% end %>

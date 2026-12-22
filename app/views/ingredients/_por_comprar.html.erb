@@ -1,4 +1,4 @@
-<%# Small strip on top of Insumos: what needs buying, collapsed by default. %>
+<%# Tarjeta "Por comprar" del resumen de Stock; la lista se abre en una ventana. %>
 <%
   negative = ingredients.select { |i| i.stock.negative? }
   low      = ingredients.select { |i| !i.stock.negative? && i.min_stock.positive? && i.below_min? }
@@ -10,50 +10,61 @@
     [ i, last ] if last.nil? || last <= Time.current - i.renew_every_days.days
   end
 %>
-<% if to_buy.any? || no_price.any? || renew.any? %>
-  <details class="por-comprar">
-    <summary>
-      <strong>Por comprar:</strong>
-      <% parts = [] %>
-      <% parts << "#{renew.size} por renovar" if renew.any? %>
-      <% parts << "#{low.size} bajo el mínimo" if low.any? %>
-      <% parts << "#{negative.size} en negativo" if negative.any? %>
-      <% parts << "#{no_price.size} sin precio en Matriz" if no_price.any? %>
-      <%= parts.join(" · ") %>
-      <span class="por-comprar-ver">ver lista</span>
-    </summary>
-    <% if renew.any? %>
-      <table class="por-comprar-table">
-        <thead><tr><th>Renovar</th><th>Stock</th><th>Llegó por última vez</th><th>Dónde comprar</th></tr></thead>
-        <tbody>
-          <% renew.each do |i, last| %>
-            <tr>
-              <td><%= link_to i.name, edit_ingredient_path(i) %></td>
-              <td><%= number_with_delimiter(i.stock.to_f.round(2)) %> <%= i.unit %></td>
-              <td class="por-comprar-neg"><%= last ? "hace #{((Time.current - last) / 1.day).floor} días (renovar cada #{i.renew_every_days})" : "sin entradas registradas" %></td>
-              <td><%= i.supplier.presence || "—" %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    <% end %>
-    <% if to_buy.any? %>
-      <table class="por-comprar-table">
-        <thead><tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Dónde comprar</th></tr></thead>
-        <tbody>
-          <% to_buy.each do |i| %>
-            <tr>
-              <td><%= link_to i.name, edit_ingredient_path(i) %></td>
-              <td class="<%= 'por-comprar-neg' if i.stock.negative? %>"><%= number_with_delimiter(i.stock.to_f.round(2)) %> <%= i.unit %></td>
-              <td><%= i.min_stock.positive? ? "#{number_with_delimiter(i.min_stock.to_f)} #{i.unit}" : "—" %></td>
-              <td><%= i.supplier.presence || "—" %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    <% end %>
-    <% if no_price.any? %>
-      <p class="por-comprar-nota">Sin precio en Matriz: <%= no_price.map(&:name).join(", ") %>.</p>
-    <% end %>
-  </details>
+<%
+  qty = ->(x) { number_with_delimiter(x.to_f.round(2).to_s.delete_suffix(".0")) }
+  parts = []
+  parts << "#{renew.size} por renovar" if renew.any?
+  parts << "#{negative.size} en negativo" if negative.any?
+  parts << "#{no_price.size} sin precio en Matriz" if no_price.any?
+  any = to_buy.any? || parts.any?
+%>
+<button type="button" class="st-card" <%= "disabled" unless any %> onclick="document.getElementById('por-comprar').showModal()">
+  <span class="st-label">Por comprar</span>
+  <strong class="st-value"><%= to_buy.size %> <small><%= to_buy.one? ? "insumo" : "insumos" %></small></strong>
+  <span class="st-sub"><%= parts.any? ? parts.join(" · ") : (any ? "En su mínimo o abajo" : "Todo arriba del mínimo") %></span>
+  <% if any %><span class="st-more">Ver lista</span><% end %>
+</button>
+
+<% if any %>
+  <dialog id="por-comprar" class="cmz mm-dialog st-dialog" aria-labelledby="por-comprar-title">
+    <header class="cmz-head">
+      <h2 class="cmz-title" id="por-comprar-title">Por comprar</h2>
+      <button type="button" class="cmz-close" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button>
+    </header>
+    <div class="cmz-body">
+      <% if renew.any? %>
+        <table class="por-comprar-table">
+          <thead><tr><th>Renovar</th><th>Stock</th><th>Llegó por última vez</th><th>Dónde comprar</th></tr></thead>
+          <tbody>
+            <% renew.each do |i, last| %>
+              <tr>
+                <td><%= link_to i.name, edit_ingredient_path(i) %></td>
+                <td><%= qty.(i.stock) %> <%= i.unit %></td>
+                <td class="por-comprar-neg"><%= last ? "hace #{((Time.current - last) / 1.day).floor} días (renovar cada #{i.renew_every_days})" : "sin entradas registradas" %></td>
+                <td><%= i.supplier.presence || "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+      <% if to_buy.any? %>
+        <table class="por-comprar-table">
+          <thead><tr><th>Insumo</th><th>Stock</th><th>Mínimo</th><th>Dónde comprar</th></tr></thead>
+          <tbody>
+            <% to_buy.each do |i| %>
+              <tr>
+                <td><%= link_to i.name, edit_ingredient_path(i) %></td>
+                <td class="<%= 'por-comprar-neg' if i.stock.negative? %>"><%= qty.(i.stock) %> <%= i.unit %></td>
+                <td><%= i.min_stock.positive? ? "#{qty.(i.min_stock)} #{i.unit}" : "—" %></td>
+                <td><%= i.supplier.presence || "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+      <% if no_price.any? %>
+        <p class="por-comprar-nota">Sin precio en Matriz: <%= no_price.map(&:name).join(", ") %>.</p>
+      <% end %>
+    </div>
+  </dialog>
 <% end %>
