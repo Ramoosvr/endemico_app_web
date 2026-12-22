@@ -10,7 +10,7 @@ class MermaReal
   TOP = 6
 
   # Un renglón: una merma, un sándwich preparado que no se vendió o una corrección.
-  Entry = Struct.new(:day, :group, :name, :amount, :quantity, :value, :why, :who, :verdict, :merma, keyword_init: true) do
+  Entry = Struct.new(:day, :group, :name, :amount, :quantity, :value, :why, :who, :verdict, :merma, :ingredient_id, keyword_init: true) do
     def real? = verdict == "real"
   end
   # Una parte del periodo (un día de la semana, una semana del mes).
@@ -36,8 +36,12 @@ class MermaReal
   # [[producto, pesos, renglones], …] de mayor a menor.
   def by_product = @by_product ||= grouped(real_entries)
 
-  # Lo que faltó al contar y nadie tiró: se sirvió de más, no se anotó o se contó mal.
-  def missing = @missing ||= grouped(entries.select { |e| e.verdict == "sin_explicar" })
+  # Lo que no se tiró, pero salió más de lo que pide la receta.
+  def over_use = @over_use ||= OverUse.new(first..last)
+
+  # Lo que faltó al contar y las recetas no explican: no se anotó o se contó mal.
+  def missing = @missing ||= grouped(entries.select { |e| e.verdict == "sin_explicar" && !used_more?(e) })
+  def missing_total = missing.sum(0.to_d) { |_, v, _| v }
 
   # Las semanas del mes o los días de la semana, sin lo que todavía no llega.
   def parts
@@ -81,6 +85,11 @@ class MermaReal
 
   private
 
+  # Ya está en "se usó de más": no se repite en lo que faltó.
+  def used_more?(entry)
+    entry.merma ? over_use.merma_ids.include?(entry.merma.id) : over_use.explains?(entry.ingredient_id, entry.day)
+  end
+
   # [[producto, pesos, renglones], …] de mayor a menor.
   def grouped(list)
     list.group_by(&:group).map { |name, l| [ name, l.sum(0.to_d, &:value), l ] }.sort_by { |_, v, _| -v }
@@ -109,7 +118,7 @@ class MermaReal
   def correction_entries
     MermaCorrection.where(day: first..last).includes(:ingredient).map do |c|
       Entry.new(day: c.day, group: group_for(c.ingredient), name: c.ingredient.name,
-                amount: (amount_text(c.amount, c.ingredient) if c.amount), quantity: c.amount, value: c.value.to_d, why: c.note, verdict: c.verdict)
+                amount: (amount_text(c.amount, c.ingredient) if c.amount), quantity: c.amount, value: c.value.to_d, why: c.note, verdict: c.verdict, ingredient_id: c.ingredient_id)
     end
   end
 end

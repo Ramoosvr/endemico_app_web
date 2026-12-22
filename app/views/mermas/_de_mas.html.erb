@@ -1,0 +1,23 @@
+<%# Un insumo que se usó de más: receta contra lo real, y cómo va de un conteo al siguiente. %>
+<% n = ->(v) { number_with_delimiter(v.round) } %>
+<details class="mm-row">
+  <summary>
+    <span><%= r.name %></span>
+    <span class="mm-over-qty">receta <%= n.(r.recipe) %>, real <b><%= n.(r.actual) %> <%= r.unit %></b> por <%= r.each %></span>
+    <strong><%= money.(r.value) %></strong>
+  </summary>
+  <ul>
+    <% r.spans.reverse_each do |s| %>
+      <li>
+        <span><%= MermaReal.span(s.from, s.to) %><small><%= s.extra.negative? ? "−" : "+" %><%= n.(s.extra.abs) %> <%= r.unit %> por <%= r.each %></small></span>
+        <strong><%= s.total.negative? ? "sobraron" : "faltaron" %> <%= n.(s.total.abs) %> <%= r.unit %></strong>
+      </li>
+    <% end %>
+    <% if r.swapped.positive? %>
+      <li>
+        <span>Se cobró entera y se sirvió esta<small>No se cuenta como usada de más</small></span>
+        <strong>−<%= n.(r.swapped) %> <%= r.unit %></strong>
+      </li>
+    <% end %>
+  </ul>
+</details>
