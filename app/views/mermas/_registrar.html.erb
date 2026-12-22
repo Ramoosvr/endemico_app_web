@@ -1,6 +1,7 @@
 <%# Un botón por cada cosa que se registra; cada uno abre su ventana. %>
 <nav class="mm-actions" aria-label="Registrar merma">
   <h2>Registrar merma</h2>
+  <p>Pica lo que se tiró, para descontarlo del stock.</p>
   <% if @pan_dulce.any? %><button type="button" onclick="document.getElementById('mm-pan').showModal()">Pan dulce</button><% end %>
   <% if @prepared_products.any? %><button type="button" onclick="document.getElementById('mm-sandwich').showModal()">Sándwich</button><% end %>
   <button type="button" onclick="document.getElementById('mm-insumo').showModal()">Otro insumo</button>

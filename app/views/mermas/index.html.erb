@@ -10,6 +10,7 @@
   <div class="mm">
     <%= render "registrar" %>
     <%= render "pendientes" if @pending_returns.any? %>
+    <h2 class="mm-split">Análisis de merma</h2>
     <%= render "periodo", money: money %>
   </div>
 </div>
