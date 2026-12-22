@@ -7181,6 +7181,14 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .mm-rows li { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--ink-soft); }
 .mm-rows li small { display: block; color: var(--ink-mute); font-size: 13px; }
 .mm-rows li strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.mm-total small { width: 100%; font-size: 15px; color: var(--ink-soft); }
+.mm-card h3.mm-sub { margin-top: 28px; }
+.mm-bread { width: 100%; max-width: 560px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mm-bread th { padding: 8px 0; font-size: 14px; font-weight: 500; color: var(--ink-soft); text-align: right; }
+.mm-bread td { padding: 11px 0; border-top: 1px solid rgba(43, 26, 16, .07); text-align: right; }
+.mm-bread th:first-child, .mm-bread td:first-child { text-align: left; }
+.mm-bread tfoot td, .mm-bread .mm-bread-bad { font-weight: 600; }
+.mm-bread .mm-bread-bad { color: var(--terracotta-dark); }
 .mm-note { margin: 20px 0 0; font-size: 14px; color: var(--ink-soft); }
 .mm-empty { margin: 0; padding: 12px 0; font-size: 15px; color: var(--ink-mute); }
 .mm-log { margin-top: 14px; }

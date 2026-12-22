@@ -3,6 +3,7 @@ class MermasController < ApplicationController
 
   def index
     @real = MermaReal.new(period: params[:periodo], date: parse_date(params[:fecha]))
+    @bread = BreadSales.new(@real).rows
     @prepared_products = Product.where(active: true, batch_production: true).order(:name).to_a
     @ingredients = Ingredient.active.order(:name).to_a
     # Pan dulce: lo que se renueva cada N días.

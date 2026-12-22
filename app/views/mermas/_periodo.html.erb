@@ -22,11 +22,12 @@
   <div class="mm-total">
     <strong><%= money.(@real.real) %></strong>
     <span>merma real<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></span>
+    <small>Lo que se tiró, caducó o se desperdició.</small>
   </div>
 
   <div class="mm-cols<%= " mm-cols--one" if @real.parts.empty? %>">
     <div>
-      <h3>Qué se perdió</h3>
+      <h3>Qué se tiró</h3>
       <% peak = @real.by_product.map { |_, v, _| v }.max.to_d %>
       <% if @real.by_product.any? %>
         <div class="mm-rows">
@@ -61,8 +62,30 @@
     <% end %>
   </div>
 
-  <% if (unexplained = @real.total("sin_explicar")).positive? %>
-    <p class="mm-note">Aparte, faltan <strong><%= money.(unexplained) %></strong> sin explicación. No están sumados aquí.</p>
+  <% if @bread.any? %>
+    <h3 class="mm-sub">Pan dulce por tipo</h3>
+    <div class="mm-scroll">
+      <table class="mm-bread">
+        <thead><tr><th>Pan</th><th>Llegó</th><th>Se vendió</th><th>Se tiró</th></tr></thead>
+        <tbody>
+          <% @bread.each do |r| %>
+            <tr><td><%= r.name %></td><td><%= r.arrived %></td><td><%= r.sold %></td><td class="<%= 'mm-bread-bad' if r.thrown > r.sold %>"><%= r.thrown %></td></tr>
+          <% end %>
+        </tbody>
+        <tfoot><tr><td>Total</td><td><%= @bread.sum(&:arrived) %></td><td><%= @bread.sum(&:sold) %></td><td><%= @bread.sum(&:thrown) %></td></tr></tfoot>
+      </table>
+    </div>
+  <% end %>
+
+  <% if @real.missing.any? %>
+    <details class="mm-log">
+      <summary>Faltó al contar: <%= money.(@real.total("sin_explicar")) %> (no suma en la merma)</summary>
+      <p class="mm-note">Al contar había menos de lo que decía el sistema. Nadie registró que se tirara: puede ser que se sirvió de más, se usó sin anotarlo o se contó mal.</p>
+      <div class="mm-rows">
+        <% missing_peak = @real.missing.map { |_, v, _| v }.max.to_d %>
+        <% @real.missing.each do |name, value, list| %><%= render "producto", name: name, value: value, list: list, peak: missing_peak, money: money %><% end %>
+      </div>
+    </details>
   <% end %>
 
   <% if @real.entries.any? %>

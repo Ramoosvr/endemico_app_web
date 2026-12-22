@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_220000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -295,6 +295,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_210000) do
     t.string "note", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "verdict", default: "real", null: false
+    t.decimal "amount", precision: 12, scale: 3
     t.index ["day"], name: "index_merma_corrections_on_day"
     t.index ["ingredient_id"], name: "index_merma_corrections_on_ingredient_id"
   end
