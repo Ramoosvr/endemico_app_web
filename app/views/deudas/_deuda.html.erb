@@ -14,7 +14,7 @@
       </small>
     </div>
     <strong class="gan-neg deuda-total"><%= money.call(d[:total]) %></strong>
-    <%= link_to "Registrar pago", proveedores_path(supplier: d[:supplier], entrada_ids: ids, ticket_ids: ticket_ids), class: "deuda-pay" %>
+    <%= link_to "Registrar pago", proveedores_path(supplier: d[:supplier], entrada_ids: ids, ticket_ids: ticket_ids, return_ids: d[:returns].map(&:id), nuevo: 1), class: "deuda-pay" %>
   </header>
   <table class="pruebas-table">
     <thead>
@@ -38,6 +38,15 @@
           </td>
           <td class="rep-right"><strong><%= money.call(r[:owed]) %></strong></td>
           <td><% if t.photo.attached? %><%= link_to "Ver foto", rails_blob_path(t.photo, disposition: "inline"), target: "_blank", rel: "noopener" %><% else %>—<% end %></td>
+        </tr>
+      <% end %>
+      <% d[:returns].each do |r| %>
+        <tr>
+          <td><%= r.created_at.in_time_zone.strftime("%d/%m %H:%M") %></td>
+          <td><%= r.user.name %></td>
+          <td>↩️ Se regresó: <%= r.label %><br><small>Se lo llevó <%= r.handed_to %></small></td>
+          <td class="rep-right"><strong>−<%= money.call(r.value) %></strong></td>
+          <td>—</td>
         </tr>
       <% end %>
     </tbody>

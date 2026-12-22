@@ -8,7 +8,8 @@ class CostLot < ApplicationRecord
   ORIGINS = {
     "compra" => "Llegó mercancía", "arranque" => "Stock al arrancar PEPS", "ajuste" => "Conteo (sobró)",
     "devolucion" => "Devolución", "produccion" => "Preparación", "carga_inicial" => "Carga inicial",
-    "venta" => "Venta", "merma" => "Merma"
+    "venta" => "Venta", "merma" => "Merma",
+    "devolucion_proveedor" => "Repuesto por el proveedor"
   }.freeze
 
   scope :open, -> { where("remaining > 0") }

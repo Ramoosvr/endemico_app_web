@@ -9,6 +9,7 @@
   <div class="pruebas-wrap">
     <%= render "preparados" if @prepared_products.any? %>
     <%= render "pan_dulce" if @pan_dulce.any? %>
+    <%= render "devoluciones" if @returnable.any? %>
     <% if admin? %>
       <%= render "resumen" %>
       <%= render "registrar" %>

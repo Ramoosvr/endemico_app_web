@@ -7156,3 +7156,8 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
   .xmas-dialog { width: min(94vw, 900px); }
   .xmas-list { grid-template-columns: 1fr 1fr; }
 }
+
+/* Merma › devoluciones a proveedores */
+.dev-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dev-actions form { margin: 0; }
+.prov-method-option:has(input:disabled) { opacity: .45; cursor: not-allowed; }

@@ -5,6 +5,7 @@ class InventoryMovement < ApplicationRecord
     "devolucion"        => "Devolución (regresa al stock)",
     "devolucion_merma"  => "Devolución ya preparada (merma)",
     "merma"             => "Merma",
+    "devolucion_proveedor" => "Devolución a proveedor",
     "compra"            => "Compra",
     "produccion"        => "Preparación (sándwiches y aderezos)",
     "ajuste"            => "Ajuste manual",

@@ -45,6 +45,10 @@ class SupplierPaymentsController < ApplicationController
       # Saldo anterior (sin insumos): se liga el ticket completo.
       ArrivalTicket.pending_payment.where(id: ticket_ids, opening_balance: true)
                    .update_all(supplier_payment_id: @payment.id)
+      # Lo que se le regresó a este proveedor y se descuenta en este pago.
+      return_ids = SupplierReturn.pending.where(id: Array(params[:return_ids]).map(&:to_i))
+                                 .select { |r| r.supplier_key == @payment.supplier_key }.map(&:id)
+      SupplierReturn.where(id: return_ids).update_all(supplier_payment_id: @payment.id)
       ArrivalTicket.settle!(@payment)
       true
     end
@@ -147,7 +151,8 @@ class SupplierPaymentsController < ApplicationController
     @week = EnvelopeWeek.current
     @suppliers = SupplierPayment.supplier_suggestions
     @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
-    @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" }
+    @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" } +
+                         Array(params[:return_ids]).map { |id| "r#{id.to_i}" }
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)
                                .order(:created_at).map do |e|
       { id: e.id, key: e.supplier_key, supplier: e.supplier.to_s, label: e.entrada_label, cost: e.cost.to_f,
@@ -157,6 +162,12 @@ class SupplierPaymentsController < ApplicationController
     @unpaid += ArrivalTicket.pending_payment.where(opening_balance: true).order(:created_at).map do |t|
       { id: "t#{t.id}", ticket: true, key: SupplierPayment.normalize(t.supplier), supplier: t.supplier,
         label: t.owed_label, cost: t.extra_cost.to_f, date: t.created_at.in_time_zone.strftime("%d/%m %H:%M") }
+    end
+    # Mercancía regresada: resta de lo que se le paga, solo si algo se le debe.
+    owed_keys = @unpaid.map { |u| u[:key] }.uniq
+    @unpaid += SupplierReturn.pending.includes(:ingredient).order(:created_at).select { |r| owed_keys.include?(r.supplier_key) }.map do |r|
+      { id: "r#{r.id}", return: true, key: r.supplier_key, supplier: r.supplier,
+        label: "↩️ Se regresó: #{r.label}", cost: -r.value.to_f, date: r.created_at.in_time_zone.strftime("%d/%m %H:%M") }
     end
   end
 end

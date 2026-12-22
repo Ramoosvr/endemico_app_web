@@ -28,9 +28,9 @@ export default class extends Controller {
       label.className = "prov-entrada"
       const box = document.createElement("input")
       box.type = "checkbox"
-      // Saldo anterior: id "t12" → ticket_ids[]
-      box.name = e.ticket ? "ticket_ids[]" : "entrada_ids[]"
-      box.value = e.ticket ? String(e.id).slice(1) : e.id
+      // Saldo anterior: id "t12" → ticket_ids[]; regresado: "r5" → return_ids[]
+      box.name = e.ticket ? "ticket_ids[]" : (e.return ? "return_ids[]" : "entrada_ids[]")
+      box.value = e.ticket || e.return ? String(e.id).slice(1) : e.id
       box.dataset.key = e.id
       // Ya marcadas: lo normal es pagar todo lo que llegó de ese proveedor.
       box.checked = first && this.selectedValue.length ? this.selectedValue.includes(e.id) : (sameSupplier ? keep.has(e.id) : true)
@@ -38,7 +38,7 @@ export default class extends Controller {
       const text = document.createElement("span")
       text.textContent = `${e.label} · ${e.date}`
       const cost = document.createElement("strong")
-      cost.textContent = `$${this.money(e.cost)}`
+      cost.textContent = e.cost < 0 ? `−$${this.money(-e.cost)}` : `$${this.money(e.cost)}`
       label.append(box, text, cost)
       this.listTarget.appendChild(label)
     })
@@ -48,7 +48,7 @@ export default class extends Controller {
   }
 
   checkedIds() {
-    return [...this.listTarget.querySelectorAll("input:checked")].map((b) => (b.dataset.key.startsWith("t") ? b.dataset.key : Number(b.dataset.key)))
+    return [...this.listTarget.querySelectorAll("input:checked")].map((b) => (/^[tr]/.test(b.dataset.key) ? b.dataset.key : Number(b.dataset.key)))
   }
 
   total() {

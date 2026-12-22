@@ -63,7 +63,8 @@ module PacoBot
   def cover_rows(payment)
     rows = payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| entrada_row(e) }
     rows + payment.arrival_tickets.select { |t| t.annulled_at.nil? && t.extra_cost.to_d.positive? }
-                  .map { |t| [ t.extra_note.presence || "Otros cargos", "—", money(t.extra_cost) ] }
+                  .map { |t| [ t.extra_note.presence || "Otros cargos", "—", money(t.extra_cost) ] } +
+      payment.returns.includes(:ingredient).map { |r| [ "↩️ Se regresó #{r.ingredient.name}", "#{r.quantity} #{r.ingredient.unit}", "−#{money(r.value)}" ] }
   end
 
   # Cantidad legible: 36000 ml → 36 l, 2720 g → 2.7 kg.

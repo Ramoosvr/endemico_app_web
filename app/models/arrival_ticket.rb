@@ -44,9 +44,12 @@ class ArrivalTicket < ApplicationRecord
       owed = t.owed(annulled)
       { ticket: t, owed: owed, entradas: t.unpaid_entradas(annulled) } if owed.positive?
     end
-    rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |_, list|
+    returns = SupplierReturn.pending_by_supplier
+    rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |key, list|
       supplier = list.first[:ticket].supplier
-      { supplier: supplier, total: list.sum { |r| r[:owed] },
+      # Lo que se le regresó y sigue pendiente se descuenta de lo que se le debe.
+      back = returns.fetch(key, [])
+      { supplier: supplier, total: [ list.sum { |r| r[:owed] } - back.sum(&:value), 0.to_d ].max, returns: back,
         oldest: list.first[:ticket].created_at, tickets: list,
         consigna: SupplierTerms.consigna?(supplier) || list.all? { |r| r[:ticket].consignment? } }
     end.sort_by { |d| -d[:total] }

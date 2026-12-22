@@ -39,9 +39,30 @@ module BuroCredito
     Rails.logger.error("[buro] new_debt #{e.class}: #{e.message}")
   end
 
+  # Se le regresó mercancía a un proveedor.
+  def returned(ret)
+    return if url.blank?
+    debt = ArrivalTicket.debts.find { |d| SupplierPayment.normalize(d[:supplier]) == ret.supplier_key }
+    text = +"↩️ *Se regresó a #{ret.supplier}*: #{ret.label} (#{money(ret.value)})"
+    text << "\nSe lo llevó #{ret.handed_to} · Registró #{ret.user.name}"
+    text << (debt ? "\nSe descuenta de su pago: quedan #{money(debt[:total])} por pagarle." : "\nQueda pendiente que lo repongan o regresen el dinero.")
+    SlackNotifier.post_later(text, url: url)
+  rescue StandardError => e
+    Rails.logger.error("[buro] returned #{e.class}: #{e.message}")
+  end
+
+  # Lo que se les regresó a proveedores a los que no se les debe nada.
+  def pending_return_lines(debts)
+    keys = debts.map { |d| SupplierPayment.normalize(d[:supplier]) }
+    SupplierReturn.pending_by_supplier.except(*keys).values.map do |list|
+      "↩️ *#{list.first.supplier}* nos debe #{list.map(&:label).join(', ')} (#{money(list.sum(&:value))})"
+    end
+  end
+
   # El resumen del día.
   def daily_text(debts = ArrivalTicket.debts, today: Date.current)
-    return "✅ *Buró de Crédito* · Hoy no le debemos a nadie." if debts.empty?
+    back = pending_return_lines(debts)
+    return [ "✅ *Buró de Crédito* · Hoy no le debemos a nadie.", *back ].join("\n") if debts.empty?
 
     total = debts.sum { |d| d[:total] }
     lines = [ "📒 *Buró de Crédito* · Le debemos #{money(total)} a #{debts.size} #{debts.size == 1 ? 'proveedor' : 'proveedores'}" ]
@@ -60,6 +81,7 @@ module BuroCredito
       end
       lines << "      y #{d[:tickets].size - MAX_TICKETS} más" if d[:tickets].size > MAX_TICKETS
     end
+    lines.concat(back)
     base = Setting.get("public_base_url").to_s.chomp("/")
     lines << "<#{base}/deudas|Ver deudas en el POS>" if base.present?
     lines.join("\n")
