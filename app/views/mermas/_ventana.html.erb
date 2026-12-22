@@ -1,0 +1,10 @@
+<dialog id="<%= id %>" class="cmz mm-dialog" aria-labelledby="<%= id %>-title">
+  <%= form_with url: url, method: :post, local: true, class: "cmz-form" do %>
+    <header class="cmz-head">
+      <h2 class="cmz-title" id="<%= id %>-title"><%= title %></h2>
+      <button type="button" class="cmz-close" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button>
+    </header>
+    <div class="cmz-body"><%= yield %></div>
+    <footer class="mm-foot"><%= submit_tag submit, class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %></footer>
+  <% end %>
+</dialog>

@@ -1,0 +1,15 @@
+<details class="mm-row">
+  <summary>
+    <span><%= name %></span>
+    <%= render "barra", value: value, peak: peak %>
+    <strong><%= money.(value) %></strong>
+  </summary>
+  <ul>
+    <% list.each do |e| %>
+      <li>
+        <span><%= e.day.strftime("%d/%m") %> · <%= [ (e.name unless e.name == name), e.amount ].compact.join(" · ").presence || "Corrección" %><small><%= [ e.why, e.who ].compact_blank.join(" · ") %></small></span>
+        <strong><%= money.(e.value) %></strong>
+      </li>
+    <% end %>
+  </ul>
+</details>

@@ -1,31 +1,66 @@
-    <details class="merma-registrar" <%= "open" unless admin? %>>
-      <summary>Registrar merma de un insumo</summary>
-    <section class="pruebas-intro">
-      <h2>Registrar merma</h2>
-      <p>Si un insumo se echó a perder, se tiró, o se rompió, regístralo acá. Se descuenta del stock y queda guardado como merma (no cuenta como venta ni como corte).</p>
-    </section>
+<%# Un botón por cada cosa que se registra; cada uno abre su ventana. %>
+<nav class="mm-actions" aria-label="Registrar merma">
+  <h2>Registrar merma</h2>
+  <% if @pan_dulce.any? %><button type="button" onclick="document.getElementById('mm-pan').showModal()">Pan dulce</button><% end %>
+  <% if @prepared_products.any? %><button type="button" onclick="document.getElementById('mm-sandwich').showModal()">Sándwich</button><% end %>
+  <button type="button" onclick="document.getElementById('mm-insumo').showModal()">Otro insumo</button>
+  <% if @returnable.any? %><button type="button" class="mm-actions-alt" onclick="document.getElementById('mm-devolver').showModal()">Regresar al proveedor</button><% end %>
+</nav>
 
-    <% @ingredients.each do |cat, items| %>
-      <section class="pruebas-section">
-        <h3><%= cat %></h3>
-        <div class="pruebas-grid">
-          <% items.each do |ing| %>
-            <div class="pruebas-card">
-              <div class="pruebas-card-name"><%= ing.name %></div>
-              <div class="pruebas-card-price">
-                Stock: <%= ing.stock.to_f.round(2) %> <%= ing.unit %>
-                <% if ing.below_min? %> · <span style="color: var(--danger-text);">⚠ bajo mínimo</span><% end %>
-              </div>
-              <div class="pruebas-card-actions">
-                <button type="button" class="pruebas-btn pruebas-btn--courtesy"
-                        onclick="document.getElementById('merma-dialog-<%= ing.id %>').showModal()">
-                  Merma
-                </button>
-              </div>
-            </div>
-          <% end %>
-        </div>
-      </section>
-    <% end %>
+<% if @pan_dulce.any? %>
+  <%= render layout: "ventana", locals: { id: "mm-pan", title: "Merma de pan dulce", url: merma_path, submit: "Mandar a merma" } do %>
+    <%= render "opciones", name: :ingredient_id, label: "¿Cuál?", items: @pan_dulce.map { |i| [ i.id, i.name, "hay #{i.stock.to_i}", i.stock.to_i < 1 ] } %>
+    <%= render "cantidad", name: :amount, label: "¿Cuántas piezas?" %>
+    <%= render "opciones", name: :motive, label: "¿Por qué?", first: true, items: [ "Pan de 2–3 días", "Se cayó o derramó", "Caducado" ].map { |m| [ m, m, nil, false ] } %>
+  <% end %>
+<% end %>
 
-    </details>
+<% if @prepared_products.any? %>
+  <%= render layout: "ventana", locals: { id: "mm-sandwich", title: "Merma de sándwich preparado", url: merma_preparados_path, submit: "Mandar a merma" } do %>
+    <%= render "opciones", name: :product_id, label: "¿Cuál?", first: @prepared_products.one?,
+          items: @prepared_products.map { |p| [ p.id, p.name.to_s.strip.casecmp?("sandwich") ? "Clásico" : p.name, "listos #{p.stock.to_i}", p.stock.to_i < 1 ] } %>
+    <%= render "cantidad", name: :quantity, label: "¿Cuántos?" %>
+    <%= render "opciones", name: :reason, label: "¿Por qué?", first: true, items: [ "No se vendió", "Se cayó", "Se preparó mal" ].map { |m| [ m, m, nil, false ] } %>
+  <% end %>
+<% end %>
+
+<%= render layout: "ventana", locals: { id: "mm-insumo", title: "Merma de un insumo", url: merma_path, submit: "Mandar a merma" } do %>
+  <div data-controller="merma-insumo" data-action="change->merma-insumo#picked" class="mm-group">
+  <div class="mm-field">
+    <label class="mm-label" for="mm-buscar">¿Qué insumo?</label>
+    <input type="search" id="mm-buscar" class="mm-input" placeholder="Buscar insumo…" autocomplete="off"
+           data-merma-insumo-target="query" data-action="input->merma-insumo#filter keydown.enter->merma-insumo#hold">
+    <div class="mm-list">
+      <% @ingredients.each do |ing| %>
+        <label data-merma-insumo-target="item" data-search="<%= ing.name %>" data-unit="<%= ing.unit %>">
+          <%= radio_button_tag :ingredient_id, ing.id, false, required: true, id: "mm_insumo_#{ing.id}" %>
+          <span><%= ing.name %></span>
+          <small>hay <%= ing.stock.to_f.round(2).to_s.delete_suffix(".0") %> <%= ing.unit %></small>
+        </label>
+      <% end %>
+      <p class="mm-empty" data-merma-insumo-target="empty" hidden>No hay ningún insumo con ese nombre.</p>
+    </div>
+  </div>
+  <label class="mm-field">
+    <span class="mm-label">¿Cuánto?<span data-merma-insumo-target="unit"></span></span>
+    <%= number_field_tag :amount, nil, min: 0.001, step: 0.001, required: true, inputmode: "decimal", placeholder: "0", class: "mm-input", id: "mm_insumo_cuanto" %>
+  </label>
+  <%= render "opciones", name: :motive, label: "¿Por qué?", items: Merma::MANUAL_MOTIVES.map { |m| [ m, m, nil, false ] } %>
+  <label class="mm-field" data-merma-insumo-target="detail" hidden>
+    <span class="mm-label">¿Qué pasó?</span>
+    <%= text_field_tag :reason, nil, maxlength: 200, class: "mm-input", id: "mm_insumo_detalle", autocomplete: "off" %>
+  </label>
+  </div>
+<% end %>
+
+<% if @returnable.any? %>
+  <%= render layout: "ventana", locals: { id: "mm-devolver", title: "Regresar al proveedor", url: devoluciones_proveedor_path, submit: "Registrar devolución" } do %>
+    <%= render "opciones", name: :ingredient_id, label: "¿Qué se lleva? No cuenta como merma.",
+          items: @returnable.map { |i| [ i.id, i.name, "hay #{i.stock.to_i}", i.stock.to_i < 1 ] } %>
+    <%= render "cantidad", name: :quantity, label: "¿Cuántas piezas?" %>
+    <label class="mm-field">
+      <span class="mm-label">¿Quién se lo llevó?</span>
+      <%= text_field_tag :handed_to, nil, required: true, maxlength: 80, class: "mm-input", id: "mm_devolver_quien", placeholder: "Nombre del repartidor", autocomplete: "off" %>
+    </label>
+  <% end %>
+<% end %>

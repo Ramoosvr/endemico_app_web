@@ -1,0 +1,8 @@
+<div class="mm-field">
+  <span class="mm-label"><%= label %></span>
+  <div class="mm-step">
+    <button type="button" aria-label="Menos" onclick="this.nextElementSibling.stepDown()">−</button>
+    <%= number_field_tag name, 1, min: 1, step: 1, required: true, inputmode: "numeric", id: nil, "aria-label": label %>
+    <button type="button" aria-label="Más" onclick="this.previousElementSibling.stepUp()">+</button>
+  </div>
+</div>

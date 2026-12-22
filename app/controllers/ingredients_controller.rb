@@ -153,6 +153,7 @@ class IngredientsController < ApplicationController
     @archived = Ingredient.archived.order(archived_at: :desc).limit(100)
     @valuation = Inventory::Valuation.call(@ingredients.to_a)
     @below_min_count = @ingredients.count(&:below_min?)
+    @merma_real = MermaReal.new
   end
 
   def set_ingredient
