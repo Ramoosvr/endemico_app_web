@@ -161,6 +161,8 @@ class EntradasController < ApplicationController
 
     # PEPS (14 dic): Matriz toma el último precio pagado (candado de 50%).
     entries.each { |e| Inventory::MatrizPrice.after_arrival!(e) }
+    # Un pan nuevo (dona, bisquet…) sale solo en Pan dulce.
+    entries.each { |e| Catalog::DailyBread.offer!(e.ingredient) }
 
     if new_payment
       PacoBot.payment(new_payment.reload, base_url: request.base_url)

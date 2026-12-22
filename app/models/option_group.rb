@@ -34,6 +34,13 @@ class OptionGroup < ApplicationRecord
   # Size groups ("Tamaño") show as big buttons with the full price.
   def size? = single? && SIZE_NAMES.include?(name.to_s.strip.downcase)
 
+  # Las opciones que ve el barista al cobrar. En un grupo "solo lo que hay"
+  # (Pan dulce · Pan) las que no tienen piezas no salen; en los demás salen
+  # en gris como "agotado".
+  def visible_choices
+    only_in_stock? ? option_choices.select(&:available) : option_choices
+  end
+
   # The choice preselected in the pop-up: the default one if it is available,
   # otherwise the first available one for required groups, unless the group
   # has preselect_first off (Sandwich "Aderezo"): then it starts empty.
