@@ -182,6 +182,8 @@ module AppLink
 
     # Precios del POS para el menú de la app: { pos_id => { "12" => 95, "16" => 115 } }
     # y { grupo de la app => { opción => precio } }. Solo lee; nunca cambia el POS.
+    # Diego (22/dic): lo que se prepara por lote (Sandwich) siempre sale en la app;
+    # sin preparados se hace al momento, igual que en la caja.
     def export(pos_ids)
       products = Product.where(id: pos_ids).includes(option_groups: :option_choices).index_by(&:id)
       prices = {}
@@ -213,7 +215,7 @@ module AppLink
         end
       end
 
-      { products: products.values.map { |p| { pos_id: p.id, active: p.active && p.stock.to_i.positive?, prices: prices[p.id] } },
+      { products: products.values.map { |p| { pos_id: p.id, active: p.active && (p.batch_production? || p.stock.to_i.positive?), prices: prices[p.id] } },
         choices: choice_prices }
     end
   end
