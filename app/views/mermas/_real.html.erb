@@ -18,10 +18,10 @@
       </section>
 
       <section>
-        <h3 class="cmz-section-title">Por qué el POS marca <%= money.(@real.registered) %></h3>
+        <h3 class="cmz-section-title">De dónde sale</h3>
         <table class="pruebas-table mreal-table">
           <tbody>
-            <tr><td>Merma registrada</td><td class="rep-right"><%= money.(@real.registered) %></td></tr>
+            <tr><td>Todo lo que se anotó como merma</td><td class="rep-right"><%= money.(@real.registered) %></td></tr>
             <tr><td>Errores de conteo o de registro</td><td class="rep-right"><%= money.(-@real.total("registro")) %></td></tr>
             <tr><td>Faltantes sin explicación</td><td class="rep-right"><%= money.(-@real.total("sin_explicar")) %></td></tr>
             <tr><td>Cortesías y devoluciones</td><td class="rep-right"><%= money.(-@real.total("cortesia")) %></td></tr>

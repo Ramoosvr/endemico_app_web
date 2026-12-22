@@ -1,23 +1,16 @@
 <%
-  refund_cost   = ->(o) { Array(@refund_insumos[o.id]).sum(&:cost) }
-  refunds_cost  = @prepared_refunds.sum { |o| refund_cost.(o) }
-  refunds_sales = @prepared_refunds.sum { |o| o.total.to_d }
-  manual_value  = @recent.sum(&:cost)
+  refund_cost = ->(o) { Array(@refund_insumos[o.id]).sum(&:cost) }
   missing_costs = (@recent + @refund_insumos.values.flatten).any? { |m| m.cost.zero? }
 %>
 <section class="pruebas-recent merma-resumen">
-  <h3>Resumen de merma (últimos 30 días)</h3>
-  <div class="pruebas-summary">
-    <button type="button" class="merma-real-btn" onclick="document.getElementById('merma-real').showModal()">
-      <strong>$<%= format("%.2f", @real.real) %></strong><span>merma real · ver detalle ›</span>
-    </button>
-    <div><strong>$<%= format("%.2f", @real.registered) %></strong><span>registrado en total</span></div>
-    <div><strong><%= @prepared_refunds.size %></strong><span>devoluciones ya preparadas</span></div>
-    <div><strong>$<%= format("%.2f", refunds_cost) %></strong><span>costo de esos productos</span></div>
-    <div><strong>$<%= format("%.2f", refunds_sales) %></strong><span>venta devuelta</span></div>
-    <div><strong><%= @recent.size %></strong><span>mermas de insumos</span></div>
-    <div><strong>$<%= format("%.2f", manual_value) %></strong><span>valor insumos</span></div>
-  </div>
+  <h3>Merma de los últimos 30 días</h3>
+  <button type="button" class="merma-real-btn" onclick="document.getElementById('merma-real').showModal()">
+    <strong>$<%= number_with_delimiter(@real.real.round) %></strong>
+    <span>Merma real<% if @real.share %> · <%= @real.share %>% de lo vendido<% end %></span>
+    <em>Ver detalle ›</em>
+  </button>
+  <details class="merma-registro"<%= " open" if flash[:registro] %>>
+  <summary>Ver todo lo registrado</summary>
   <p class="merma-note">El costo sale del precio unitario de la pestaña Inventario de Matriz.</p>
   <% if missing_costs %>
     <p class="merma-note">Algunos insumos no tienen precio unitario en Matriz, así que valen $0 y no suman al total.</p>
@@ -86,5 +79,6 @@
   <% else %>
     <p class="pruebas-empty">Sin mermas de insumos en los últimos 30 días.</p>
   <% end %>
+  </details>
 </section>
 <%= render "real" %>

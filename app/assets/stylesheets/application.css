@@ -7163,9 +7163,12 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .prov-method-option:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 
 /* Merma real: botón del resumen y su detalle */
-.merma-real-btn { font: inherit; text-align: left; cursor: pointer; background: var(--terracotta); color: white; border: 0; border-radius: 12px; padding: 12px 16px; min-height: 44px; }
-.merma-real-btn strong { display: block; color: white; }
-.merma-real-btn span { color: white; }
+.merma-real-btn { font: inherit; text-align: left; cursor: pointer; width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 16px; background: var(--terracotta); color: white; border: 0; border-radius: 14px; padding: 16px 20px; }
+.merma-real-btn strong { font-family: Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.merma-real-btn span { grid-row: 2; font-size: 15px; }
+.merma-real-btn em { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 15px; }
+.merma-registro { margin-top: 14px; }
+.merma-registro > summary { cursor: pointer; padding: 12px 0; color: var(--ink-mute); }
 .merma-real-btn:active { transform: scale(.98); }
 .merma-real { width: min(640px, 94vw); }
 .mreal-total strong { font-family: Georgia, serif; font-size: 44px; font-weight: 500; line-height: 1; color: var(--terracotta); font-variant-numeric: tabular-nums; }

@@ -33,7 +33,7 @@ class MermasController < ApplicationController
   def verdict
     merma = Merma.find(params[:id])
     if merma.update(verdict: params[:verdict].to_s, verdict_by: current_user)
-      redirect_to merma_path(anchor: "merma-#{merma.id}"), notice: "#{merma.ingredient.name}: #{Merma::VERDICTS[merma.verdict].downcase}."
+      redirect_to merma_path(anchor: "merma-#{merma.id}"), notice: "#{merma.ingredient.name}: #{Merma::VERDICTS[merma.verdict].downcase}.", flash: { registro: true }
     else
       redirect_to merma_path, alert: "Elige qué fue."
     end
