@@ -88,6 +88,8 @@ class Product < ApplicationRecord
   # they are made on the spot and the sale deducts the whole recipe.
   def sellable?
     return true if batch_production?
+    # Pan dulce sin ningún pan en stock.
+    return false if option_groups.any? { |g| g.only_in_stock? && g.visible_choices.empty? }
     stock.to_i.positive? && !Product.sold_out_piece_ids.include?(id)
   end
 
