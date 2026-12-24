@@ -1,9 +1,8 @@
 # Un corte de caja no se guarda si el conteo de stock no cuadra (Diego 23 dic).
-# Cuando ya recontaron y piden autorización, le llega a Bedelia por mensaje
-# directo de ROZ con dos botones: autorizar (el stock queda como lo contaron) o
-# que cuenten otra vez. Si fue ella quien contó, le llega al dueño.
-# Sin token de ROZ, o si Slack no deja mandar el directo, va por el webhook de
-# ROZ mencionándola; los botones solo le funcionan a quien autoriza.
+# Cuando ya recontaron y piden autorización, ROZ la pone en su canal
+# (#inventario-y-compras) etiquetando a Bedelia, con dos botones: autorizar (el
+# stock queda como lo contaron) o que cuenten otra vez. Si fue ella quien contó,
+# etiqueta al dueño. Los botones solo le funcionan a quien autoriza y al dueño.
 module CorteBot
   AUTHORIZE = "corte_autorizar".freeze
   REJECT = "corte_rechazar".freeze
@@ -34,15 +33,17 @@ module CorteBot
     end
   end
 
+  # Con el token de ROZ; si falla, por su webhook (mismo canal y mismos botones).
   def deliver(to, text, blocks)
-    token = Setting.get("roz_bot_token").to_s.strip
-    if token.present? && to[:id]
-      res = SlackNotifier.api("chat.postMessage", { channel: to[:id], text: text, blocks: blocks }, token: token)
+    text = "<@#{to[:id]}> #{text}" if to[:id]
+    blocks = [ StockAlert.section(text), blocks.last ]
+    token, channel = Roz.bot
+    if token
+      res = SlackNotifier.api("chat.postMessage", { channel: channel, text: text, blocks: blocks }, token: token)
       return if res["ok"]
-      Rails.logger.error("[corte] directo a #{to[:name]}: #{res['error']}")
+      Rails.logger.error("[corte] #{res['error']}")
     end
-    mention = to[:id] ? "<@#{to[:id]}> " : ""
-    error = SlackNotifier.post(mention + text, url: SlackNotifier.roz_url, blocks: [ StockAlert.section(mention + text), blocks.last ])
+    error = SlackNotifier.post(text, url: SlackNotifier.roz_url, blocks: blocks)
     Rails.logger.error("[corte] #{error}") if error
   end
 
