@@ -36,9 +36,9 @@ module CorteBot
   end
 
   # Con el token de ROZ; si falla, por su webhook (mismo canal y mismos botones).
-  def deliver(to, text, blocks)
+  def deliver(to, text, blocks, tag_owner: true)
     text = "<@#{to[:id]}> #{text}" if to[:id]
-    text += "\n👀 Aviso para <@#{owner[:id]}>: autoriza #{to[:name]}, tú no tienes que hacer nada." if owner[:id]
+    text += "\n👀 Aviso para <@#{owner[:id]}>: autoriza #{to[:name]}, tú no tienes que hacer nada." if tag_owner && owner[:id]
     blocks = [ StockAlert.section(text), blocks.last ]
     token, channel = Roz.bot
     if token
@@ -97,7 +97,7 @@ module CorteBot
   # ── Dinero (Diego 23 dic: autoriza Bedelia; a él y a Emma les llega aviso) ──
 
   def money_requested(attempt)
-    in_background { deliver(approver, money_text(attempt), money_blocks(attempt)) }
+    in_background { deliver(approver, money_text(attempt), money_blocks(attempt), tag_owner: false) }
   end
 
   def money_text(attempt)
