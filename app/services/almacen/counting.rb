@@ -1,6 +1,6 @@
 # Cómo se cuenta cada insumo en Procesos › Almacén y cómo se muestra.
-#   envases = cerrados + el abierto por nivel (¼ ½ ¾)       → leches, jarabes, salsas
-#   bascula = cerrados + lo abierto en gramos/ml (báscula)  → café, chai, aderezos, alimentos
+#   envases = cerrados + el abierto por nivel (¼ ½ ¾)       → leches, salsas
+#   bascula = cerrados + lo abierto en gramos/ml            → café, jarabes, chai, aderezos, alimentos
 #   piezas  = piezas sueltas (o sobres)                     → vasos, tapas, sobres
 module Almacen
   module Counting
@@ -52,10 +52,26 @@ module Almacen
       "#{word.capitalize} cerrad#{word.end_with?('as') ? 'as' : 'os'}"
     end
 
+    # Jarabes: van en ml y la botella vacía pesa 100 g (Diego, 23 dic).
+    SYRUP_BOTTLE_G = 100
+    def syrup?(ing) = ing.section.to_s.start_with?("JARABE") && ing.unit.to_s == "ml"
+
+    # Aviso extra de la tarjeta; nil si no hay.
+    def tare_note(ing)
+      "La botella de jarabe pesa #{SYRUP_BOTTLE_G} g" if syrup?(ing) && mode(ing) == "bascula"
+    end
+
+    # Etiqueta del campo donde se escribe lo abierto.
+    def loose_label(ing)
+      return "¿Cuántos mililitros quedan?" if syrup?(ing)
+      "#{unit_size(ing).positive? ? 'Lo abierto' : 'Peso'} (#{ing.unit})"
+    end
+
     def hint(ing)
       case mode(ing)
       when "envases" then "#{closed_label(ing)} + el abierto"
       when "bascula"
+        return "#{closed_label(ing)} + los ml de la abierta" if syrup?(ing) && unit_size(ing).positive?
         where = ing.unit.to_s == "ml" ? "en ml" : "en la báscula"
         return "#{closed_label(ing)} + lo abierto #{where}" if unit_size(ing).positive?
         ing.unit.to_s == "ml" ? "Mide lo que hay, en ml" : "Pésalo en la báscula, sin el recipiente"

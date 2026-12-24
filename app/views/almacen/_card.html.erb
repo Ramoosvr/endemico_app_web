@@ -85,9 +85,10 @@
         </fieldset>
       <% elsif mode == "bascula" %>
         <div class="alm-field">
-          <span class="alm-field-label"><%= size.positive? ? "Lo abierto" : "Peso" %> (<%= ing.unit %>)</span>
+          <span class="alm-field-label"><%= c.loose_label(ing) %></span>
           <input type="text" name="loose" value="<%= base[:loose] %>" inputmode="decimal" autocomplete="off"
                  class="alm-weight" data-almacen-card-target="loose" data-action="input->almacen-card#update">
+          <% if (note = c.tare_note(ing)) %><span class="alm-card-hint"><%= note %></span><% end %>
         </div>
       <% else %>
         <div class="alm-field">
