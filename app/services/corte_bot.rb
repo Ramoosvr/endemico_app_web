@@ -76,7 +76,7 @@ module CorteBot
     attempt = StockCountAttempt.find_by(id: act["value"]) or return
     who = [ approver_for(attempt), owner ].find { |a| a[:id] && a[:id] == payload.dig("user", "id") }
     url = payload["response_url"].to_s
-    return reply(url, "Solo #{approver_for(attempt)[:name]} puede autorizar este corte.", replace: false) unless who
+    return unless who # si lo toca alguien más, no pasa nada (Diego: sin aviso)
 
     if act["action_id"] == AUTHORIZE
       attempt.authorize!(by: who[:name], user: User.find_by(name: who == owner ? "diego" : approver_users))
@@ -90,9 +90,9 @@ module CorteBot
     reply(url, "#{text(attempt)}\n⚠️ #{e.message}")
   end
 
-  def reply(url, text, replace: true)
+  def reply(url, text)
     return unless url.start_with?(SlackNotifier::HOST_PREFIX)
-    error = SlackNotifier.post(text, url: url, replace_original: replace, response_type: replace ? nil : "ephemeral")
+    error = SlackNotifier.post(text, url: url, replace_original: true)
     Rails.logger.error("[corte] respuesta: #{error}") if error
   end
 
