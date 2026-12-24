@@ -19,6 +19,17 @@ class BaristaNamesController < ApplicationController
                 notice: barista.active ? "#{barista.name} vuelve a aparecer." : "#{barista.name} ya no aparece al elegir barista."
   end
 
+  # Usuario de Slack con el que Remy la etiqueta cuando está en turno.
+  def slack
+    barista = Barista.find(params[:id])
+    if barista.update(slack_user_id: params[:slack_user_id])
+      redirect_to ajustes_path(anchor: "baristas"),
+                  notice: barista.slack_user_id ? "Slack de #{barista.name} guardado." : "#{barista.name} ya no tiene Slack ligado."
+    else
+      redirect_to ajustes_path(anchor: "baristas"), alert: "Ese no es un ID de miembro de Slack (empieza con U)."
+    end
+  end
+
   # Prende o apaga un día de descanso (Vision y Asistencia no la marcan como falta ese día).
   def rest_day
     barista = Barista.find(params[:id])

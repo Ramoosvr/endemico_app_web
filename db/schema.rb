@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_050000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -113,6 +113,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_040000) do
     t.datetime "updated_at", null: false
     t.string "webauthn_id"
     t.string "rest_days", default: "", null: false
+    t.string "slack_user_id"
     t.index ["name"], name: "index_baristas_on_name", unique: true
     t.index ["webauthn_id"], name: "index_baristas_on_webauthn_id", unique: true
   end
