@@ -3,7 +3,7 @@ module Inventory
   # today's unit cost (what each insumo costs us, never the sale price).
   # Everything is read from inventory_movements:
   #   initial     - stock right after the first "carga_inicial" batch
-  #   sales       - what paid orders used (refunds that went back to stock
+  #   sales       - what orders and pruebas used (refunds that went back to stock
   #                 are subtracted; refunds already prepared count as merma)
   #   merma       - merma recorded in Stock, plus prepared refunds
   #   adjustments - physical counts (Matriz or the Stock form), signed
@@ -46,7 +46,7 @@ module Inventory
                               .group(:ingredient_id).sum(:amount)
                               .sum(0.to_d) { |id, amount| amount.to_d * cost(id) }
 
-      sales   = -(by_kind["venta"] + by_kind["devolucion"] + by_kind["produccion"]) - prepared_refunds
+      sales   = -(by_kind["venta"] + by_kind["devolucion"] + by_kind["produccion"] + by_kind["prueba"]) - prepared_refunds
       merma   = -by_kind["merma"] + prepared_refunds
       adjust  = by_kind["ajuste"]
       entries = by_kind["compra"] + by_kind["carga_inicial"] + by_kind["devolucion_proveedor"]

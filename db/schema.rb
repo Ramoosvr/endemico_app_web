@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -213,6 +213,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_180000) do
     t.index ["inventory_movement_id"], name: "index_cost_lots_on_inventory_movement_id"
   end
 
+  create_table "drink_test_lines", force: :cascade do |t|
+    t.integer "drink_test_id", null: false
+    t.integer "ingredient_id"
+    t.string "name", null: false
+    t.decimal "entered_amount", precision: 12, scale: 3, null: false
+    t.string "entered_unit", null: false
+    t.decimal "amount", precision: 12, scale: 3
+    t.decimal "cost", precision: 10, scale: 2, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["drink_test_id"], name: "index_drink_test_lines_on_drink_test_id"
+    t.index ["ingredient_id"], name: "index_drink_test_lines_on_ingredient_id"
+  end
+
+  create_table "drink_tests", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "note"
+    t.integer "user_id", null: false
+    t.decimal "cost", precision: 10, scale: 2, default: "0.0", null: false
+    t.datetime "annulled_at"
+    t.integer "annulled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["annulled_by_id"], name: "index_drink_tests_on_annulled_by_id"
+    t.index ["created_at"], name: "index_drink_tests_on_created_at"
+    t.index ["user_id"], name: "index_drink_tests_on_user_id"
+  end
+
   create_table "ingredients", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -278,7 +306,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_180000) do
     t.datetime "expiry_handled_at"
     t.integer "expiry_handled_by_id"
     t.string "expiry_outcome"
+    t.integer "drink_test_id"
     t.index ["arrival_ticket_id"], name: "index_inventory_movements_on_arrival_ticket_id"
+    t.index ["drink_test_id"], name: "index_inventory_movements_on_drink_test_id"
     t.index ["expires_on"], name: "index_inventory_movements_on_expires_on"
     t.index ["ingredient_id"], name: "index_inventory_movements_on_ingredient_id"
     t.index ["kind", "created_at"], name: "index_inventory_movements_on_kind_and_created_at"
@@ -764,6 +794,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_180000) do
   add_foreign_key "cost_lot_draws", "inventory_movements"
   add_foreign_key "cost_lots", "ingredients"
   add_foreign_key "cost_lots", "inventory_movements"
+  add_foreign_key "drink_test_lines", "drink_tests"
+  add_foreign_key "drink_test_lines", "ingredients"
+  add_foreign_key "drink_tests", "users"
+  add_foreign_key "drink_tests", "users", column: "annulled_by_id"
   add_foreign_key "ingredients", "ingredients", column: "alternate_of_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify

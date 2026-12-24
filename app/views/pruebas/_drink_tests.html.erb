@@ -1,0 +1,40 @@
+<%# Bebidas nuevas probadas en 30 días: cuánto se ha ido, de qué, y cada receta. %>
+<% money = ->(v) { "$#{number_with_delimiter(format('%.2f', v))}" } %>
+<section class="pruebas-recent">
+  <h3>Bebidas nuevas (últimos 30 días)</h3>
+  <div class="pruebas-summary">
+    <div><strong><%= @drink_tests_count %></strong><span><%= @drink_tests_count == 1 ? "prueba" : "pruebas" %></span></div>
+    <div><strong><%= money.(@drink_tests_cost) %></strong><span>gastado</span></div>
+  </div>
+
+  <% if @drink_tests_usage.any? %>
+    <details class="dt-usage">
+      <summary>Qué se ha gastado</summary>
+      <ul>
+        <% @drink_tests_usage.each do |ing, amount, cost| %>
+          <li><span><%= ing.name %></span><span><%= number_with_delimiter(amount.to_f.round(1).to_s.delete_suffix(".0")) %> <%= ing.unit %></span><strong><%= money.(cost) %></strong></li>
+        <% end %>
+      </ul>
+    </details>
+  <% end %>
+
+  <% @drink_tests.each do |t| %>
+    <article class="dt-test <%= "dt-test--off" if t.annulled? %>">
+      <header>
+        <strong><%= t.name %></strong>
+        <span><%= t.created_at.in_time_zone.strftime("%d/%m %H:%M") %> · <%= t.user.name %></span>
+        <b><%= t.annulled? ? "Anulada" : money.(t.cost) %></b>
+      </header>
+      <ul>
+        <% t.lines.each do |line| %>
+          <li><%= line.label %><% unless line.ingredient_id %> <small>no estaba en el stock</small><% end %></li>
+        <% end %>
+      </ul>
+      <% if t.note.present? %><p><%= t.note %></p><% end %>
+      <% if admin? && !t.annulled? %>
+        <%= button_to "Anular", anular_nueva_bebida_path(t), class: "dt-annul",
+              form: { data: { turbo_confirm: "¿Anular la prueba de #{t.name}? Todo lo que se descontó regresa al stock." } } %>
+      <% end %>
+    </article>
+  <% end %>
+</section>

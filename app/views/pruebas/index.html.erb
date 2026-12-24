@@ -7,6 +7,11 @@
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="pruebas-wrap" data-controller="pruebas" data-action="submit->pruebas#checkWho">
+    <%= link_to nueva_bebida_path, class: "dt-entry" do %>
+      <span><strong>Nueva bebida</strong><small>Anota todo lo que lleva una bebida que no está en el menú, para descontarlo del stock.</small></span>
+      <b aria-hidden="true">+</b>
+    <% end %>
+
     <section class="pruebas-intro">
       <h2>Consumo interno</h2>
       <p>Toca un producto para registrarlo como <strong>prueba</strong> o <strong>cortesía</strong>. Se elige igual que en un pedido (tamaño, sabor, leche, extras), se descuenta del stock lo que de verdad se sirvió y queda guardado como corte con método "cortesía", pero no suma a ventas.</p>
@@ -62,6 +67,8 @@
         </footer>
       <% end %>
     </dialog>
+
+    <%= render "pruebas/drink_tests" if @drink_tests.any? %>
 
     <section class="pruebas-recent">
       <h3>Registro (últimos 30 días)</h3>

@@ -1,0 +1,61 @@
+<% content_for :title, "Nueva bebida · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Nueva bebida", active: :pruebas, zone: (backoffice? ? :backoffice : :frontoffice) %>
+
+  <% if flash[:alert] %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <%= form_with url: nueva_bebida_path, method: :post, local: true, class: "dt-form", autocomplete: "off",
+        data: { controller: "drink-test", action: "submit->drink-test#validate",
+                drink_test_catalog_value: @catalog.to_json, drink_test_rows_value: @rows.to_json } do %>
+    <%= link_to "← Pruebas y cortesías", pruebas_path, class: "dt-back" %>
+
+    <label class="mm-field dt-name">
+      <span class="mm-label">¿Cómo se llama la bebida?</span>
+      <%= text_field_tag :name, params[:name], required: true, maxlength: 80, class: "mm-input", placeholder: "Ej. Latte de lavanda" %>
+    </label>
+
+    <div class="dt-cols">
+      <section class="dt-pick">
+        <label class="mm-label" for="dt-search">¿Qué lleva? Pica cada cosa</label>
+        <input type="search" id="dt-search" class="mm-input" placeholder="Buscar: leche, café, jarabe…"
+               data-drink-test-target="query" data-action="input->drink-test#filter keydown.enter->drink-test#hold">
+        <div class="dt-list" data-drink-test-target="list"></div>
+        <button type="button" class="dt-outside" data-action="drink-test#addOutside">+ Agregar algo que no está en el stock</button>
+      </section>
+
+      <section class="dt-recipe">
+        <h2 class="mm-label">Lo que lleva</h2>
+        <p class="dt-empty" data-drink-test-target="empty">Aquí sale lo que vayas eligiendo. No olvides el vaso y la tapa si los usaste.</p>
+        <div data-drink-test-target="rows"></div>
+      </section>
+    </div>
+
+    <label class="mm-field">
+      <span class="mm-label">¿Cómo quedó? (opcional)</span>
+      <%= text_field_tag :note, params[:note], maxlength: 200, class: "mm-input", placeholder: "Ej. muy dulce, bajarle al jarabe" %>
+    </label>
+
+    <footer class="dt-foot">
+      <p data-drink-test-target="error" class="dt-error" role="alert" hidden></p>
+      <span>Costo de la prueba <strong data-drink-test-target="total">$0.00</strong></span>
+      <%= submit_tag "Guardar y descontar", class: "insumo-submit", data: { turbo_submits_with: "Guardando…" } %>
+    </footer>
+
+    <template data-drink-test-target="template">
+      <div class="dt-row">
+        <div class="dt-row-head">
+          <strong data-part="name"></strong>
+          <input type="text" class="mm-input" data-part="outsideName" maxlength="80" placeholder="¿Qué es? Ej. puré de lichi" aria-label="Qué es">
+          <button type="button" data-action="drink-test#remove" aria-label="Quitar">×</button>
+        </div>
+        <div class="dt-row-body">
+          <input type="text" inputmode="decimal" class="mm-input" data-part="amount" data-action="input->drink-test#refresh" placeholder="0" aria-label="Cantidad">
+          <div class="cmz-seg" data-part="units"></div>
+          <input type="text" inputmode="decimal" class="mm-input" data-part="cost" data-action="input->drink-test#refresh" placeholder="¿Cuánto costó? $" aria-label="Costo (opcional)">
+        </div>
+        <p data-part="effect"></p>
+      </div>
+    </template>
+  <% end %>
+</div>

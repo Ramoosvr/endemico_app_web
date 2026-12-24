@@ -4,7 +4,8 @@ module SalesReport
   # - Venta: pedidos completados (no reembolsados ni abiertos). Los de
   #   baristas (staff) se cobran a costo y se muestran aparte.
   # - Costo: lo que cada pieza sacó del inventario a precio de Matriz
-  #   (igual que en Ganancias). Las cortesías cuentan como costo sin venta.
+  #   (igual que en Ganancias). Las cortesías cuentan como costo sin venta,
+  #   y con ellas las pruebas de bebidas nuevas.
   # - Merma: lo registrado en el rango (incluye devoluciones ya preparadas).
   # - Utilidad bruta = venta − costo − merma. No resta renta, sueldos ni Clip.
   class Numbers
@@ -60,6 +61,10 @@ module SalesReport
         p[:cost] += cost
         by_kind[item.product.kind] = by_kind.fetch(item.product.kind, 0.to_d) + item.line_total.to_d
       end
+
+      drink_tests = DrinkTest.live.where(created_at: from..to)
+      courtesy_cost += drink_tests.sum(:cost).to_d
+      courtesy_items += drink_tests.count
 
       revenue = sales.sum { |o| o.total.to_d }
       staff_revenue = sales.select { |o| staff_ids.include?(o.id) }.sum { |o| o.total.to_d }

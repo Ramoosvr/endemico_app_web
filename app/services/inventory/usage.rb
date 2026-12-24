@@ -1,9 +1,9 @@
 module Inventory
   # How much of each insumo is really used, from the inventory movements
-  # (ventas and preparación, minus devoluciones), and how much to order.
+  # (ventas, preparación and pruebas, minus devoluciones), and how much to order.
   module Usage
     DAYS = 28
-    KINDS = %w[venta produccion devolucion].freeze
+    KINDS = %w[venta produccion devolucion prueba].freeze
     UNIT_FACTOR = { %w[kg g] => 1000, %w[g kg] => 0.001, %w[l ml] => 1000, %w[ml l] => 0.001 }.freeze
 
     module_function
