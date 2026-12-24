@@ -6,7 +6,9 @@ class StockAuthorizationsController < ApplicationController
 
   def index
     @pending = StockCountAttempt.pending.includes(:user).recent
-    @history = StockCountAttempt.where.not(status: "pendiente").includes(:user).recent.limit(50)
+    @money_pending = MoneyCountAttempt.pending.includes(:user).recent
+    @history = [ StockCountAttempt, MoneyCountAttempt ].flat_map { |m| m.where.not(status: "pendiente").includes(:user).recent.limit(50).to_a }
+                                                       .sort_by(&:created_at).last(50).reverse
   end
 
   # Desde el formulario del corte. No guarda el corte: lo capturado se queda

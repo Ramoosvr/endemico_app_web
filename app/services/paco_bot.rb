@@ -36,6 +36,7 @@ module PacoBot
     how = payment.paid_with_label.sub(" (ventas de hoy)", "")
     head = "💸 *Pago a #{payment.supplier}* · #{money(payment.amount)}"
     who = "Pagó *#{payment.user&.name || 'alguien'}* · #{how} · #{clock(payment.created_at)}"
+    who += "\n✉️ Sobre #{payment.envelope_codes}" if payment.envelope_codes.present?
     rows = cover_rows(payment)
     blocks = []
     blocks << StockAlert.section(title) if title
@@ -263,9 +264,9 @@ module PacoBot
 
   # ── Recordatorio al cierre ──
 
-  # Entradas del turno sin pago.
-  def unpaid_in_shift(date, shift)
-    InventoryMovement.unpaid_entradas.where(created_at: CashCount.payments_range(date, shift))
+  # Entradas sin pago desde el cierre anterior (o de hoy, si no hay).
+  def unpaid_since(from)
+    InventoryMovement.unpaid_entradas.where(created_at: (from || Time.current.beginning_of_day)..)
                      .includes(:ingredient, :user).order(:created_at).to_a
   end
 
@@ -273,7 +274,7 @@ module PacoBot
   def cierre_saved(cash_count)
     return unless configured? && cash_count.kind == "cierre" && cash_count.shift.present?
     date = cash_count.created_at.to_date
-    entries = unpaid_in_shift(date, cash_count.shift)
+    entries = unpaid_since(cash_count.counted_from)
     return if entries.empty? || !mark_sent(date, cash_count.shift)
     p = cierre_payload(entries, cash_count.shift)
     SlackNotifier.post_later(p[:text], blocks: p[:blocks], url: url)

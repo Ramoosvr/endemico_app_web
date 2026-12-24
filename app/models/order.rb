@@ -134,6 +134,14 @@ class Order < ApplicationRecord
     (usd_received.to_d * usd_rate.to_d) - total.to_d
   end
 
+  # Pesos que entraron a la caja por este pedido.
+  def drawer_cash = amounts_by_method["efectivo"].to_d
+
+  # Pesos que salieron de la caja como cambio de una venta en dólares.
+  def drawer_usd_change
+    payment_method == "dolares" ? [ usd_change_mxn.to_d, 0.to_d ].max.round(2) : 0.to_d
+  end
+
   def from_app?
     source == "app"
   end

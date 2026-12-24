@@ -1,0 +1,6 @@
+<ul class="cuadre-steps">
+  <% lines.each do |label, amount| %>
+    <li><span><%= label %></span><strong><%= amount.negative? ? "−" : "+" %>$<%= number_with_delimiter(format("%.2f", amount.abs)) %></strong></li>
+  <% end %>
+  <li class="cuadre-steps-total"><span>Debe haber</span><strong>$<%= number_with_delimiter(format("%.2f", total)) %></strong></li>
+</ul>
