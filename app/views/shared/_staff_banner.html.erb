@@ -16,7 +16,7 @@
       </span>
     </strong>
     <span>
-      Cualquier cosa del menú cuenta como cortesía, menos <%= Orders::StaffAllowance::NOT_FREE_LABEL %>. Lo demás se cobra al costo.
+      Al costo: <%= Orders::StaffAllowance::AT_COST_LABEL %>, y lo que pidas de más.
       <% if @order.order_items.empty? %><%= link_to "No soy #{barista.name}", baristas_path(cambiar: 1) %> · <%= link_to "Volver a clientes", main_path %><% else %>Cóbralo o vacíalo para volver a pedidos de clientes.<% end %>
     </span>
   <% else %>

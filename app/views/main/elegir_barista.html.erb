@@ -9,7 +9,7 @@
   <section class="bpick">
     <header class="bpick-head">
       <h2 class="bpick-title">¿Quién eres?</h2>
-      <p class="bpick-sub">Cada barista tiene <%= Orders::StaffAllowance::DAILY %> cortesías al día de cualquier cosa del menú, menos <%= Orders::StaffAllowance::NOT_FREE_LABEL %>. Lo demás se cobra al costo.</p>
+      <p class="bpick-sub">Cada barista tiene <%= Orders::StaffAllowance::DAILY %> cortesías al día. Al costo: <%= Orders::StaffAllowance::AT_COST_LABEL %>, y lo que pidas de más.</p>
     </header>
 
     <% if @baristas.empty? %>

@@ -13,7 +13,7 @@ module Orders
     # Se buscan por nombre (sin acentos), así un sabor nuevo ("Smoothie Mango",
     # "Matcha caliente") queda fuera solo.
     NOT_FREE = /sandwich|matcha|frappe|\bciao\b|\brol(es)? de canela\b|\bpies?\b|smoothie/
-    NOT_FREE_LABEL = "matcha, frappé, CIAO, rol de canela, pie, smoothies y sándwiches".freeze
+    AT_COST_LABEL = "smoothies, frappé, matcha, CIAO, rol de canela, pie y sándwich".freeze
 
     def self.eligible?(product)
       return false if product.batch_production? || product.subkind == "frappes"
