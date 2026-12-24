@@ -1,6 +1,8 @@
 class CashWithdrawal < ApplicationRecord
   SOURCES = { "caja" => "Retiro de caja", "sobres" => "Sacado de los sobres" }.freeze
 
+  include DrawsFromEnvelopes
+
   belongs_to :user
   belongs_to :annulled_by_user, class_name: "User", optional: true
 
@@ -14,10 +16,14 @@ class CashWithdrawal < ApplicationRecord
 
   def source_label = SOURCES[source] || source
   def annulled? = annulled_at.present?
+  def from_envelopes? = source == "sobres"
 
   # Mistakes are annulled, not deleted: the money goes back to where it was.
   def annul!(by:, reason: nil)
     raise ArgumentError, "Este retiro ya estaba anulado" if annulled?
-    update!(annulled_at: Time.current, annulled_by_user: by, annul_reason: reason.to_s.strip.presence)
+    transaction do
+      update!(annulled_at: Time.current, annulled_by_user: by, annul_reason: reason.to_s.strip.presence)
+      release_envelopes!
+    end
   end
 end

@@ -4,6 +4,7 @@
   <%= render "shared/header", heading: "Corte", active: :caja, zone: :frontoffice %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="caja-wrap">
     <div class="caja-detail">
@@ -11,6 +12,10 @@
         <h2><%= @cash_count.kind_label %> · <%= @cash_count.shift_label %></h2>
         <p class="caja-detail-sub"><%= @cash_count.user.name %> · <%= @cash_count.created_at.strftime("%d/%m/%Y %H:%M") %></p>
       </header>
+
+      <% if @cash_count.annulled? %>
+        <div class="pos-flash pos-flash--error">Corte anulado por <%= @cash_count.annulled_by_user&.name %> el <%= @cash_count.annulled_at.in_time_zone.strftime("%d/%m %H:%M") %>: <%= @cash_count.annul_reason %>. Ya no cuenta en la caja ni en los sobres.</div>
+      <% end %>
 
       <% if @cash_count.code.present? %>
         <div class="caja-code">
@@ -43,7 +48,48 @@
         <div class="caja-detail-total">Total dólares: <strong>US$<%= format('%.2f', @cash_count.total_usd || 0) %></strong></div>
       </section>
 
-      <% if @cash_count.kind == "cierre" && !@cash_count.cash_sobre.nil? %>
+      <% if @cash_count.checked_against_drawer? %>
+        <% auth = MoneyCountAttempt.find_by(cash_count_id: @cash_count.id) %>
+        <% money = ->(v, key = nil) { "#{'US' if key == 'dolares'}$#{number_with_delimiter(format('%.2f', v))}" } %>
+        <section class="caja-detail-section">
+          <h3>¿Cuadró el dinero?</h3>
+          <table class="cuadre-table">
+            <thead><tr><th></th><th>Debía haber</th><th>Contaron</th><th>Diferencia</th></tr></thead>
+            <tbody>
+              <% [ [ "efectivo", @cash_count.cash_expected, @cash_count.total ], [ "dolares", @cash_count.usd_expected, @cash_count.total_usd ],
+                   ([ "tarjeta", @cash_count.card_expected, @cash_count.sold_card ] if @cash_count.kind == "cierre") ].compact.each do |key, system, counted| %>
+                <% delta = counted.to_d - system.to_d; bad = @cash_count.money_mismatches.any? { |m| m["key"] == key } %>
+                <tr class="<%= bad ? "cuadre-row--bad" : "cuadre-row--ok" %>">
+                  <th scope="row"><%= MoneyCountAttempt::NAMES[key] %></th>
+                  <td><%= money.(system, key) %></td><td><%= money.(counted, key) %></td>
+                  <td><%= delta.abs < CashCount::CENTS ? "✓ cuadra" : "#{delta.positive? ? 'sobran' : 'faltan'} #{money.(delta.abs, key)}" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+          <% if auth %>
+            <p class="caja-auth-status caja-auth-status--autorizado">✅ <%= auth.resolved_by.capitalize %> autorizó la diferencia. Motivo: <%= auth.reason %></p>
+          <% end %>
+          <details class="cuadre-lines">
+            <summary>¿De dónde sale el efectivo que debía haber?</summary>
+            <%= render "cash_counts/lines", lines: Array(@cash_count.cash_lines).map { |l| [ l["label"], l["amount"].to_d ] }, total: @cash_count.cash_expected %>
+          </details>
+          <% if @cash_count.kind == "cierre" %>
+            <dl class="cuadre-split">
+              <div><dt>🏦 Se queda en la caja</dt><dd>$<%= number_with_delimiter(format('%.2f', @cash_count.cash_fondo)) %></dd></div>
+              <div class="cuadre-split-sobre"><dt>✉️ Va en el sobre</dt><dd>$<%= number_with_delimiter(format('%.2f', @cash_count.cash_sobre)) %><%= " + US$#{format('%.2f', @cash_count.usd_sobre)}" if @cash_count.usd_sobre.to_d.positive? %></dd></div>
+            </dl>
+            <% salidas = @cash_count.envelope_draws.live.includes(:drawable).order(:created_at) %>
+            <% if salidas.any? %>
+              <h4 class="caja-detail-syshead">Lo que ha salido de este sobre</h4>
+              <ul class="sobre-outs">
+                <% salidas.each do |d| %><li><span><%= envelope_out_label(d.drawable) %> · <%= d.created_at.in_time_zone.strftime("%d/%m %H:%M") %></span><strong><%= d.amount.positive? ? "−" : "+" %>$<%= number_with_delimiter(format('%.2f', d.amount.abs)) %></strong></li><% end %>
+                <li class="sobre-outs-left"><span>Quedan</span><strong>$<%= number_with_delimiter(format('%.2f', @cash_count.envelope_balance)) %></strong></li>
+              </ul>
+            <% end %>
+          <% end %>
+        </section>
+      <% elsif @cash_count.kind == "cierre" && !@cash_count.cash_sobre.nil? %>
         <section class="caja-detail-section">
           <h3>Reparto del efectivo</h3>
           <dl class="caja-detail-sold caja-detail-reparto">
@@ -85,7 +131,7 @@
         <section class="caja-detail-section">
           <h3>Montos vendidos</h3>
           <dl class="caja-detail-sold">
-            <div><dt>Efectivo</dt><dd>$<%= format('%.2f', @cash_count.sold_cash || 0) %></dd></div>
+            <div><dt>Efectivo</dt><dd>$<%= format('%.2f', @cash_count.cash_sales || @cash_count.sold_cash || 0) %></dd></div>
             <div><dt>Tarjeta</dt><dd>$<%= format('%.2f', @cash_count.sold_card || 0) %></dd></div>
             <div><dt>Dólares</dt><dd>$<%= format('%.2f', @cash_count.sold_usd || 0) %></dd></div>
             <div><dt>Transferencia</dt><dd>$<%= format('%.2f', @cash_count.sold_transfer || 0) %></dd></div>
@@ -110,6 +156,17 @@
           <h3>Notas</h3>
           <p class="caja-detail-notes"><%= @cash_count.notes %></p>
         </section>
+      <% end %>
+
+      <% if admin? && !@cash_count.annulled? %>
+        <details class="prov-edit prov-annul">
+          <summary class="prov-link">Anular este corte (repetido o mal hecho)</summary>
+          <%= form_with url: annul_cash_count_path(@cash_count), method: :post, local: true, class: "prov-edit-form",
+                        data: { turbo_confirm: "¿Anular el corte #{@cash_count.code}? Deja de contar en la caja y en los sobres, pero se queda en el historial." } do %>
+            <input type="text" name="reason" required maxlength="300" aria-label="Por qué se anula" placeholder="¿Por qué? (ej. se guardó dos veces)">
+            <button type="submit" class="insumo-btn">Anular corte</button>
+          <% end %>
+        </details>
       <% end %>
 
       <div class="caja-detail-actions">

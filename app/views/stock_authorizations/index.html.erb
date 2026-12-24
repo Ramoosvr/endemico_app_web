@@ -9,8 +9,28 @@
   <div class="caja-wrap">
     <div class="caja-switcher"><%= link_to "← Caja", cash_counts_path, class: "caja-history-link" %></div>
 
-    <% if @pending.empty? %>
+    <% if @pending.empty? && @money_pending.empty? %>
       <p class="caja-empty">No hay cortes esperando autorización.</p>
+    <% end %>
+
+    <% @money_pending.each do |a| %>
+      <section class="caja-auth">
+        <h2 class="caja-auth-title">💵 <%= a.corte_label %></h2>
+        <p class="caja-stock-hint">Contó <strong><%= a.user.name %></strong> · <%= a.created_at.in_time_zone.strftime("%d/%m %H:%M") %></p>
+        <p class="caja-auth-reason"><%= a.detail %>.</p>
+        <p class="caja-auth-reason">“<%= a.reason %>”</p>
+        <% if a.earlier_tries.any? %>
+          <details class="caja-auth-tries">
+            <summary>Antes lo intentaron <%= a.earlier_tries.size %> <%= a.earlier_tries.size == 1 ? "vez" : "veces" %></summary>
+            <ul><% a.earlier_tries.each do |t| %><li><%= t.created_at.in_time_zone.strftime("%H:%M") %> · <%= t.user.name %> · <%= t.detail %></li><% end %></ul>
+          </details>
+        <% end %>
+        <div class="caja-auth-actions">
+          <%= button_to "Autorizar esta diferencia", authorize_money_authorization_path(a), class: "auth-button",
+                form: { data: { turbo_confirm: "El corte se va a poder guardar con esa diferencia. ¿Autorizar?" } } %>
+          <%= button_to "Que cuenten otra vez", reject_money_authorization_path(a), class: "caja-auth-reject" %>
+        </div>
+      </section>
     <% end %>
 
     <% @pending.each do |a| %>

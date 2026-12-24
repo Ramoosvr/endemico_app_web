@@ -5311,7 +5311,7 @@ html, body { overflow-x: hidden; }
 }
 .caja-sold-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .caja-sold-field { display: grid; gap: 4px; }
@@ -7362,3 +7362,54 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
   .dt-cols { grid-template-columns: minmax(0, 1fr); }
   .dt-list { height: 300px; }
 }
+
+/* ─── ¿Cuadra el dinero? (corte de caja) ─── */
+.caja-form { grid-template-columns: minmax(0, 1fr); }
+.caja-sold-field { min-width: 0; align-content: end; }
+.caja-sold-input { width: 100%; box-sizing: border-box; min-width: 0; }
+.cuadre { min-width: 0; }
+.cuadre-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.cuadre-table th, .cuadre-table td { padding: 10px 8px; text-align: right; border-bottom: 1px solid rgba(43, 26, 16, .08); font-size: 16px; color: var(--coffee); }
+.cuadre-table thead th { font-size: 12px; font-weight: 500; color: var(--ink-mute); }
+.cuadre-table th:first-child { text-align: left; font-weight: 600; }
+.cuadre-table td:last-child { font-weight: 700; min-width: 8em; }
+.cuadre-row--ok td:last-child { color: #4e7c3a; }
+.cuadre-row--bad th, .cuadre-row--bad td { background: #fdf1ee; color: #b03a1e; }
+.cuadre-lines { margin-top: 10px; font-size: 14px; color: var(--ink-mute); }
+.cuadre-lines summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--terracotta-dark); }
+.cuadre-lines p { margin: 10px 0 0; }
+.cuadre-steps, .sobre-outs { list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.cuadre-steps li, .sobre-outs li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.cuadre-steps strong, .sobre-outs strong { white-space: nowrap; }
+.cuadre-steps-total, .sobre-outs-left { border-top: 1px solid rgba(43, 26, 16, .18); font-weight: 700; }
+.cuadre-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 0; }
+.cuadre-split div { padding: 12px 16px; border-radius: 12px; background: var(--cream); }
+.cuadre-split dt { font-size: 13px; color: var(--ink-mute); }
+.cuadre-split dd { margin: 4px 0 0; font-family: Georgia, serif; font-size: 24px; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.cuadre-split .cuadre-split-sobre { background: #f6e3d3; }
+@media (max-width: 520px) {
+  .cuadre-split { grid-template-columns: 1fr; }
+  .cuadre-table th, .cuadre-table td { padding: 10px 3px; font-size: 13px; }
+  .cuadre-table td:last-child { min-width: 0; }
+}
+
+/* ─── ¿De qué sobre salió? ─── */
+.sobre-pick { min-inline-size: 0; margin: 12px 0 0; padding: 14px 16px; border: 1px solid rgba(43, 26, 16, .14); border-radius: 12px; background: var(--cream); }
+.sobre-pick[hidden] { display: none; }
+.sobre-pick-title { float: left; width: 100%; padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; color: var(--coffee); }
+.sobre-pick-title small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-mute); }
+.sobre-pick-list { clear: both; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 340px; overflow-y: auto; }
+.sobre-pick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 12px; border: 1px solid rgba(43, 26, 16, .12); border-radius: 10px; background: #fff; }
+.sobre-pick-row--on { border-color: var(--terracotta); background: #fdf6ef; }
+.sobre-pick-check { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; flex: 1 1 260px; min-height: 48px; cursor: pointer; }
+.sobre-pick-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--terracotta); }
+.sobre-pick-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 17px; font-weight: 600; letter-spacing: 1px; color: var(--coffee); white-space: nowrap; }
+.sobre-pick-info { font-size: 13px; color: var(--ink-mute); }
+.sobre-pick-amount { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 14px; color: var(--ink-mute); }
+.sobre-pick-amount[hidden] { display: none; }
+.sobre-pick-amount input { width: 120px; min-height: 40px; box-sizing: border-box; padding: 6px 10px; border: 1px solid rgba(43, 26, 16, .2); border-radius: 8px; background: #fff; font-size: 17px; text-align: right; color: var(--coffee); }
+.sobre-pick-hint { margin: 10px 0 0; font-size: 14px; color: var(--ink-mute); }
+.sobre-pick-hint--bad { color: #b03a1e; font-weight: 600; }
+.sobre-pick-hint--ok { color: #4e7c3a; font-weight: 600; }
+.efe-form .sobre-pick { flex: 1 1 100%; margin: 0; }
+.tk-bad .sobre-pick { border-color: var(--missing); box-shadow: 0 0 0 1px var(--missing); }

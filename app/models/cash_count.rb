@@ -26,15 +26,26 @@ class CashCount < ApplicationRecord
     validates :"usd#{d}", numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   end
 
-  # Why the sobre doesn't match (e.g. "se dejó más en caja para un pago a
-  # proveedor"). Required when it doesn't; saved at the top of the notes.
-  attr_accessor :sobre_reason
   # Por qué no cuadra el stock: solo viaja a la autorización (StockCountAttempt).
   attr_accessor :stock_reason
+  # Por qué no cuadra el dinero: solo viaja a la autorización (MoneyCountAttempt).
+  attr_accessor :money_reason
 
-  validate :reparto_cuadra, if: -> { kind == "cierre" }
-  before_save :prepend_sobre_reason
-  validate :stock_cuadra
+  # Diferencia que no cuenta: los centavos no se pueden contar en monedas.
+  CENTS = 1
+  # Pesos sueltos de más o de menos que no detienen el corte (quedan anotados).
+  def self.tolerance = [ Setting.get("corte_tolerancia").to_d, (CENTS - 0.01).to_d ].max
+  # Si dos personas (o dos toques) guardan el mismo corte, solo queda uno.
+  DUPLICATE_WINDOW = 30.minutes
+
+  belongs_to :annulled_by_user, class_name: "User", optional: true
+  has_many :envelope_draws, dependent: :restrict_with_error
+
+  before_validation :read_drawer, on: :create
+  validate :not_saved_twice, on: :create
+  validate :money_cuadra, on: :create
+  validate :stock_cuadra, on: :create
+  after_create :use_authorization
   # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
   after_create_commit -> { SalesReport::Sender.after_cierre(self) }
 
@@ -72,9 +83,60 @@ class CashCount < ApplicationRecord
     missing
   end
 
-  # Se guardó con diferencia en el sobre o en el stock.
+  # Se guardó con diferencia en el dinero o en el stock.
   def cuadra?
-    cash_difference.to_d.zero? && stock_mismatches.empty?
+    money = checked_against_drawer? ? money_mismatches.empty? : cash_difference.to_d.zero?
+    money && stock_mismatches.empty?
+  end
+
+  # Cortes de antes de esta regla: no guardaron cuánto debía haber.
+  def checked_against_drawer? = !cash_expected.nil?
+
+  def drawer = @drawer ||= Cash::Drawer.new
+
+  # [{ "key", "counted", "system" }] de lo que no coincide: pesos, dólares y tarjeta.
+  def money_mismatches
+    return [] unless checked_against_drawer?
+    [ [ "efectivo", total, cash_expected ], [ "dolares", total_usd, usd_expected ],
+      ([ "tarjeta", sold_card, card_expected ] if kind == "cierre") ].compact.filter_map do |key, counted, system|
+      delta = (counted.to_d - system.to_d).abs
+      next if key == "efectivo" ? delta <= self.class.tolerance : delta < CENTS
+      { "key" => key, "counted" => counted.to_d.to_s("F"), "system" => system.to_d.to_s("F") }
+    end
+  end
+
+  # Lo que se quedó en la caja después de este corte.
+  def cash_left = kind == "cierre" ? total.to_d - cash_sobre.to_d : total.to_d
+  def usd_left = kind == "cierre" ? total_usd.to_d - (usd_sobre || total_usd).to_d : total_usd.to_d
+
+  def annulled? = annulled_at.present?
+
+  # Un corte repetido o mal hecho se anula con su motivo; nunca se borra.
+  def annul!(by:, reason:)
+    reason = reason.to_s.squish
+    errors.add(:base, "Este corte ya estaba anulado") if annulled?
+    errors.add(:base, "Escribe por qué se anula (ej. se guardó dos veces)") if reason.blank?
+    errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
+    errors.add(:base, "Ya se sacó dinero de este sobre: primero anula esos pagos") if envelope_draws.live.exists?
+    return false if errors.any?
+    update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason, updated_at: Time.current)
+    true
+  end
+
+  # ── Sobre ──
+
+  # Lo que queda en el sobre de este corte, según lo que se anotó que salió.
+  def envelope_balance = cash_sobre.to_d - envelope_draws.select(&:live?).sum { |d| d.amount.to_d }
+
+  # Sobres de los que se puede sacar dinero. Antes de esta regla no se anotaba
+  # de cuál salía, así que esos solo se ofrecen si son de esta semana o la pasada.
+  def self.open_envelopes
+    cierres.where("cash_sobre > 0").where("cash_expected IS NOT NULL OR created_at >= ?", EnvelopeWeek.current.previous.range.begin)
+           .includes(:envelope_draws).order(created_at: :desc).select { |c| c.envelope_balance.positive? }
+  end
+
+  def envelope_label
+    "#{I18n.l(created_at.in_time_zone.to_date, format: '%d/%m')} #{shift == 'manana' ? 'mañana' : 'tarde'}"
   end
 
   before_save :recalc_total
@@ -84,8 +146,10 @@ class CashCount < ApplicationRecord
   # written by hand on the envelope reads back the same.
   CODE_ALPHABET = "ACDEFHJKMNPRTUVWXY34679".chars.freeze
 
-  scope :aperturas, -> { where(kind: "apertura") }
-  scope :cierres,   -> { where(kind: "cierre") }
+  # Los anulados se ven en el historial, pero no cuentan.
+  scope :live,      -> { where(annulled_at: nil) }
+  scope :aperturas, -> { live.where(kind: "apertura") }
+  scope :cierres,   -> { live.where(kind: "cierre") }
   scope :recent,    -> { order(created_at: :desc) }
 
   def recalc_total
@@ -119,24 +183,14 @@ class CashCount < ApplicationRecord
     hour < 14 ? "manana" : "tarde"
   end
 
-  # Whole day split at 14:00 (same rule as current_shift), so a payment
-  # made at 21:30 still belongs to the tarde shift.
-  def self.payments_range(date, shift)
-    day = date.in_time_zone.all_day
-    split = Time.zone.parse("#{date} 14:00")
-    shift == "manana" ? (day.begin...split) : (split..day.end)
+  # Turno que toca cerrar: si hoy no se ha hecho ningún cierre es el de la
+  # mañana, aunque ya pasen de las 14:00 (antes esos salían como "tarde").
+  def self.next_shift(kind)
+    return current_shift unless kind == "cierre" && Time.current.hour < 17
+    cierres.where(created_at: Time.current.all_day).exists? ? "tarde" : "manana"
   end
 
-  # Pagos a proveedores con efectivo de caja durante el turno (los pagados
-  # con dinero semanal salen de los sobres, no de aquí), menos lo que los
-  # proveedores regresaron a la caja en el turno.
-  def self.supplier_cash_in_shift(date, shift)
-    range = payments_range(date, shift)
-    paid = SupplierPayment.live.where(paid_with: "efectivo", created_at: range).sum(:amount).to_d
-    paid - SupplierRefund.live.where(returned_to: "efectivo", created_at: range).sum(:amount).to_d
-  end
-
-  # Ventas registradas por el sistema en el turno
+  # Ventas por horario: solo para mostrar los cortes de antes de esta regla.
   def self.sales_in_shift(date, shift)
     range = shift_range(date, shift)
     return {} unless range
@@ -150,6 +204,37 @@ class CashCount < ApplicationRecord
     end
     # Views read @sales[:efectivo]; keys are strings, so allow both.
     totals.merge("total" => orders.sum(&:total)).with_indifferent_access
+  end
+
+  # Todo sale de los billetes contados: lo que debe haber, el fondo y el sobre
+  # los calcula el sistema (antes se escribían a mano y siempre "cuadraban").
+  def read_drawer
+    recalc_total
+    self.created_at ||= drawer.now # lo que se venda desde este instante es del siguiente corte
+    if drawer.known?
+      self.cash_expected = drawer.cash
+      self.usd_expected = drawer.usd
+      self.card_expected = drawer.card if kind == "cierre"
+      self.cash_lines = drawer.lines.map { |l| { "label" => l.label, "amount" => l.amount.to_s("F") } }
+    end
+    diff = total - cash_expected.to_d
+    self.cash_difference = (diff if checked_against_drawer? && diff.abs >= CENTS)
+    return unless kind == "cierre"
+
+    self.counted_from = drawer.sales_from
+    self.cash_sales = drawer.cash_sales
+    self.sold_usd = drawer.usd_sales
+    self.sold_cash = total
+    self.cash_fondo = self.class.fondo_for(total)
+    self.cash_sobre = total - cash_fondo
+    # El cambio se da en pesos: los dólares se van completos al sobre.
+    self.usd_sobre = total_usd
+    self.cash_supplier_payments = SupplierPayment.live.where(paid_with: "efectivo", created_at: (counted_from || Time.current.beginning_of_day)..).sum(:amount)
+  end
+
+  # La autorización de Bedelia que cubre esta diferencia, si la hay.
+  def money_authorization
+    @money_authorization ||= MoneyCountAttempt.usable(kind, since: drawer.base&.created_at).find { |a| a.covers?(money_mismatches) }
   end
 
   private
@@ -178,40 +263,21 @@ class CashCount < ApplicationRecord
     end
   end
 
-  # Venta total en efectivo (lo que hay contado en caja, que ya trae
-  # descontado lo pagado hoy a proveedores) = fondo + sobre. Los pagos a
-  # proveedores con efectivo de caja se guardan solo como dato informativo.
-  # Si no cuadra, se guarda igual con la diferencia, explicada en Notas.
-  def reparto_cuadra
-    venta = sold_cash.to_d
-    if venta.negative?
-      errors.add(:base, "La venta en efectivo no puede ser negativa")
-      return
-    end
-    if new_record?
-      self.cash_supplier_payments = self.class.supplier_cash_in_shift(Time.zone.today, shift.presence || self.class.current_shift)
-    end
-    self.cash_fondo = self.class.fondo_for(venta)
-    esperado = venta - cash_fondo
-
-    if cash_sobre.nil?
-      errors.add(:base, "Falta lo que va en el sobre (debe ser $#{format('%.2f', esperado)})")
-      return
-    end
-
-    diff = cash_sobre.to_d - esperado
-    self.cash_difference = diff.zero? ? nil : diff
-    if diff.nonzero? && sobre_reason.to_s.strip.length < 5
-      que = diff.positive? ? "Sobran" : "Faltan"
-      errors.add(:base, "No cuadra: #{que} $#{format('%.2f', diff.abs)} en el sobre (venta $#{format('%.2f', venta)} − fondo $#{format('%.2f', cash_fondo)} = $#{format('%.2f', esperado)}). Vuelve a contar, o escribe por qué no cuadra y guarda así")
-    end
+  def not_saved_twice
+    previous = self.class.live.where(kind: kind, created_at: DUPLICATE_WINDOW.ago..).order(:created_at).last or return
+    errors.add(:base, "Este corte ya se guardó a las #{previous.created_at.in_time_zone.strftime('%H:%M')} (#{previous.code}). No hay que hacerlo otra vez")
   end
 
-  def prepend_sobre_reason
-    reason = sobre_reason.to_s.strip
-    return if reason.empty? || cash_difference.to_d.zero?
-    que = cash_difference.positive? ? "sobran" : "faltan"
-    line = "Sobre no cuadra (#{que} $#{format('%.2f', cash_difference.abs)}): #{reason}"
-    self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
+  # Diego (23 dic): si el dinero contado no es lo que el sistema sabe que hay,
+  # el corte no se guarda. Una diferencia real la autoriza Bedelia por Slack.
+  def money_cuadra
+    errors.add(:base, "Falta lo que se cobró con tarjeta (si no hubo, escribe 0)") if kind == "cierre" && sold_card.nil?
+    return if errors.any? || money_mismatches.empty? || money_authorization
+    errors.add(:base, "No se puede guardar porque el dinero no cuadra. #{MoneyCountAttempt.detail(money_mismatches)}. Vuelve a contar")
+  end
+
+  def use_authorization
+    return if money_mismatches.empty?
+    money_authorization&.update!(cash_count: self)
   end
 end

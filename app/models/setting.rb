@@ -42,6 +42,9 @@ class Setting < ApplicationRecord
     "edna_summary_hour"        => "21",
     "roz_owner_mention"        => "<@U0CH22KDSJH>",
     "corte_approver_mention"   => "<@U0CPY7M7C3W>",
+    "corte_notice_mentions"    => "<@U0CH22KDSJH> <@U0CCS3S9BC1>", # Diego y Emma García
+    "corte_tolerancia"         => "5",
+    "corte_missing_enabled"    => "true",
     "corte_approver_name"      => "Bedelia",
     "corte_approver_users"     => "bedelia, bede",
     "roz_urgent_minutes"       => "60",
@@ -88,6 +91,8 @@ class Setting < ApplicationRecord
     "roz_urgent_minutes"      => :integer,
     "roz_urgent_owner_hour"   => :integer,
     "usd_rate"                => :decimal,
+    "corte_tolerancia"        => :decimal,
+    "corte_missing_enabled"   => :boolean,
     "shift_cutoff_hour"       => :integer,
     "late_tolerance_minutes"  => :integer,
     "vision_abrir_check"      => :boolean,

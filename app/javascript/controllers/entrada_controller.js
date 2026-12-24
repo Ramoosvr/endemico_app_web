@@ -9,7 +9,7 @@ export default class extends Controller {
   static targets = ["start", "ticket", "supplier", "supplierPick", "supplierOtherBox", "supplierOther",
                     "linesBox", "lines", "rest", "total", "missing", "template",
                     "payValue", "payOptions", "payTerms", "payConsignaPill", "payConsignaText", "payEarlierPill", "payEarlierBox", "payEarlier",
-                    "payNow", "paidWith", "payAmount", "payCuadre", "photoBox", "photo", "photoPreview", "photoText", "note",
+                    "payNow", "paidWith", "payAmount", "payCuadre", "sobres", "photoBox", "photo", "photoPreview", "photoText", "note",
                     "review", "dialog", "summary", "extraBox", "extraNote", "extraCost",
                     "newDialog", "newForm", "newError", "newAlternate"]
   static values = { catalog: Array, payments: Array, terms: Object, newUrl: String }
@@ -504,6 +504,9 @@ export default class extends Controller {
     this.restTarget.hidden = !supplier
     this.renderPay(supplier)
     this.renderPayNow()
+    this.paintingSobres = true
+    this.sobrePicker()?.refresh()
+    this.paintingSobres = false
 
     const missing = []
     if (!supplier) missing.push("proveedor")
@@ -559,6 +562,7 @@ export default class extends Controller {
     if (k === "ahora") {
       this.bad(this.paidWithTarget, !this.paidWithTarget.value)
       this.bad(this.payAmountTarget, !(parseFloat(this.payAmountTarget.value) > 0))
+      this.bad(this.sobresTarget, !this.sobresReady())
     }
     this.bad(this.photoBoxTarget, !this.photoTarget.files.length)
     this.bad(this.noteTarget, !this.noteTarget.value.trim())
@@ -670,7 +674,24 @@ export default class extends Controller {
     if (!k) return false
     if (k === "antes") return !!this.payEarlierTarget.value
     if (k === "despues" || k === "consigna") return true
-    return !!this.paidWithLabel() && parseFloat(this.payAmountTarget.value) > 0
+    return !!this.paidWithLabel() && parseFloat(this.payAmountTarget.value) > 0 && this.sobresReady()
+  }
+
+  // Pagado con sobres: hay que decir de cuáles salió (sobre_picker_controller).
+  sobrePicker() {
+    const el = this.sobresTarget.querySelector('[data-controller~="sobre-picker"]')
+    return el && this.application.getControllerForElementAndIdentifier(el, "sobre-picker")
+  }
+
+  sobresReady() {
+    const picker = this.sobrePicker()
+    return !picker || picker.ready
+  }
+
+  // El selector avisa al marcar un sobre; refresh() lo vuelve a pintar, sin ciclo.
+  sobresChanged() {
+    if (this.paintingSobres) return
+    this.refresh()
   }
 
   // ── Confirmación ──

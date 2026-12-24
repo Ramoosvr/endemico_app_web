@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_020000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -151,6 +151,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.json "stock_counts"
     t.string "code"
     t.decimal "cash_difference", precision: 10, scale: 2
+    t.decimal "cash_expected", precision: 10, scale: 2
+    t.decimal "usd_expected", precision: 10, scale: 2
+    t.decimal "card_expected", precision: 10, scale: 2
+    t.decimal "cash_sales", precision: 10, scale: 2
+    t.decimal "usd_sobre", precision: 10, scale: 2
+    t.json "cash_lines"
+    t.datetime "counted_from"
+    t.datetime "annulled_at"
+    t.integer "annulled_by_user_id"
+    t.string "annul_reason"
     t.index ["code"], name: "index_cash_counts_on_code", unique: true
     t.index ["kind", "created_at"], name: "index_cash_counts_on_kind_and_created_at"
     t.index ["shift"], name: "index_cash_counts_on_shift"
@@ -239,6 +249,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.index ["annulled_by_id"], name: "index_drink_tests_on_annulled_by_id"
     t.index ["created_at"], name: "index_drink_tests_on_created_at"
     t.index ["user_id"], name: "index_drink_tests_on_user_id"
+  end
+
+  create_table "envelope_draws", force: :cascade do |t|
+    t.integer "cash_count_id", null: false
+    t.string "drawable_type", null: false
+    t.integer "drawable_id", null: false
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.datetime "released_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cash_count_id"], name: "index_envelope_draws_on_cash_count_id"
+    t.index ["drawable_type", "drawable_id"], name: "index_envelope_draws_on_drawable"
   end
 
   create_table "ingredients", force: :cascade do |t|
@@ -347,6 +369,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.index ["motive"], name: "index_mermas_on_motive"
     t.index ["user_id"], name: "index_mermas_on_user_id"
     t.index ["verdict_by_id"], name: "index_mermas_on_verdict_by_id"
+  end
+
+  create_table "money_count_attempts", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "cash_count_id"
+    t.string "kind", null: false
+    t.string "shift"
+    t.string "status", default: "intento", null: false
+    t.json "rows", default: [], null: false
+    t.text "reason"
+    t.string "resolved_by"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cash_count_id"], name: "index_money_count_attempts_on_cash_count_id"
+    t.index ["status", "created_at"], name: "index_money_count_attempts_on_status_and_created_at"
+    t.index ["user_id"], name: "index_money_count_attempts_on_user_id"
   end
 
   create_table "option_choice_ingredients", force: :cascade do |t|
@@ -798,6 +837,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
   add_foreign_key "drink_test_lines", "ingredients"
   add_foreign_key "drink_tests", "users"
   add_foreign_key "drink_tests", "users", column: "annulled_by_id"
+  add_foreign_key "envelope_draws", "cash_counts"
   add_foreign_key "ingredients", "ingredients", column: "alternate_of_id"
   add_foreign_key "inventory_movements", "ingredients"
   add_foreign_key "inventory_movements", "users", on_delete: :nullify
@@ -805,6 +845,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
   add_foreign_key "mermas", "ingredients"
   add_foreign_key "mermas", "users"
   add_foreign_key "mermas", "users", column: "verdict_by_id"
+  add_foreign_key "money_count_attempts", "cash_counts"
+  add_foreign_key "money_count_attempts", "users"
   add_foreign_key "option_choice_ingredients", "ingredients"
   add_foreign_key "option_choice_ingredients", "option_choices"
   add_foreign_key "option_choices", "option_groups"

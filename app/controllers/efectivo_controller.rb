@@ -12,6 +12,7 @@ class EfectivoController < ApplicationController
     since = @days.days.ago.beginning_of_day
     @rows = @ledger.rows.select { |r| r.at >= since }.reverse
     @older = @ledger.rows.any? { |r| r.at < since }
+    @envelopes = CashCount.open_envelopes
     @withdrawals = CashWithdrawal.includes(:user, :annulled_by_user).recent.limit(15)
     @deposits = CashDeposit.includes(:user, :annulled_by_user).recent.limit(15)
   end
@@ -22,9 +23,9 @@ class EfectivoController < ApplicationController
     if amount <= 0
       redirect_to efectivo_path, alert: "Escribe cuánto se sacó." and return
     end
-    w = current_user.cash_withdrawals.create!(amount: amount, source: source, reason: params[:reason].to_s.strip.presence)
-    redirect_to efectivo_path, notice: "#{w.source_label}: $#{format('%.2f', w.amount)} registrado."
+    w = current_user.cash_withdrawals.create!(amount: amount, source: source, reason: params[:reason].to_s.strip.presence, envelope_picks: envelope_params)
+    redirect_to efectivo_path, notice: "#{w.source_label}: $#{format('%.2f', w.amount)} registrado.#{" Sobre #{w.envelope_codes}." if w.from_envelopes?}"
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to efectivo_path, alert: "No se pudo registrar: #{e.message}"
+    redirect_to efectivo_path, alert: "No se pudo registrar: #{e.record.errors.full_messages.to_sentence}"
   end
 end
