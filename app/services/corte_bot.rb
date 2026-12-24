@@ -3,7 +3,8 @@
 # (#inventario-y-compras) etiquetando a Bedelia, con dos botones: autorizar (el
 # stock queda como lo contaron) o que cuenten otra vez. Siempre autoriza ella,
 # aunque haya contado ella misma (Diego 23 dic: es la head barista). Los botones
-# solo le funcionan a ella y al dueño, como respaldo.
+# solo le funcionan a ella y al dueño, como respaldo. Al dueño se le etiqueta
+# nada más para que se entere.
 module CorteBot
   AUTHORIZE = "corte_autorizar".freeze
   REJECT = "corte_rechazar".freeze
@@ -34,6 +35,7 @@ module CorteBot
   # Con el token de ROZ; si falla, por su webhook (mismo canal y mismos botones).
   def deliver(to, text, blocks)
     text = "<@#{to[:id]}> #{text}" if to[:id]
+    text += "\n👀 Aviso para <@#{owner[:id]}>: autoriza #{to[:name]}, tú no tienes que hacer nada." if owner[:id]
     blocks = [ StockAlert.section(text), blocks.last ]
     token, channel = Roz.bot
     if token
