@@ -3,6 +3,7 @@
 <div class="pos">
   <%= render "shared/header", heading: "Caja", active: :caja, zone: :frontoffice %>
 
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
 
   <div class="caja-wrap" data-controller="cash-count">
@@ -106,7 +107,7 @@
       <% if @stock_items.any? %>
         <section class="caja-sold-section caja-stock" data-controller="stock-count">
           <h3 class="caja-section-title">Conteo de stock</h3>
-          <p class="caja-stock-hint">Cuenta las piezas que hay ahorita. Tiene que coincidir con el sistema. Si no coincide, vuelve a contar.</p>
+          <p class="caja-stock-hint">Cuenta las piezas que hay ahorita. Tiene que coincidir con el sistema; si no coincide, el corte no se guarda.</p>
           <div class="caja-stock-grid">
             <% @stock_items.each do |ing| %>
               <% system = ing.stock.to_d %>
@@ -121,16 +122,24 @@
               </label>
             <% end %>
           </div>
-          <p class="caja-stock-alert" data-stock-count-target="alert" hidden>
-            ⚠️ El stock no cuadra. Vuelve a contar las piezas en rojo; si de verdad hay esa cantidad, escribe por qué y el sistema se corrige con lo que contaste.
-          </p>
-          <label class="caja-reparto-reason" data-stock-count-target="reasonBox" hidden>
-            <span class="caja-reparto-reason-label">✍️ ¿Por qué no cuadra el stock? <em>obligatorio para guardar así</em></span>
-            <%= f.text_area :stock_reason, rows: 2, minlength: 5,
-                  placeholder: "ej. se cobró Coca y se entregó Coca light; se regaló un agua a proveedor",
-                  class: "caja-reparto-reason-input",
-                  data: { stock_count_target: "reason" } %>
-          </label>
+          <% if (auth = @stock_authorization) %>
+            <p class="caja-auth-status caja-auth-status--<%= auth.status %>">
+              <% if auth.pending? %>⏳ Esperando la autorización de <%= CorteBot.approver_for(auth)[:name] %>: <%= auth.detail %>. <%= link_to "Actualizar", new_cash_count_path(kind: @kind, shift: @shift) %>
+              <% elsif auth.status == "autorizado" %>✅ <%= auth.resolved_by.capitalize %> autorizó y el inventario ya se corrigió. <%= auth.detail %>.
+              <% else %>↩️ <%= auth.resolved_by.capitalize %> pidió contar otra vez. <%= auth.detail %>.<% end %>
+            </p>
+          <% end %>
+          <div class="caja-stock-block" data-stock-count-target="alert" hidden>
+            <p class="caja-stock-block-title">🔒 El stock no cuadra y así no se puede guardar el corte</p>
+            <p><strong>1.</strong> Vuelve a contar las piezas en rojo.</p>
+            <p><strong>2.</strong> ¿Ya recontaste y de verdad hay esa cantidad? Escribe qué pasó y pide autorización. Lo que llevas capturado no se borra.</p>
+            <%= f.text_area :stock_reason, rows: 2, minlength: 5, "aria-label": "Qué pasó con el stock",
+                  placeholder: "ej. ya conté dos veces y falta un agua",
+                  class: "caja-reparto-reason-input", data: { stock_count_target: "reason", action: "input->stock-count#checkReason" } %>
+            <button type="submit" class="caja-stock-ask" formnovalidate data-keep-draft
+                    formaction="<%= stock_authorizations_path(page_shift: @shift) %>"
+                    data-stock-count-target="ask" disabled>Pedir autorización</button>
+          </div>
         </section>
       <% end %>
 
@@ -198,7 +207,7 @@
 
       <div class="caja-notes">
         <%= f.label :notes, "Notas", class: "caja-notes-label" %>
-        <%= f.text_area :notes, rows: 2, placeholder: "Comentarios del turno; si el stock no cuadra, explica aquí por qué", class: "caja-notes-input" %>
+        <%= f.text_area :notes, rows: 2, placeholder: "Comentarios del turno", class: "caja-notes-input" %>
       </div>
 
       <footer class="caja-foot">

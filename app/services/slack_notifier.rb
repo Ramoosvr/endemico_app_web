@@ -31,14 +31,14 @@ class SlackNotifier
 
   # Synchronous. Returns nil when it worked, or the error text.
   # blocks: optional Slack Block Kit layout; text is the notification preview.
-  def self.post(text, url: webhook_url, blocks: nil)
+  def self.post(text, url: webhook_url, blocks: nil, **extra)
     return "Falta la URL del webhook de Slack (empieza con #{HOST_PREFIX})" if url.blank?
     uri = URI(url)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
     http.open_timeout = 5
     http.read_timeout = 5
-    res = http.post(uri.path, { text: text, blocks: blocks }.compact.to_json, "Content-Type" => "application/json")
+    res = http.post(uri.path, { text: text, blocks: blocks, **extra }.compact.to_json, "Content-Type" => "application/json")
     res.is_a?(Net::HTTPSuccess) ? nil : "Slack respondió #{res.code}: #{res.body.to_s.truncate(120)}"
   rescue StandardError => e
     "#{e.class}: #{e.message}"

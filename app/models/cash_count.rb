@@ -12,7 +12,7 @@ class CashCount < ApplicationRecord
   # "PAN DULCE" archivado; Matriz reusó el código para el Pie Guayaba).
   # EMB-06 = Topo Chico (producto "Topo chico" y Refresher; antes AGU-04); EMB-02 = San Pellegrino.
   STOCK_COUNT_CODES = %w[POS-04 POS-02 POS-03 POS-05 POS-09 EMB-03 EMB-04 EMB-05 POS-211 EMB-01 EMB-06 EMB-02].freeze
-  # Nota de los ajustes que deja un corte con diferencia en el stock.
+  # Nota de los ajustes autorizados cuando el corte no cuadra.
   STOCK_ADJUST_NOTE = "Conteo de stock en corte".freeze
 
   belongs_to :user
@@ -29,15 +29,12 @@ class CashCount < ApplicationRecord
   # Why the sobre doesn't match (e.g. "se dejó más en caja para un pago a
   # proveedor"). Required when it doesn't; saved at the top of the notes.
   attr_accessor :sobre_reason
-  # Por qué no cuadra el conteo de stock. Obligatorio si hay diferencia;
-  # queda al inicio de las notas y en el ajuste de cada pieza.
+  # Por qué no cuadra el stock: solo viaja a la autorización (StockCountAttempt).
   attr_accessor :stock_reason
 
   validate :reparto_cuadra, if: -> { kind == "cierre" }
   before_save :prepend_sobre_reason
-  before_save :prepend_stock_reason
   validate :stock_cuadra
-  after_create :adjust_stock_to_count
   # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
   after_create_commit -> { SalesReport::Sender.after_cierre(self) }
 
@@ -56,6 +53,23 @@ class CashCount < ApplicationRecord
 
   def stock_mismatches
     Array(stock_counts).reject { |r| r["counted"].to_d == r["system"].to_d }
+  end
+
+  # Lee lo contado contra el stock de este momento; regresa lo que falta contar.
+  def read_stock_count
+    counted = counted_stock || {}
+    rows = []
+    missing = []
+    self.class.stock_count_items.each do |ing|
+      raw = counted[ing.external_id].to_s.strip
+      if raw !~ /\A\d+\z/
+        missing << ing.name
+        next
+      end
+      rows << { "code" => ing.external_id, "name" => ing.name, "system" => ing.stock.to_d.round(3).to_s, "counted" => raw }
+    end
+    self.stock_counts = rows if missing.empty?
+    missing
   end
 
   # Se guardó con diferencia en el sobre o en el stock.
@@ -151,44 +165,16 @@ class CashCount < ApplicationRecord
     self.code = prefix + SecureRandom.alphanumeric(6).upcase
   end
 
-  # Every listed piece is counted; the system stock is read at save time.
-  # A difference is allowed only with a note that explains it.
+  # Diego (23 dic): si una pieza no coincide con el sistema, el corte no se
+  # guarda. Una diferencia real la autoriza Bedelia por Slack (StockCountAttempt),
+  # y eso corrige el stock; así el conteo vuelve a coincidir y ya deja guardar.
   def stock_cuadra
     return unless new_record?
-    counted = counted_stock || {}
-    rows = []
-    missing = []
-    self.class.stock_count_items.each do |ing|
-      raw = counted[ing.external_id].to_s.strip
-      if raw !~ /\A\d+\z/
-        missing << ing.name
-        next
-      end
-      rows << { "code" => ing.external_id, "name" => ing.name, "system" => ing.stock.to_d.round(3).to_s, "counted" => raw }
-    end
+    missing = read_stock_count
     if missing.any?
       errors.add(:base, "Falta contar: #{missing.join(', ')}")
-      return
-    end
-    self.stock_counts = rows
-    diffs = stock_mismatches
-    if diffs.any? && stock_reason.to_s.strip.length < 5
-      errors.add(:base, "El stock no cuadra: #{stock_diff_detail}. Vuelve a contar, o escribe por qué no cuadra y guarda así")
-    end
-  end
-
-  # Lo contado manda: si no cuadró (y se explicó en Notas), el stock queda
-  # en lo contado con un "ajuste" por la diferencia, así el siguiente turno
-  # arranca del número real y la diferencia no se arrastra turno tras turno.
-  # Corre dentro de la misma transacción del corte.
-  def adjust_stock_to_count
-    stock_mismatches.each do |r|
-      ing = Ingredient.find_by(external_id: r["code"])
-      next unless ing
-      delta = r["counted"].to_d - ing.stock.to_d
-      next if delta.zero?
-      ing.apply_movement!(delta, kind: "ajuste", user: user,
-                          note: "#{STOCK_ADJUST_NOTE} #{code} (#{kind_label.downcase}): sistema #{r['system'].to_d.to_i}, contado #{r['counted']}. Motivo: #{stock_reason.to_s.strip.truncate(150)}")
+    elsif stock_mismatches.any?
+      errors.add(:base, "No se puede guardar porque el stock no cuadra. #{StockCountAttempt.detail(stock_mismatches)}. Vuelve a contar")
     end
   end
 
@@ -226,20 +212,6 @@ class CashCount < ApplicationRecord
     return if reason.empty? || cash_difference.to_d.zero?
     que = cash_difference.positive? ? "sobran" : "faltan"
     line = "Sobre no cuadra (#{que} $#{format('%.2f', cash_difference.abs)}): #{reason}"
-    self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
-  end
-
-  def stock_diff_detail
-    stock_mismatches.map do |r|
-      delta = r["counted"].to_d - r["system"].to_d
-      "#{r['name']} #{delta.positive? ? 'sobran' : 'faltan'} #{delta.abs.to_i} (sistema #{r['system'].to_d.to_i}, contado #{r['counted']})"
-    end.join(", ")
-  end
-
-  def prepend_stock_reason
-    reason = stock_reason.to_s.strip
-    return if reason.empty? || stock_mismatches.empty?
-    line = "Stock no cuadra (#{stock_diff_detail}): #{reason}"
     self.notes = [ line, notes.to_s.strip.presence ].compact.join(" · ")
   end
 end

@@ -27,7 +27,7 @@ module Api
       end
 
       # Interactivity de ROZ (Request URL: /api/v1/slack/interactions): las
-      # casillas de "Por pedir". Slack quiere respuesta en 3 s, así que se
+      # casillas de "Por pedir" y los botones para autorizar un corte. Slack quiere respuesta en 3 s, así que se
       # contesta ya y la lista se actualiza en segundo plano.
       def interactions
         body = request.raw_post.to_s
@@ -40,7 +40,7 @@ module Api
         payload = JSON.parse(params[:payload].to_s) rescue {}
         if payload["type"] == "block_actions"
           Thread.new do
-            Rails.application.executor.wrap { Roz.handle_interaction(payload) }
+            Rails.application.executor.wrap { CorteBot.handles?(payload) ? CorteBot.handle_interaction(payload) : Roz.handle_interaction(payload) }
           rescue StandardError => e
             Rails.logger.error("[roz] interaction #{e.class}: #{e.message}")
           end
