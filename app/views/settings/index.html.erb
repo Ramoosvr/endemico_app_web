@@ -223,7 +223,7 @@
   <section class="ajustes-group" id="baristas">
     <header class="ajustes-head">
       <h2 class="ajustes-title">Baristas</h2>
-      <p class="ajustes-hint">Aparecen en "¿Quién eres?" al pedir cortesías (<%= Orders::StaffAllowance::DAILY %> gratis al día cada una) y en el checador. Marca su día de descanso para que Vision no la cuente como falta. Cada una da de alta el Face ID de su celular para checar. Se desactivan en vez de borrarse para no perder su historial.</p>
+      <p class="ajustes-hint">Aparecen en "¿Quién eres?" al pedir cortesías (<%= Orders::StaffAllowance::DAILY %> gratis al día cada una) y en el checador. Marca su día de descanso para que Vision no la cuente como falta. Cada una da de alta el Face ID de su celular para checar. Con su ID de Slack (en su perfil: ⋮ → Copiar ID de miembro), Remy la etiqueta cuando está en turno y hay que preparar algo. Se desactivan en vez de borrarse para no perder su historial.</p>
     </header>
     <ul class="bnames">
       <% @baristas.each do |b| %>
@@ -243,6 +243,12 @@
             <%= link_to (n.zero? ? "Dar de alta Face ID" : "Face ID ✓"), barista_faceid_path(b), class: "bnames-faceid#{' bnames-faceid--on' if n.positive?}" %>
             <%= button_to (b.active ? "Desactivar" : "Activar"), ajustes_barista_toggle_path(b), method: :patch, class: "bnames-toggle" %>
           </span>
+          <%= form_with url: ajustes_barista_slack_path(b), method: :patch, local: true, class: "bnames-slack" do |f| %>
+            <label class="bnames-rest-label" for="slack_user_id_<%= b.id %>">Slack</label>
+            <%= f.text_field :slack_user_id, value: b.slack_user_id, id: "slack_user_id_#{b.id}", placeholder: "ID de miembro", maxlength: 20,
+                  autocomplete: "off", autocapitalize: "characters", spellcheck: false %>
+            <%= f.submit "Guardar", class: "bnames-toggle", "aria-label": "Guardar Slack de #{b.name}" %>
+          <% end %>
         </li>
       <% end %>
     </ul>

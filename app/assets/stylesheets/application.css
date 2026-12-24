@@ -7059,6 +7059,8 @@ a.alm-day--link:hover { background: rgba(255, 255, 255, .55); }
 .bnames-rest-label { color: var(--ink-mute); margin-right: 4px; }
 .bnames-day { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(43, 26, 16, .15); background: #fff; color: var(--ink-mute); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
 .bnames-day--on { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
+.bnames-slack { display: flex; flex-basis: 100%; align-items: center; gap: 8px; }
+.bnames-slack input[type="text"] { width: 150px; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(43, 26, 16, .15); font: inherit; font-size: 14px; }
 .asis-rest { display: inline-block; padding: 1px 8px; border-radius: 99px; background: rgba(43, 26, 16, .06); color: var(--ink-mute); font-size: 12px; font-weight: 600; }
 .asis-row--descanso td { color: var(--ink-mute); }
 .prov-annulled td { color: var(--ink-mute); }

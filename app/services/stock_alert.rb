@@ -10,7 +10,8 @@
 # does not trigger again until it is restocked above it and drops again.
 #
 # Lo que se prepara en la cafetería (aderezos y sándwiches preparados) no va
-# en esa lista: lo avisa Chef en su propio canal.
+# en esa lista: lo avisa Chef en su propio canal, etiquetando a quienes están
+# en turno según el checador (Attendance::OnShift).
 # Batch products (Sandwich): when BATCH_LOW pieces are left, or none.
 module StockAlert
   BATCH_LOW = 2
@@ -62,7 +63,7 @@ module StockAlert
       else
         ":stew: Hay que preparar *#{ing.name}*: quedan #{DailyStockReport.qty(after, ing)} (mínimo #{DailyStockReport.qty(ing.min_stock, ing)})."
       end
-      SlackNotifier.post_later(text, url: SlackNotifier.chef_url)
+      SlackNotifier.post_later(tag_shift(text), url: SlackNotifier.chef_url)
     end
   end
 
@@ -196,7 +197,13 @@ module StockAlert
       elsif before > BATCH_LOW && after <= BATCH_LOW
         ":warning: Quedan #{after} *#{product.name}* preparados. Hay que preparar más."
       end
-    deliver(text, url: SlackNotifier.chef_url) if text
+    deliver(tag_shift(text), url: SlackNotifier.chef_url) if text
+  end
+
+  # Etiqueta a quienes están en turno para que lo preparen; si nadie ha checado, sale sin etiquetas.
+  def tag_shift(text)
+    who = Attendance::OnShift.mentions
+    who ? "#{text}\n👉 #{who}: les toca prepararlo." : text
   end
 
   def deliver(text, url: SlackNotifier.webhook_url)

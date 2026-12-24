@@ -9,6 +9,10 @@ class Barista < ApplicationRecord
 
   normalizes :name, with: ->(name) { name.to_s.squish }
 
+  # Acepta el ID solo o pegado como mención (<@U0123ABC>).
+  normalizes :slack_user_id, with: ->(id) { id.to_s.delete("<@>").strip.upcase.presence }
+
+  validates :slack_user_id, format: { with: /\A[UW][A-Z0-9]{6,}\z/, message: "no es un ID de Slack (empieza con U)" }, allow_nil: true
   validates :name, presence: true, uniqueness: { case_sensitive: false }
 
   scope :active,  -> { where(active: true) }

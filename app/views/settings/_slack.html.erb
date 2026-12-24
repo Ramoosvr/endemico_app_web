@@ -237,7 +237,7 @@
         <h3>👨‍🍳 Remy <small>· preparación</small></h3>
         <span class="slack-status<%= ' slack-status--on' if chef_own %>"><%= chef_own ? "Conectado" : "Sin conectar" %></span>
       </header>
-      <p class="slack-card-text">Avisa cada vez que registran algo en Preparación (cold brew, aderezos, sándwiches), cuando quedan <%= StockAlert::BATCH_LOW %> sándwiches o algo preparado llega a su mínimo. Y manda qué preparar:</p>
+      <p class="slack-card-text">Avisa cada vez que registran algo en Preparación (cold brew, aderezos, sándwiches), cuando quedan <%= StockAlert::BATCH_LOW %> sándwiches o algo preparado llega a su mínimo, etiquetando a quienes checaron entrada y siguen en turno. Y manda qué preparar:</p>
       <div class="slack-times">
         <label class="slack-time">
           <input type="hidden" name="settings[daily_report_enabled]" value="false">
