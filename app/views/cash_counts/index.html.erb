@@ -33,6 +33,10 @@
           <% end %>
         </ul>
       </div>
+      <% propinas = @week.tips %>
+      <% if propinas.values.sum.positive? %>
+        <p class="caja-stock-hint">Propinas de la semana (aparte de lo vendido): tarjeta <strong>$<%= number_with_delimiter(format('%.2f', propinas[:card])) %></strong> · efectivo <strong>$<%= number_with_delimiter(format('%.2f', propinas[:cash])) %></strong></p>
+      <% end %>
       <dl class="caja-sobres-sum">
         <div><dt>Guardado en sobres</dt><dd>$<%= number_with_delimiter(format('%.2f', @week.sobres_total)) %></dd></div>
         <div><dt>Pagado a proveedores</dt><dd>−$<%= number_with_delimiter(format('%.2f', @week.payments_total)) %></dd></div>

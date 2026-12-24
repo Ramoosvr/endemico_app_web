@@ -151,6 +151,16 @@
         </section>
       <% end %>
 
+      <% if @cash_count.tips? %>
+        <section class="caja-detail-section">
+          <h3>Propinas</h3>
+          <dl class="caja-detail-sold">
+            <div><dt>En tarjeta</dt><dd>$<%= number_with_delimiter(format('%.2f', @cash_count.tip_card || 0)) %></dd></div>
+            <div><dt>En efectivo</dt><dd>$<%= number_with_delimiter(format('%.2f', @cash_count.tip_cash || 0)) %></dd></div>
+          </dl>
+        </section>
+      <% end %>
+
       <% if @cash_count.notes.present? %>
         <section class="caja-detail-section">
           <h3>Notas</h3>

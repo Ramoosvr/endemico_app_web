@@ -47,6 +47,7 @@ class CashCount < ApplicationRecord
   validate :tabs_are_paid, on: :create
   validate :money_cuadra, on: :create
   validate :stock_cuadra, on: :create
+  validate :tips_written, on: :create, if: -> { kind == "cierre" }
   after_create :use_authorization
   # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
   after_create_commit -> { SalesReport::Sender.after_cierre(self) }
@@ -106,6 +107,9 @@ class CashCount < ApplicationRecord
       { "key" => key, "counted" => counted.to_d.to_s("F"), "system" => system.to_d.to_s("F") }
     end
   end
+
+  # Propinas del turno: se anotan, pero no son venta ni cuentan en el cuadre.
+  def tips? = !tip_card.nil? || !tip_cash.nil?
 
   # Lo que se quedó en la caja después de este corte.
   def cash_left = kind == "cierre" ? total.to_d - cash_sobre.to_d : total.to_d
@@ -262,6 +266,14 @@ class CashCount < ApplicationRecord
       errors.add(:base, "Falta contar: #{missing.join(', ')}")
     elsif stock_mismatches.any?
       errors.add(:base, "No se puede guardar porque el stock no cuadra. #{StockCountAttempt.detail(stock_mismatches)}. Vuelve a contar")
+    end
+  end
+
+  def tips_written
+    { tip_card: "tarjeta", tip_cash: "efectivo" }.each do |field, name|
+      value = public_send(field)
+      errors.add(:base, "Falta la propina en #{name} (si no hubo, escribe 0)") if value.nil?
+      errors.add(:base, "La propina en #{name} no puede ser negativa") if value&.negative?
     end
   end
 
