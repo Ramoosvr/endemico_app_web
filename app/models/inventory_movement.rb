@@ -5,6 +5,7 @@ class InventoryMovement < ApplicationRecord
     "devolucion"        => "Devolución (regresa al stock)",
     "devolucion_merma"  => "Devolución ya preparada (merma)",
     "merma"             => "Merma",
+    "prueba"            => "Prueba de bebida nueva",
     "devolucion_proveedor" => "Devolución a proveedor",
     "compra"            => "Compra",
     "produccion"        => "Preparación (sándwiches y aderezos)",
@@ -19,6 +20,7 @@ class InventoryMovement < ApplicationRecord
   # Llegó mercancía: el pago a proveedor que cubre esta entrada (bot Paco).
   belongs_to :supplier_payment, optional: true
   belongs_to :arrival_ticket, optional: true
+  belongs_to :drink_test, optional: true
   belongs_to :price_reviewed_by, class_name: "User", optional: true
   # Por caducar: quién dijo qué pasó con lo que quedaba de esta entrada.
   belongs_to :expiry_handled_by, class_name: "User", optional: true

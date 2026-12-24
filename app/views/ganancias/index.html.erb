@@ -34,7 +34,7 @@
     <div class="rep-summary-card">
       <span class="rep-summary-label">Nos costó</span>
       <strong class="rep-summary-value"><%= money.(@totals[:cost]) %></strong>
-      <small>Incluye <%= @totals[:given] %> cortesías</small>
+      <small>Incluye <%= @totals[:given] %> cortesías<% if @drink_tests_cost.positive? %> y <%= money.(@drink_tests_cost) %> de bebidas nuevas en prueba<% end %></small>
     </div>
     <div class="rep-summary-card rep-summary-card--money">
       <span class="rep-summary-label"><%= @totals[:profit].negative? ? "Perdido" : "Ganado" %></span>

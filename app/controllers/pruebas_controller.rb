@@ -16,6 +16,13 @@ class PruebasController < ApplicationController
                    .includes(:user, order_items: [ :product, :removed_ingredients, :extras, :chosen_options ])
                    .order(completed_at: :desc)
                    .limit(100)
+
+    @drink_tests = DrinkTest.where(created_at: 30.days.ago..).includes(:user, lines: :ingredient)
+                            .order(created_at: :desc).to_a
+    live = @drink_tests.reject(&:annulled?)
+    @drink_tests_count = live.size
+    @drink_tests_cost = live.sum(&:cost)
+    @drink_tests_usage = DrinkTest.usage(live)
   end
 
   # Same pop-up and same rules as a sale in the POS (size, flavor, milk,
