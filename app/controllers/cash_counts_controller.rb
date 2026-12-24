@@ -14,6 +14,7 @@ class CashCountsController < ApplicationController
     @today_withdrawals = CashWithdrawal.valid.today.includes(:user)
 
     semana = Date.parse(params[:semana].to_s) rescue nil
+    @pending_authorizations = admin? ? StockCountAttempt.pending.count : 0
     @week = EnvelopeWeek.for([ semana || Date.current, Date.current ].min)
   end
 
@@ -39,6 +40,7 @@ class CashCountsController < ApplicationController
       PacoBot.cierre_saved(@cash_count) # recuerda la mercancía del turno sin pago
       redirect_to cash_count_path(@cash_count), notice: "Corte de #{@cash_count.kind_label.downcase} guardado: $#{format('%.2f', @cash_count.total)}. Código: #{@cash_count.code}.#{' Se guardó con diferencia.' unless @cash_count.cuadra?}"
     else
+      StockCountAttempt.log!(@cash_count) if @cash_count.stock_mismatches.any?
       @kind  = @cash_count.kind
       @shift = @cash_count.shift || CashCount.current_shift
       @sales = CashCount.sales_in_shift(Date.current, @shift) if @kind == "cierre"
@@ -53,6 +55,7 @@ class CashCountsController < ApplicationController
     @week = EnvelopeWeek.current
     @supplier_cash = CashCount::SHIFTS.to_h { |s| [ s, CashCount.supplier_cash_in_shift(Date.current, s).to_f ] }
     @stock_items = CashCount.stock_count_items
+    @stock_authorization = StockCountAttempt.current_for_corte
     @unpaid_entradas = CashCount::SHIFTS.to_h { |sh| [ sh, PacoBot.unpaid_in_shift(Date.current, sh) ] }
   end
 
@@ -62,7 +65,7 @@ class CashCountsController < ApplicationController
 
   def cash_count_params
     permitted = [
-      :kind, :shift, :notes, :sobre_reason, :stock_reason,
+      :kind, :shift, :notes, :sobre_reason,
       :sold_cash, :sold_card, :sold_usd, :sold_transfer, :cash_sobre
     ] + CashCount::DENOMINATIONS.map { |d| :"d#{d}" } +
       CashCount::USD_DENOMINATIONS.map { |d| :"usd#{d}" }

@@ -8,6 +8,9 @@
       <h2><%= can_see?(:caja) ? "Todos los cortes" : "Mis cortes" %></h2>
       <%= link_to "+ Nuevo corte", new_cash_count_path, class: "caja-history-new" %>
     </div>
+    <% if admin? %>
+      <p class="caja-auth-status"><%= link_to "Conteos que no cuadraron y autorizaciones", stock_authorizations_path %><%= " · #{@pending_authorizations} por autorizar" if @pending_authorizations.positive? %></p>
+    <% end %>
 
     <section class="caja-history-all caja-sobres" id="semana">
       <div class="caja-sobres-head">

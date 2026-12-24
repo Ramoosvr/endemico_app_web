@@ -130,6 +130,11 @@ Rails.application.routes.draw do
   post "proveedores/devoluciones/:refund_id/anular" => "supplier_payments#annul_refund", as: :anular_devolucion
 
   get  "caja"        => "cash_counts#index",  as: :cash_counts
+  # Antes de caja/:id. Corte con stock que no cuadra: pedir y resolver autorización.
+  get  "caja/autorizaciones"               => "stock_authorizations#index",     as: :stock_authorizations
+  post "caja/autorizaciones"               => "stock_authorizations#create"
+  post "caja/autorizaciones/:id/autorizar" => "stock_authorizations#authorize", as: :authorize_stock_authorization
+  post "caja/autorizaciones/:id/rechazar"  => "stock_authorizations#reject",    as: :reject_stock_authorization
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count
   get  "caja/:id"    => "cash_counts#show",   as: :cash_count
   post "caja"        => "cash_counts#create"

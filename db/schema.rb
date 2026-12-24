@@ -645,6 +645,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.index ["user_id"], name: "index_shift_leads_on_user_id"
   end
 
+  create_table "stock_count_attempts", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "kind", null: false
+    t.string "shift"
+    t.string "status", default: "intento", null: false
+    t.json "rows", default: [], null: false
+    t.text "reason"
+    t.string "resolved_by"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status", "created_at"], name: "index_stock_count_attempts_on_status_and_created_at"
+    t.index ["user_id"], name: "index_stock_count_attempts_on_user_id"
+  end
+
   create_table "stock_count_lines", force: :cascade do |t|
     t.integer "stock_count_id", null: false
     t.integer "ingredient_id", null: false
@@ -819,6 +834,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
   add_foreign_key "recipe_lines", "products"
   add_foreign_key "shift_leads", "baristas"
   add_foreign_key "shift_leads", "users"
+  add_foreign_key "stock_count_attempts", "users"
   add_foreign_key "stock_count_lines", "baristas"
   add_foreign_key "stock_count_lines", "ingredients"
   add_foreign_key "stock_count_lines", "inventory_movements"

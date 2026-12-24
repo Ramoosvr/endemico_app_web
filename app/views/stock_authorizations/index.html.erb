@@ -1,0 +1,65 @@
+<% content_for :title, "Autorizar cortes · Endémico" %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Autorizar cortes", active: :caja, zone: :frontoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="caja-wrap">
+    <div class="caja-switcher"><%= link_to "← Caja", cash_counts_path, class: "caja-history-link" %></div>
+
+    <% if @pending.empty? %>
+      <p class="caja-empty">No hay cortes esperando autorización.</p>
+    <% end %>
+
+    <% @pending.each do |a| %>
+      <section class="caja-auth">
+        <h2 class="caja-auth-title"><%= a.corte_label %></h2>
+        <p class="caja-stock-hint">Contó <strong><%= a.user.name %></strong> · <%= a.created_at.in_time_zone.strftime("%d/%m %H:%M") %></p>
+        <table class="pruebas-table caja-stock-table">
+          <thead><tr><th>Producto</th><th class="rep-right">Sistema</th><th class="rep-right">Contado</th><th class="rep-right">Diferencia</th></tr></thead>
+          <tbody>
+            <% a.rows.each do |r| %>
+              <% delta = r["counted"].to_d - r["system"].to_d %>
+              <tr class="caja-stock-row--bad">
+                <td><%= r["name"] %></td>
+                <td class="rep-right"><%= StockCountAttempt.qty(r["system"]) %></td>
+                <td class="rep-right"><%= r["counted"] %></td>
+                <td class="rep-right"><%= "+" if delta.positive? %><%= StockCountAttempt.qty(delta) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <p class="caja-auth-reason">“<%= a.reason %>”</p>
+        <% if a.earlier_tries.any? %>
+          <details class="caja-auth-tries">
+            <summary>Antes lo intentaron <%= a.earlier_tries.size %> <%= a.earlier_tries.size == 1 ? "vez" : "veces" %></summary>
+            <ul><% a.earlier_tries.each do |t| %><li><%= t.created_at.in_time_zone.strftime("%H:%M") %> · <%= t.user.name %> · <%= t.detail %></li><% end %></ul>
+          </details>
+        <% end %>
+        <div class="caja-auth-actions">
+          <%= button_to "Autorizar y corregir inventario", authorize_stock_authorization_path(a), class: "auth-button",
+                form: { data: { turbo_confirm: "El inventario va a quedar como lo contaron. ¿Autorizar?" } } %>
+          <%= button_to "Que cuenten otra vez", reject_stock_authorization_path(a), class: "caja-auth-reject" %>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @history.any? %>
+      <section class="caja-detail-section">
+        <h3>Conteos que no cuadraron</h3>
+        <ul class="caja-auth-history">
+          <% @history.each do |a| %>
+            <li>
+              <strong><%= a.created_at.in_time_zone.strftime("%d/%m %H:%M") %> · <%= a.user.name %></strong>
+              <span class="caja-auth-tag caja-auth-tag--<%= a.status %>"><%= a.status.capitalize %><%= " por #{a.resolved_by}" if a.resolved_by %></span>
+              <div><%= a.corte_label %> · <%= a.detail %></div>
+              <% if a.reason.present? %><div class="caja-stock-hint">“<%= a.reason %>”</div><% end %>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  </div>
+</div>

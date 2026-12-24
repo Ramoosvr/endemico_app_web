@@ -11,7 +11,12 @@ export default class extends Controller {
 
   connect() {
     this.onInput = () => this.scheduleSave()
-    this.onSubmit = () => { this.submitting = true; this.clear() }
+    // "Pedir autorización" manda el conteo pero no guarda el corte: el borrador sigue.
+    this.onSubmit = (event) => {
+      if (event.submitter?.hasAttribute("data-keep-draft")) { this.save(); return }
+      this.submitting = true
+      this.clear()
+    }
     this.element.addEventListener("input", this.onInput)
     this.element.addEventListener("change", this.onInput)
     this.element.addEventListener("submit", this.onSubmit)
@@ -78,7 +83,8 @@ export default class extends Controller {
     this.fields().forEach((el) => {
       if (!(el.name in draft.values)) return
       const saved = draft.values[el.name]
-      if (this.isBlank(el.value.trim()) && !this.isBlank(saved.trim())) {
+      // Un 0 escrito en el conteo de stock también cuenta como capturado.
+      if (this.isBlank(el.value.trim()) && saved.trim() !== "" && saved !== el.value) {
         el.value = saved
         el.dispatchEvent(new Event("input", { bubbles: true }))
         restored = true

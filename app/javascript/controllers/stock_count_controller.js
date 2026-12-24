@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Cierre: conteo físico de piezas contra el stock del sistema.
+// Conteo físico de piezas contra el stock del sistema. Si no cuadra, el corte
+// no se guarda: se recuenta, se registra lo que faltó o se pide autorización.
 export default class extends Controller {
-  static targets = ["cell", "diff", "alert", "reasonBox", "reason"]
+  static targets = ["cell", "diff", "alert", "reason", "ask"]
 
   connect() { this.check() }
 
@@ -23,9 +24,14 @@ export default class extends Controller {
         bad = true
       }
     })
-    // Si no cuadra: aviso y motivo obligatorio.
     if (this.hasAlertTarget) this.alertTarget.hidden = !bad
-    if (this.hasReasonBoxTarget) this.reasonBoxTarget.hidden = !bad
-    if (this.hasReasonTarget) this.reasonTarget.required = bad
+    this.bad = bad
+    this.checkReason()
+  }
+
+  checkReason() {
+    const missing = this.cellTargets.some((cell) => cell.querySelector("input").value === "")
+    const written = this.hasReasonTarget && this.reasonTarget.value.trim().length >= 5
+    if (this.hasAskTarget) this.askTarget.disabled = !(this.bad && written && !missing)
   }
 }
