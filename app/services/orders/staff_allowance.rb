@@ -1,7 +1,8 @@
 module Orders
-  # Cortesías de baristas: cada barista tiene DAILY productos gratis al día
-  # (cualquier cosa del menú menos sándwiches, que siempre pagan su costo).
-  # Lo demás se cobra al costo, como siempre. Todo descuenta inventario igual.
+  # Cortesías de baristas: cada barista tiene DAILY productos gratis al día.
+  # Los de NOT_FREE nunca salen gratis (Diego 23/12): se los llevan al costo,
+  # igual que todo lo que pidan después de sus cortesías. Todo descuenta
+  # inventario igual.
   #
   # apply! reparte lo que le queda del día entre los productos del pedido
   # abierto, en el orden en que se agregaron. Se llama después de cada cambio
@@ -9,8 +10,15 @@ module Orders
   class StaffAllowance
     DAILY = 2
 
+    # Se buscan por nombre (sin acentos), así un sabor nuevo ("Smoothie Mango",
+    # "Matcha caliente") queda fuera solo.
+    NOT_FREE = /sandwich|matcha|frappe|\bciao\b|\brol(es)? de canela\b|\bpies?\b|smoothie/
+    AT_COST_LABEL = "smoothies, frappé, matcha, CIAO, rol de canela, pie y sándwich".freeze
+
     def self.eligible?(product)
-      !(product.batch_production? || product.name.to_s.match?(/s[aá]ndwich/i))
+      return false if product.batch_production? || product.subkind == "frappes"
+
+      !I18n.transliterate(product.name.to_s).downcase.match?(NOT_FREE)
     end
 
     # Productos gratis que la barista ya tomó hoy en pedidos cobrados.

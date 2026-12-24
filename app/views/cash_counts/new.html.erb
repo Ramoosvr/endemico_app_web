@@ -201,7 +201,7 @@
           </div>
           <% if (auth = @stock_authorization) %>
             <p class="caja-auth-status caja-auth-status--<%= auth.status %>">
-              <% if auth.pending? %>⏳ Esperando la autorización de <%= CorteBot.approver_for(auth)[:name] %>: <%= auth.detail %>. <%= link_to "Actualizar", new_cash_count_path(kind: @kind, shift: @shift) %>
+              <% if auth.pending? %>⏳ Esperando la autorización de <%= CorteBot.approver[:name] %>: <%= auth.detail %>. <%= link_to "Actualizar", new_cash_count_path(kind: @kind, shift: @shift) %>
               <% elsif auth.status == "autorizado" %>✅ <%= auth.resolved_by.capitalize %> autorizó y el inventario ya se corrigió. <%= auth.detail %>.
               <% else %>↩️ <%= auth.resolved_by.capitalize %> pidió contar otra vez. <%= auth.detail %>.<% end %>
             </p>

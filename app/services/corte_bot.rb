@@ -1,8 +1,10 @@
 # Un corte de caja no se guarda si el conteo de stock no cuadra (Diego 23 dic).
 # Cuando ya recontaron y piden autorización, ROZ la pone en su canal
 # (#inventario-y-compras) etiquetando a Bedelia, con dos botones: autorizar (el
-# stock queda como lo contaron) o que cuenten otra vez. Si fue ella quien contó,
-# etiqueta al dueño. Los botones solo le funcionan a quien autoriza y al dueño.
+# stock queda como lo contaron) o que cuenten otra vez. Siempre autoriza ella,
+# aunque haya contado ella misma (Diego 23 dic: es la head barista). Los botones
+# solo le funcionan a ella y al dueño, como respaldo. Al dueño se le etiqueta
+# nada más para que se entere.
 module CorteBot
   AUTHORIZE = "corte_autorizar".freeze
   REJECT = "corte_rechazar".freeze
@@ -13,20 +15,17 @@ module CorteBot
   module_function
 
   # { id: "U…", name: "Bedelia" }
-  def approver_for(attempt)
-    approver_users.include?(attempt.user.name) ? owner : approver
-  end
+  def approver = { id: slack_id("corte_approver_mention"), name: Setting.get("corte_approver_name").to_s }
 
   # Usuarios del POS de quien autoriza (Bedelia tiene dos).
   def approver_users = Setting.get("corte_approver_users").to_s.downcase.split(",").map(&:strip)
 
-  def approver = { id: slack_id("corte_approver_mention"), name: Setting.get("corte_approver_name").to_s }
   def owner = { id: slack_id("roz_owner_mention"), name: "Diego" }
   def slack_id(key) = Setting.get(key).to_s[/[UW][A-Z0-9]{6,}/]
 
   def requested(attempt)
     return if Rails.env.test?
-    to = approver_for(attempt)
+    to = approver
     text = text(attempt)
     blocks = blocks(attempt)
     Thread.new do
@@ -39,6 +38,7 @@ module CorteBot
   # Con el token de ROZ; si falla, por su webhook (mismo canal y mismos botones).
   def deliver(to, text, blocks)
     text = "<@#{to[:id]}> #{text}" if to[:id]
+    text += "\n👀 Aviso para <@#{owner[:id]}>: autoriza #{to[:name]}, tú no tienes que hacer nada." if owner[:id]
     blocks = [ StockAlert.section(text), blocks.last ]
     token, channel = Roz.bot
     if token
@@ -78,7 +78,7 @@ module CorteBot
     act = action(payload)
     return handle_money(payload, act) if act["action_id"].in?([ MONEY_AUTHORIZE, MONEY_REJECT ])
     attempt = StockCountAttempt.find_by(id: act["value"]) or return
-    who = [ approver_for(attempt), owner ].find { |a| a[:id] && a[:id] == payload.dig("user", "id") }
+    who = [ approver, owner ].find { |a| a[:id] && a[:id] == payload.dig("user", "id") }
     url = payload["response_url"].to_s
     return unless who # si lo toca alguien más, no pasa nada (Diego: sin aviso)
 

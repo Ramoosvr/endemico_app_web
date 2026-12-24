@@ -25,7 +25,7 @@ class StockAuthorizationsController < ApplicationController
 
     attempt = StockCountAttempt.request!(count, reason: form[:stock_reason])
     CorteBot.requested(attempt)
-    redirect_to back, notice: "Se le pidió autorización a #{CorteBot.approver_for(attempt)[:name]}. Cuando la apruebe, regresa aquí y guarda el corte."
+    redirect_to back, notice: "Se le pidió autorización a #{CorteBot.approver[:name]}. Cuando la apruebe, regresa aquí y guarda el corte."
   rescue ActiveRecord::RecordInvalid => e
     redirect_to back, alert: e.record.errors.map(&:message).to_sentence
   end

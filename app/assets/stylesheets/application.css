@@ -6358,6 +6358,7 @@ body.has-side-nav .pos { margin-left: var(--side-nav-w); }
 .staff-banner-who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .staff-banner-left { font-size: 13px; font-weight: 600; color: #ffd2b0; font-variant-numeric: tabular-nums; }
 .staff-banner-left--none { color: #f6e3d3; opacity: .75; }
+.pcard-cost-tag { align-self: center; padding: 2px 8px; border-radius: 999px; background: rgba(43, 26, 16, .08); color: #6b4a35; font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .cart-item-courtesy { color: var(--terracotta); font-weight: 600; }
 
 /* Ajustes > Baristas */
