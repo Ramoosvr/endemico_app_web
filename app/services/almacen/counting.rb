@@ -1,6 +1,6 @@
 # Cómo se cuenta cada insumo en Procesos › Almacén y cómo se muestra.
-#   envases = cerrados + el abierto por nivel (¼ ½ ¾)       → leches, salsas
-#   bascula = cerrados + lo abierto en gramos/ml            → café, jarabes, chai, aderezos, alimentos
+#   envases = cerrados + el abierto por nivel (¼ ½ ¾)       → ninguno desde el 23 dic; se puede elegir en la lista
+#   bascula = cerrados + lo abierto en gramos/ml            → café, leches, jarabes, salsas, chai, aderezos, alimentos
 #   piezas  = piezas sueltas (o sobres)                     → vasos, tapas, sobres
 module Almacen
   module Counting
@@ -52,18 +52,18 @@ module Almacen
       "#{word.capitalize} cerrad#{word.end_with?('as') ? 'as' : 'os'}"
     end
 
-    # Jarabes: van en ml y la botella vacía pesa 100 g (Diego, 23 dic).
-    SYRUP_BOTTLE_G = 100
+    # Jarabes: la botella vacía con dispensador pesa 106 g (Diego, 23 dic).
+    SYRUP_BOTTLE_G = 106
     def syrup?(ing) = ing.section.to_s.start_with?("JARABE") && ing.unit.to_s == "ml"
 
     # Aviso extra de la tarjeta; nil si no hay.
     def tare_note(ing)
-      "La botella de jarabe pesa #{SYRUP_BOTTLE_G} g" if syrup?(ing) && mode(ing) == "bascula"
+      "La botella de jarabe con dispensador pesa #{SYRUP_BOTTLE_G} g" if syrup?(ing) && mode(ing) == "bascula"
     end
 
     # Etiqueta del campo donde se escribe lo abierto.
     def loose_label(ing)
-      return "¿Cuántos mililitros quedan?" if syrup?(ing)
+      return "¿Cuántos mililitros quedan?" if ing.unit.to_s == "ml"
       "#{unit_size(ing).positive? ? 'Lo abierto' : 'Peso'} (#{ing.unit})"
     end
 
@@ -71,9 +71,11 @@ module Almacen
       case mode(ing)
       when "envases" then "#{closed_label(ing)} + el abierto"
       when "bascula"
-        return "#{closed_label(ing)} + los ml de la abierta" if syrup?(ing) && unit_size(ing).positive?
-        where = ing.unit.to_s == "ml" ? "en ml" : "en la báscula"
-        return "#{closed_label(ing)} + lo abierto #{where}" if unit_size(ing).positive?
+        if unit_size(ing).positive?
+          closed = closed_label(ing)
+          return "#{closed} + lo abierto en la báscula" unless ing.unit.to_s == "ml"
+          return "#{closed} + los ml #{closed.end_with?('as') ? 'de la abierta' : 'del abierto'}"
+        end
         ing.unit.to_s == "ml" ? "Mide lo que hay, en ml" : "Pésalo en la báscula, sin el recipiente"
       else "Cuenta #{piece_word(ing)}"
       end
@@ -88,6 +90,8 @@ module Almacen
         frac = params[:open].to_s.to_d.clamp(0, 0.99)
         (closed + frac) * size
       when "bascula"
+        # Tarjeta abierta desde antes de pasar a ml: todavía manda el nivel (¼ ½ ¾).
+        return (closed + params[:open].to_s.to_d.clamp(0, 0.99)) * size if params[:loose].nil? && params[:open].present?
         loose = params[:loose].to_s.tr(",", ".").strip.presence&.to_d || 0.to_d
         closed * size + loose
       else
