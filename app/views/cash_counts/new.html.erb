@@ -126,7 +126,7 @@
           <h3 class="caja-section-title">Cobrado con tarjeta</h3>
           <div class="caja-sold-grid">
             <label class="caja-sold-field">
-              <span>💳 Terminal, desde el corte anterior</span>
+              <span>💳 Terminal, desde el corte anterior (sin propina)</span>
               <%= f.number_field :sold_card, step: "0.01", min: 0, placeholder: "0.00", required: true, inputmode: "decimal", class: "caja-sold-input",
                     data: { corte_cuadre_target: "card", action: "input->corte-cuadre#recalc" } %>
             </label>
@@ -135,6 +135,19 @@
               <%= f.number_field :sold_transfer, step: "0.01", min: 0, placeholder: "0.00", inputmode: "decimal", class: "caja-sold-input",
                     value: (@cash_count.sold_transfer if @cash_count.sold_transfer.to_d.positive?) %>
             </label>
+          </div>
+        </section>
+
+        <section class="caja-sold-section">
+          <h3 class="caja-section-title">Propinas</h3>
+          <p class="caja-stock-hint">Solo se anotan: no cuentan en lo que debe haber. Aparta la de efectivo antes de contar la caja. Si no hubo, escribe 0.</p>
+          <div class="caja-sold-grid">
+            <% { tip_card: "💳 Propina en tarjeta", tip_cash: "💵 Propina en efectivo" }.each do |field, label| %>
+              <label class="caja-sold-field">
+                <span><%= label %></span>
+                <%= f.number_field field, step: "0.01", min: 0, placeholder: "0.00", required: true, inputmode: "decimal", class: "caja-sold-input" %>
+              </label>
+            <% end %>
           </div>
         </section>
       <% end %>

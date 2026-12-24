@@ -57,6 +57,11 @@ class EnvelopeWeek
     end
   end
 
+  # Propinas anotadas en los cierres de la semana.
+  def tips
+    { card: cierres.sum(:tip_card).to_d, cash: cierres.sum(:tip_cash).to_d }
+  end
+
   def label
     "#{start.strftime('%d/%m')} – #{finish.strftime('%d/%m')}"
   end
