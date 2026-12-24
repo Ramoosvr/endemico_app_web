@@ -140,6 +140,9 @@
                 <span class="rep-badge rep-badge--<%= o.status %>">
                   <%= o.status == "completed" ? "Cobrado" : "Cancelado" %>
                 </span>
+                <% if o.status == "cancelled" && o.refund_reason.present? %>
+                  <small class="rep-row-id">Cuenta sin pagar: <%= o.refund_reason %> · <%= o.refunded_by_user&.name %></small>
+                <% end %>
               </td>
               <td>
                 <%= o.payment_method&.capitalize || "—" %>

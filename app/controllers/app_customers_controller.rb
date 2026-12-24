@@ -1,6 +1,7 @@
 # "Cliente de la app" en el pedido abierto: sellos con QR o teléfono y canje
 # de café gratis o regalado (solo con QR).
 class AppCustomersController < ApplicationController
+  before_action :tab_still_open
   before_action :set_order
   before_action :require_link
 

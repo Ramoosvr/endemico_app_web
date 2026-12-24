@@ -3,7 +3,7 @@ class ApplicationController < ActionController::Base
 
   before_action :require_login
 
-  helper_method :current_user, :logged_in?, :admin?, :can_see?, :backoffice?, :current_order, :current_order_or_nil, :pending_orders_count, :app_orders_count
+  helper_method :current_user, :logged_in?, :admin?, :can_see?, :backoffice?, :current_order, :current_order_or_nil, :pending_orders_count, :app_orders_count, :open_tabs_count
 
   # Para cada controlador: a qué sección del backoffice pertenece.
   #   require_section :ventas
@@ -62,12 +62,41 @@ class ApplicationController < ActionController::Base
 
   def current_order
     return nil unless current_user
-    @current_order ||= current_user.orders.open.first || current_user.orders.create!(status: "open", total: 0)
+    @current_order ||= current_order_or_nil || current_user.orders.create!(status: "open", total: 0)
   end
 
   def current_order_or_nil
     return nil unless current_user
-    current_user.orders.open.first
+    # La cuenta ya se cobró: al cargar una pantalla nueva se ve el pedido normal.
+    leave_tab if request.get? && session[:tab_id].present? && active_tab.nil?
+    active_tab || current_user.orders.open.where(tab: false).first
+  end
+
+  # La cuenta en la que está trabajando este iPad (agregar o cobrar).
+  def active_tab
+    return nil if session[:tab_id].blank?
+    @active_tab ||= Order.open_tabs.find_by(id: session[:tab_id])
+  end
+
+  def enter_tab(order)
+    session[:tab_id] = order.id
+    @active_tab = @current_order = nil
+  end
+
+  def leave_tab
+    session.delete(:tab_id)
+    @active_tab = @current_order = nil
+  end
+
+  # Otro iPad pudo cobrar o cerrar la cuenta: que lo que sigue no caiga en otro pedido.
+  def tab_still_open
+    return if session[:tab_id].blank? || active_tab
+    leave_tab
+    redirect_to main_path, alert: "Esa cuenta ya se cobró o se cerró en otro iPad."
+  end
+
+  def open_tabs_count
+    @open_tabs_count ||= Order.open_tabs.count
   end
 
   def app_orders_count
@@ -78,7 +107,7 @@ class ApplicationController < ActionController::Base
 
   def pending_orders_count
     Rails.cache.fetch("pending_orders_count", expires_in: 3.seconds) do
-      Order.pending_preparation.count
+      Order.pending_preparation.count + Order.tabs_to_make.count
     end
   end
 end

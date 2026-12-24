@@ -29,6 +29,13 @@ Rails.application.routes.draw do
   post "pendientes/todos"      => "pendientes#mark_all_prepared", as: :pendientes_todos
   post "pendientes/:id/pago"   => "pendientes#update_payment",    as: :pendiente_pago
 
+  # Cuentas abiertas de los clientes en mesa (se ven en Pendientes).
+  post   "cuentas/salir"              => "tabs#leave",       as: :leave_tab
+  post   "cuentas/:id/abrir"          => "tabs#enter",       as: :enter_tab
+  post   "cuentas/:id/barra"          => "tabs#send_to_bar", as: :tab_send_to_bar
+  post   "cuentas/:id/cerrar"         => "tabs#close",       as: :close_tab
+  delete "cuentas/:id/items/:item_id" => "tabs#remove_item", as: :tab_item
+
   get  "pedidos-app"              => "app_orders#index",   as: :app_orders
   get  "pedidos-app/estado"       => "app_orders#poll",    as: :app_orders_poll
   post "pedidos-app/:id/avanzar"  => "app_orders#advance", as: :app_order_advance

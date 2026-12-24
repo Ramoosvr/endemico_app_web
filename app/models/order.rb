@@ -15,6 +15,14 @@ class Order < ApplicationRecord
   APP_SWAP_STATUS = "swap_offered".freeze
   SPLIT_METHODS = %w[efectivo tarjeta dolares].freeze
 
+  # Lo que se carga de cada línea para descontar su inventario.
+  DEDUCTION_INCLUDES = [
+    :removed_ingredients,
+    :extras,
+    { chosen_options: { option_choice: [ :ingredient, { option_choice_ingredients: :ingredient } ] },
+      product: [ { product_ingredients: :ingredient }, { recipe_lines: :ingredient } ] }
+  ].freeze
+
   belongs_to :user
   belongs_to :barista, optional: true
   belongs_to :refunded_by_user, class_name: "User", optional: true
@@ -25,6 +33,8 @@ class Order < ApplicationRecord
   validates :payment_method, inclusion: { in: PAYMENT_METHODS }, allow_nil: true
 
   scope :open,      -> { where(status: "open") }
+  include Tabbable
+
   scope :completed, -> { where(status: "completed") }
   scope :refunded,  -> { where(status: "refunded") }
   # Los pedidos de la app tienen su propia pantalla ("Pedidos de la app").
@@ -99,25 +109,11 @@ class Order < ApplicationRecord
 
   def complete!(payment_method: nil, usd_received: nil, usd_rate: nil, cash_received: nil, payment_splits: nil)
     transaction do
-      order_items.includes(
-        :removed_ingredients,
-        :extras,
-        chosen_options: { option_choice: [ :ingredient, { option_choice_ingredients: :ingredient } ] },
-        product: [ { product_ingredients: :ingredient }, { recipe_lines: :ingredient } ]
-      ).each do |item|
-        product = item.product
-        prepared = [ [ product.stock.to_i, 0 ].max, item.quantity.to_i ].min
-        new_stock = product.stock.to_i - item.quantity.to_i
-        product.update!(stock: [ new_stock, 0 ].max)
-
-        # Prepared products (Sandwich) used their ingredients when prepared:
-        # the sale deducts only what the customer picks (aderezo). The ones
-        # beyond what was prepared are made on the spot: whole recipe.
-        if product.batch_production?
-          consume_batch_ingredients_for(item, prepared)
-        else
-          consume_ingredients_for(item)
-        end
+      order_items.includes(DEDUCTION_INCLUDES).each do |item|
+        # En una cuenta, lo que ya se mandó a barra ya descontó su inventario.
+        next if item.sent_at
+        consume_inventory_for!(item)
+        item.update_column(:sent_at, Time.current) if tab?
       end
       attrs = { status: "completed", completed_at: Time.current }
       attrs[:payment_method] = payment_method if payment_method.present?
@@ -125,6 +121,10 @@ class Order < ApplicationRecord
       attrs[:usd_rate]       = usd_rate       if usd_rate.present?
       attrs[:cash_received]  = cash_received  if cash_received.present?
       attrs[:payment_splits] = payment_splits if payment_splits.present?
+      # Cuenta donde la barra ya entregó todo: no vuelve a salir por hacer.
+      if tab? && order_items.where(prepared_at: nil).none?
+        attrs[:prepared_at] = order_items.maximum(:prepared_at)
+      end
       update!(attrs)
     end
   end
@@ -221,8 +221,12 @@ class Order < ApplicationRecord
     end
   end
 
-  # Descuenta inventario de una línea que se agrega a un pedido ya cobrado
-  # (el cambio que eligió el cliente en la app). Igual que complete! por línea.
+  # Descuenta el inventario de una línea: al cobrar, al mandar una cuenta a barra,
+  # o al agregar el cambio que eligió el cliente en la app.
+  #
+  # Prepared products (Sandwich) used their ingredients when prepared: the sale
+  # deducts only what the customer picks (aderezo). The ones beyond what was
+  # prepared are made on the spot: whole recipe.
   def consume_inventory_for!(item)
     product = item.product
     prepared = [ [ product.stock.to_i, 0 ].max, item.quantity.to_i ].min
@@ -234,13 +238,16 @@ class Order < ApplicationRecord
     end
   end
 
-  # Regresa al stock lo que descontó una línea que no se preparó y se quita del pedido.
+  # Regresa al stock lo que descontó una línea que no se preparó y se quita del
+  # pedido. Devuelve [[insumo, cantidad], ...] de lo que regresó.
   def return_inventory_for!(item, user:, note:)
     item.product.update!(stock: item.product.stock.to_i + item.quantity.to_i)
     InventoryMovement.where(order_item_id: item.id, kind: "venta").includes(:ingredient)
-                     .group_by(&:ingredient).each do |ingredient, movements|
+                     .group_by(&:ingredient).filter_map do |ingredient, movements|
       used = movements.sum { |m| -m.quantity.to_d }
-      ingredient.apply_movement!(used, kind: "devolucion", order: self, user: user, note: note) if used.positive?
+      next unless used.positive?
+      ingredient.apply_movement!(used, kind: "devolucion", order: self, user: user, note: note)
+      [ ingredient, used ]
     end
   end
 

@@ -1,7 +1,7 @@
 <% content_for :title, "Pendientes · Endémico" %>
 <div class="pos" data-controller="auto-refresh" data-auto-refresh-interval-value="10">
   <%= render "shared/header", heading: "Pendientes", active: :pendientes, zone: :frontoffice %>
-  <% total_pend = @orders.size + @app_orders.size %>
+  <% total_pend = @queue.size + @app_orders.size %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
@@ -13,24 +13,32 @@
       <% if @app_orders.any? %>
         <span class="pend-app-count">📱 <%= @app_orders.size %> de la app</span>
       <% end %>
+      <% if @tabs.any? %>
+        <span class="pend-app-count pend-tabs-count"><%= @tabs.size == 1 ? "1 cuenta abierta" : "#{@tabs.size} cuentas abiertas" %></span>
+      <% end %>
     </div>
     <div class="pend-head-right">
       <span class="pend-refresh">La página se actualiza sola cada 10s (no mientras devuelves un pedido)</span>
-      <% if @orders.any? %>
+      <% if @queue.any? %>
         <%= button_to "Marcar todos como hechos ✓", pendientes_todos_path,
               method: :post,
               class: "pend-done-all-btn",
-              form: { data: { turbo_confirm: "¿Marcar los #{@orders.size} pedidos como hechos?" } } %>
+              form: { data: { turbo_confirm: "¿Marcar los #{@queue.size} pedidos como hechos?" } } %>
       <% end %>
     </div>
   </div>
 
-  <% if total_pend.positive? %>
+  <% if total_pend.positive? || @tabs.any? %>
+    <% if total_pend.positive? %>
     <section class="pend-grid">
       <% @app_orders.each do |o| %>
         <%= render "app_orders/card", o: o, in_pendientes: true %>
       <% end %>
-      <% @orders.each do |o| %>
+      <% @queue.each do |o| %>
+        <% if o.open_tab? %>
+          <%= render "tab_card", tab: o %>
+          <% next %>
+        <% end %>
         <article class="pend-card">
           <header class="pend-card-head">
             <div class="pend-card-id">#<%= o.id %></div>
@@ -41,31 +49,12 @@
                 <em>Sin nombre</em>
               <% end %>
               <% if o.promo.present? %><span class="pend-promo">🎄 Promo <%= o.promo %></span><% end %>
+              <%= render "shared/service_tag", order: o %>
             </div>
             <div class="pend-card-time"><%= o.completed_at.strftime("%H:%M") %></div>
           </header>
 
-          <ul class="pend-items">
-            <% o.order_items.each do |item| %>
-              <li class="pend-item">
-                <div class="pend-item-head">
-                  <strong class="pend-item-qty"><%= item.quantity %>×</strong>
-                  <span class="pend-item-name"><%= item.kitchen_name %></span>
-                </div>
-                <% mods = item.kitchen_modifier_lines %>
-                <% if mods.any? %>
-                  <ul class="pend-item-mods">
-                    <% mods.each do |m| %>
-                      <li><%= m %></li>
-                    <% end %>
-                  </ul>
-                <% end %>
-                <% if item.notes.present? %>
-                  <p class="pend-item-note">📝 <%= item.notes %></p>
-                <% end %>
-              </li>
-            <% end %>
-          </ul>
+          <%= render "pendientes/items", items: o.order_items %>
 
           <footer class="pend-card-foot">
             <span class="pend-card-total">
@@ -94,6 +83,15 @@
         </article>
       <% end %>
     </section>
+    <% end %>
+
+    <% if @tabs_waiting.any? %>
+      <h2 class="pend-tabs-title">Cuentas abiertas <small>sin nada por hacer</small></h2>
+      <section class="pend-grid">
+        <%= render partial: "tab_card", collection: @tabs_waiting, as: :tab %>
+      </section>
+    <% end %>
+    <%= render partial: "tab_close_dialog", collection: @tabs.select { |t| t.order_items.any? }, as: :tab %>
 
     <% usd_rate = (Setting.get(:usd_rate) || 18).to_d %>
     <% @orders.reject(&:payment_locked?).each do |o| %>

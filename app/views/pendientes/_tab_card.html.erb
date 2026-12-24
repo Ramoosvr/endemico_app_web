@@ -1,0 +1,47 @@
+<%# Cuenta abierta: sigue aquí hasta que se cobra. Arriba lo que falta por hacer. %>
+<%
+  to_make = tab.items_to_make
+  unsent  = tab.unsent_items
+  done    = tab.order_items.select(&:prepared_at)
+%>
+<article class="pend-card pend-card--tab">
+  <header class="pend-card-head">
+    <div class="pend-card-customer">
+      <span class="pend-tab-tag">Cuenta abierta</span>
+      <strong><%= tab.customer_name %></strong>
+      <%= render "shared/service_tag", order: tab %>
+    </div>
+    <div class="pend-card-time"><%= (to_make.map(&:sent_at).min || tab.created_at).in_time_zone.strftime("%H:%M") %></div>
+  </header>
+
+  <% if to_make.any? %>
+    <span class="pend-tab-label">Por hacer</span>
+    <%= render "pendientes/items", items: to_make %>
+    <%= button_to "Pedido hecho ✓", pendiente_listo_path(tab), method: :post,
+          params: { item_ids: to_make.map(&:id) }, class: "pend-done-btn pend-tab-done" %>
+  <% end %>
+
+  <% if unsent.any? %>
+    <span class="pend-tab-label pend-tab-label--warn">Sin mandar a barra</span>
+    <%= render "pendientes/items", items: unsent %>
+    <%= button_to "Mandar a barra (#{unsent.sum(&:quantity)})", tab_send_to_bar_path(tab), method: :post, class: "pend-refund-btn pend-tab-done" %>
+  <% end %>
+
+  <% if done.any? %><%= render "pendientes/items", items: done %><% end %>
+  <% if tab.order_items.empty? %><p class="pend-tab-empty">Todavía no pide nada.</p><% end %>
+
+  <footer class="pend-card-foot pend-tab-foot">
+    <span class="pend-tab-total"><small>Por cobrar</small>$<%= format("%.2f", tab.total) %></span>
+    <div class="pend-card-foot-actions">
+      <%= button_to "+ Agregar", enter_tab_path(tab), method: :post, class: "pend-refund-btn" %>
+      <% if tab.order_items.any? %>
+        <%= button_to "Cobrar", enter_tab_path(tab, ir: "cobrar"), method: :post, class: "pend-done-btn pend-tab-pay" %>
+      <% else %>
+        <%= button_to "Quitar cuenta", close_tab_path(tab), method: :post, class: "pend-refund-btn" %>
+      <% end %>
+    </div>
+  </footer>
+  <% if tab.order_items.any? %>
+    <button type="button" class="pend-tab-close" onclick="document.getElementById('tab-close-<%= tab.id %>').showModal()">Se fue sin pagar</button>
+  <% end %>
+</article>

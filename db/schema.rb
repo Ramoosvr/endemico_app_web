@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -450,6 +450,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.bigint "app_item_id"
     t.decimal "promo_discount", precision: 10, scale: 2, default: "0.0", null: false
     t.decimal "discount_percent", precision: 5, scale: 2, default: "0.0", null: false
+    t.datetime "sent_at"
+    t.datetime "prepared_at"
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -498,6 +500,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
     t.string "app_customer_language"
     t.datetime "app_preparing_at"
     t.string "promo"
+    t.boolean "tab", default: false, null: false
+    t.string "service_mode"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"

@@ -1,0 +1,15 @@
+<%# Este iPad está dentro de una cuenta abierta: lo que se agregue va ahí. %>
+<% unsent = tab.unsent_items.sum(&:quantity) %>
+<div class="tab-banner">
+  <div class="tab-banner-who">
+    <strong>Cuenta de <%= tab.customer_name %></strong>
+    <span><%= [ tab.service_label, "$#{format('%.2f', tab.total)}" ].compact.join(" · ") %></span>
+  </div>
+  <div class="tab-banner-actions">
+    <% if unsent.positive? %>
+      <%= button_to "Mandar a barra (#{unsent})", tab_send_to_bar_path(tab), method: :post, class: "tab-banner-btn tab-banner-btn--main" %>
+    <% end %>
+    <%= button_to "Salir de la cuenta", leave_tab_path, method: :post, class: "tab-banner-btn",
+          form: (unsent.positive? ? { data: { turbo_confirm: "Hay #{unsent} sin mandar a barra. ¿Salir de todos modos?" } } : {}) %>
+  </div>
+</div>

@@ -58,6 +58,15 @@
         </div>
       <% end %>
 
+      <% tabs = @kind == "cierre" ? Order.unpaid_tabs.order(:id).to_a : [] %>
+      <% if tabs.any? %>
+        <div class="pos-flash pos-flash--error caja-unpaid">
+          <strong><%= tabs.one? ? "Hay 1 cuenta sin cobrar:" : "Hay #{tabs.size} cuentas sin cobrar:" %></strong>
+          <%= tabs.map { |t| "#{t.customer_name} $#{format('%.2f', t.total)}" }.join(", ") %>.
+          <br>El corte de la tarde no se guarda hasta cobrarlas en <%= link_to "Pendientes", pendientes_path %>. El de la mañana sí: cuentan en el turno en que se cobren.
+        </div>
+      <% end %>
+
       <% if @cash_count.errors.any? %>
         <div class="pos-flash pos-flash--error">
           <%= @cash_count.errors.full_messages.to_sentence %>

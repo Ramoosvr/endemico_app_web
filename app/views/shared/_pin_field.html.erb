@@ -1,0 +1,5 @@
+<label class="cname-label">
+  <%= local_assigns[:label] || "PIN de autorización (4 dígitos)" %>
+  <input type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" name="pin" <%= "required" unless local_assigns[:optional] %>
+         class="cname-input pin-input" placeholder="••••">
+</label>

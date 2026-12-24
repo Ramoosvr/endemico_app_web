@@ -8,6 +8,8 @@
 # - Por bebida, el tiempo exacto sale de los pedidos de UNA sola bebida; los de
 #   varias se muestran aparte como "en pedidos con más bebidas".
 # - Turno: mañana si se cobró antes de las 14:00 (igual que el corte de caja).
+# - Las cuentas abiertas no entran: se cobran después de servir, así que el
+#   cobro no marca cuándo empezó la bebida.
 # - Pedidos de la app: de "Preparando" a "Listo" (app_preparing_at → app_ready_at).
 module Metrics
   class PrepTimes
@@ -110,7 +112,7 @@ module Metrics
 
     # [muestras válidas, { bulk:, too_fast:, too_slow: }]
     def pos_samples(from, to)
-      orders = Order.completed.where(source: "pos")
+      orders = Order.completed.where(source: "pos", tab: false)
                     .where(completed_at: from..to)
                     .where.not(prepared_at: nil)
                     .includes(order_items: :product).to_a

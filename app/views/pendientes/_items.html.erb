@@ -1,0 +1,23 @@
+<%# done: en una cuenta, lo que ya se entregó sale tachado en claro. %>
+<ul class="pend-items">
+  <% items.each do |item| %>
+    <li class="pend-item<%= ' pend-item--done' if item.prepared_at %>">
+      <div class="pend-item-head">
+        <strong class="pend-item-qty"><%= item.quantity %>×</strong>
+        <span class="pend-item-name"><%= item.kitchen_name %></span>
+        <% if item.prepared_at %><span class="pend-item-ok">✓ hecho</span><% end %>
+      </div>
+      <% mods = item.prepared_at ? [] : item.kitchen_modifier_lines %>
+      <% if mods.any? %>
+        <ul class="pend-item-mods">
+          <% mods.each do |m| %>
+            <li><%= m %></li>
+          <% end %>
+        </ul>
+      <% end %>
+      <% if item.notes.present? && !item.prepared_at %>
+        <p class="pend-item-note">📝 <%= item.notes %></p>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

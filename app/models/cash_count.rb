@@ -35,6 +35,7 @@ class CashCount < ApplicationRecord
   validate :reparto_cuadra, if: -> { kind == "cierre" }
   before_save :prepend_sobre_reason
   validate :stock_cuadra
+  validate :tabs_are_paid, on: :create
   # Reporte diario de ventas y utilidad al cerrar el turno de la tarde.
   after_create_commit -> { SalesReport::Sender.after_cierre(self) }
 
@@ -176,6 +177,16 @@ class CashCount < ApplicationRecord
     elsif stock_mismatches.any?
       errors.add(:base, "No se puede guardar porque el stock no cuadra. #{StockCountAttempt.detail(stock_mismatches)}. Vuelve a contar")
     end
+  end
+
+  # Diego (23 dic): en la noche no puede quedar una cuenta abierta, es dinero que
+  # no se cobró. En el corte de la mañana sí puede haber clientes en mesa.
+  def tabs_are_paid
+    return if kind != "cierre" || shift == "manana"
+    tabs = Order.unpaid_tabs.order(:id).to_a
+    return if tabs.empty?
+    list = tabs.map { |t| "#{t.customer_name} $#{format('%.2f', t.total)}" }.join(", ")
+    errors.add(:base, "No se puede cerrar la noche con cuentas sin cobrar: #{list}. Cóbralas en Pendientes")
   end
 
   # Venta total en efectivo (lo que hay contado en caja, que ya trae

@@ -10,6 +10,7 @@
       <div class="pos-order-name">
         <span>Pedido para</span>
         <strong><%= @order.customer_name %></strong>
+        <%= render "shared/service_tag", order: @order %>
         <button type="button" class="pos-order-name-edit" data-action="name-prompt#change">cambiar</button>
       </div>
     <% else %>
@@ -37,6 +38,11 @@
         <%= link_to app_orders_path, class: "pos-pruebas-btn pos-app-btn", data: { app_orders_alert_target: "link" } do %>
           📱 Pedidos app
           <span class="pos-app-btn-badge" data-app-orders-alert-target="badge" <%= "hidden" unless app_orders_count.positive? %>><%= app_orders_count %></span>
+        <% end %>
+      <% end %>
+      <% if open_tabs_count.positive? %>
+        <%= link_to pendientes_path, class: "pos-pruebas-btn pos-tabs-btn" do %>
+          Cuentas <strong><%= open_tabs_count %></strong>
         <% end %>
       <% end %>
       <%= link_to pruebas_path, class: "pos-pruebas-btn" do %>
@@ -75,6 +81,7 @@
   <% end %>
   <%= render "shared/header", heading: (@staff ? "Baristas" : "Endemico"), active: (@staff ? :baristas : :main), zone: :frontoffice %>
   <%= render "shared/staff_banner" if @staff %>
+  <%= render "shared/tab_banner", tab: @order if @order.open_tab? %>
 
   <% if flash[:notice] %>
     <div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div>
@@ -154,7 +161,7 @@
     <%= form_with url: name_cart_path, method: :patch, local: true, class: "cmz-form cname-form" do %>
       <%= hidden_field_tag :product_id, nil, data: { name_prompt_target: "product" } %>
       <header class="cmz-head cname-head">
-        <h2 class="cmz-title">Nuevo pedido</h2>
+        <h2 class="cmz-title"><%= @order.tab? ? "Cuenta abierta" : "Nuevo pedido" %></h2>
         <button type="button" class="cmz-close" data-action="name-prompt#cancel" aria-label="Cerrar">×</button>
       </header>
       <div class="cmz-body cname-body">
@@ -165,7 +172,22 @@
                value="<%= @order.customer_name %>"
                placeholder="ej. María"
                autofocus
+               data-name-prompt-target="name"
+               <%= "required" if @order.tab? %>
                class="cname-input" />
+        <% unless @staff %>
+          <% unless @order.tab? %>
+            <fieldset class="seg" aria-label="¿Cómo va a pagar?">
+              <label class="seg-opt"><input type="radio" name="tab" value="0" checked data-action="name-prompt#payment"><span>Un solo pago</span></label>
+              <label class="seg-opt"><input type="radio" name="tab" value="1" data-action="name-prompt#payment"><span>Abrir cuenta</span></label>
+            </fieldset>
+          <% end %>
+          <fieldset class="seg" aria-label="¿Para aquí o para llevar?">
+            <% Order::SERVICE_MODES.each do |mode, label| %>
+              <label class="seg-opt"><input type="radio" name="service_mode" value="<%= mode %>" <%= "checked" if mode == (@order.service_mode || "here") %>><span><%= label %></span></label>
+            <% end %>
+          </fieldset>
+        <% end %>
       </div>
       <footer class="cmz-foot cname-foot">
         <button type="submit" class="auth-button cname-submit">Continuar</button>
