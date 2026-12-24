@@ -10,7 +10,7 @@ class ReportesController < ApplicationController
     @milk = params[:leche].presence
 
     scope = Order.where(status: %w[completed cancelled])
-                 .includes(:user, :payment_method_changed_by_user,
+                 .includes(:user, :payment_method_changed_by_user, :refunded_by_user,
                            order_items: [ :product, :chosen_options, :removed_ingredients, :extras ])
                  .order(Arel.sql("COALESCE(orders.completed_at, orders.updated_at) DESC"))
 

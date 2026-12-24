@@ -1,4 +1,5 @@
 class CartsController < ApplicationController
+  before_action :tab_still_open
   before_action :set_order
 
   def show
@@ -9,7 +10,16 @@ class CartsController < ApplicationController
   # product, continue with it: open its pop-up, or add it if it has no options.
   def set_name
     name = params[:customer_name].to_s.strip.presence
-    @order.update(customer_name: name)
+    if name.nil? && !@order.staff? && (@order.tab? || params[:tab] == "1")
+      redirect_to main_path, alert: "Para abrir cuenta escribe el nombre del cliente." and return
+    end
+    attrs = { customer_name: name }
+    unless @order.staff?
+      attrs[:service_mode] = params[:service_mode] if Order::SERVICE_MODES.key?(params[:service_mode])
+      attrs[:tab] = true if params[:tab] == "1"
+    end
+    @order.update!(attrs)
+    enter_tab(@order) if @order.tab?
 
     home = @order.staff? ? :baristas_path : :main_path
     product = Product.active.find_by(id: params[:product_id])
@@ -43,6 +53,9 @@ class CartsController < ApplicationController
 
   def update_item
     item = @order.order_items.find(params[:id])
+    if item.sent_at
+      redirect_to pedido_path, alert: "Ese producto ya se mandó a barra. Quítalo desde el pedido." and return
+    end
     qty = params[:quantity].to_i
     if qty <= 0
       item.destroy
@@ -63,6 +76,10 @@ class CartsController < ApplicationController
     unless item
       redirect_back fallback_location: pedido_path, alert: "Ese producto ya no estaba en el pedido. Revisa la lista de nuevo."
       return
+    end
+
+    if item.sent_at
+      redirect_to pedido_path, alert: "Ese producto ya se mandó a barra. Quítalo con su botón para saber si se preparó." and return
     end
 
     item.destroy

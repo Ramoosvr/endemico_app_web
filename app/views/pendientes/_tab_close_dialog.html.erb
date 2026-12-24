@@ -1,0 +1,20 @@
+<dialog id="tab-close-<%= tab.id %>" class="cmz cname-dialog">
+  <%= form_with url: close_tab_path(tab), method: :post, local: true, class: "cmz-form cname-form" do %>
+    <header class="cmz-head">
+      <h2 class="cmz-title">Cerrar la cuenta de <%= tab.customer_name %> sin cobrar</h2>
+      <button type="button" class="cmz-close" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button>
+    </header>
+    <div class="cmz-body cname-body tab-dialog-body">
+      <p class="tab-dialog-hint">Los <strong>$<%= format("%.2f", tab.total) %></strong> no cuentan como venta. Lo que ya está marcado como hecho se va a merma.</p>
+      <%= render "shared/refund_prepared_choice" %>
+      <label class="cname-label">
+        Motivo (obligatorio)
+        <textarea name="reason" rows="2" placeholder="ej. se fue sin pagar" minlength="<%= Order::REFUND_REASON_MIN %>" class="cname-input tab-dialog-reason" required></textarea>
+      </label>
+      <%= render "shared/pin_field" unless admin? %>
+    </div>
+    <footer class="cmz-foot cname-foot">
+      <button type="submit" class="auth-button cname-submit">Cerrar sin cobrar</button>
+    </footer>
+  <% end %>
+</dialog>

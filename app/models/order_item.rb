@@ -11,6 +11,9 @@ class OrderItem < ApplicationRecord
   # nil = sold before recipes existed; "ok"; "sin_receta"; "error".
   INVENTORY_STATUSES = %w[ok sin_receta error].freeze
 
+  # Cuentas abiertas: mandado a barra y todavía sin hacer.
+  scope :to_make, -> { where.not(sent_at: nil).where(prepared_at: nil) }
+
   validates :quantity, numericality: { only_integer: true, greater_than: 0 }
 
   def recalc_line_total!
@@ -36,6 +39,8 @@ class OrderItem < ApplicationRecord
   def list_total
     (unit_price.to_d + modifiers_price.to_d) * quantity.to_i
   end
+
+  def to_make? = sent_at.present? && prepared_at.nil?
 
   def discounted? = discount_percent.to_d.positive?
 

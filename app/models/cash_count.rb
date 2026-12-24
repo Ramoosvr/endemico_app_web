@@ -43,6 +43,8 @@ class CashCount < ApplicationRecord
 
   before_validation :read_drawer, on: :create
   validate :not_saved_twice, on: :create
+  # Antes del dinero: primero se cobran las cuentas y luego se cuenta.
+  validate :tabs_are_paid, on: :create
   validate :money_cuadra, on: :create
   validate :stock_cuadra, on: :create
   after_create :use_authorization
@@ -266,6 +268,18 @@ class CashCount < ApplicationRecord
   def not_saved_twice
     previous = self.class.live.where(kind: kind, created_at: DUPLICATE_WINDOW.ago..).order(:created_at).last or return
     errors.add(:base, "Este corte ya se guardó a las #{previous.created_at.in_time_zone.strftime('%H:%M')} (#{previous.code}). No hay que hacerlo otra vez")
+  end
+
+  # Diego (23 dic): en la noche no puede quedar una cuenta abierta, es dinero que
+  # no se cobró. En el corte de la mañana sí puede haber clientes en mesa; si el de
+  # la mañana ya se hizo hoy, cualquier otro cierre es el de la noche.
+  def tabs_are_paid
+    return if kind != "cierre"
+    return if shift == "manana" && self.class.live.cierres.where(shift: "manana", created_at: Time.zone.now.all_day).none?
+    tabs = Order.unpaid_tabs.order(:id).to_a
+    return if tabs.empty?
+    list = tabs.map { |t| "#{t.customer_name} $#{format('%.2f', t.total)}" }.join(", ")
+    errors.add(:base, "No se puede cerrar la noche con cuentas sin cobrar: #{list}. Cóbralas en Pendientes")
   end
 
   # Diego (23 dic): si el dinero contado no es lo que el sistema sabe que hay,

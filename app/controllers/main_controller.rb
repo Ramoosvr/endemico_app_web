@@ -12,6 +12,7 @@ class MainController < ApplicationController
 
   # Same products as main, charged at what they cost us.
   def baristas
+    leave_tab
     @order = current_order
     unless @order.staff?
       if @order.order_items.any?

@@ -1,0 +1,23 @@
+<%# Quitar de la cuenta algo que ya se mandó a barra. %>
+<dialog id="tab-remove-<%= item.id %>" class="cmz cname-dialog">
+  <%= form_with url: tab_item_path(order, item), method: :delete, local: true, class: "cmz-form cname-form" do %>
+    <header class="cmz-head">
+      <h2 class="cmz-title">Quitar <%= item.quantity %>× <%= item.product.name %></h2>
+      <button type="button" class="cmz-close" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button>
+    </header>
+    <div class="cmz-body cname-body tab-dialog-body">
+      <% if item.prepared_at %>
+        <p class="tab-dialog-hint">Ya se preparó: sus insumos se van a merma.</p>
+      <% else %>
+        <%= render "shared/refund_prepared_choice" %>
+      <% end %>
+      <% unless admin? %>
+        <%= render "shared/pin_field", optional: item.prepared_at.nil?,
+              label: (item.prepared_at ? "PIN de autorización (4 dígitos)" : "PIN, solo si ya se preparó") %>
+      <% end %>
+    </div>
+    <footer class="cmz-foot cname-foot">
+      <button type="submit" class="auth-button cname-submit">Quitar de la cuenta</button>
+    </footer>
+  <% end %>
+</dialog>

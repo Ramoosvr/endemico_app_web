@@ -3,6 +3,7 @@
 <div class="pos pos--catalog">
   <%= render "shared/header", heading: @kind_label, active: :main, zone: :frontoffice %>
   <%= render "shared/staff_banner" if @staff %>
+  <%= render "shared/tab_banner", tab: @order if @order.open_tab? %>
 
   <div class="catalog-head">
     <%= link_to "← volver a main", main_path, class: "catalog-back" %>

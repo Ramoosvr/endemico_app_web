@@ -7363,6 +7363,55 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
   .dt-list { height: 300px; }
 }
 
+/* ── Cuentas abiertas (clientes en mesa) y para aquí / para llevar ── */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 0; padding: 4px; border: 0; border-radius: 14px; background: rgba(43, 26, 16, .07); min-width: 0; }
+.seg-opt { position: relative; cursor: pointer; }
+.seg-opt input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.seg-opt span { display: grid; place-items: center; min-height: 48px; border-radius: 11px; font-size: 16px; font-weight: 600; color: var(--ink-mute); transition: background .12s, color .12s; }
+.seg-opt input:checked + span { background: var(--terracotta); color: #fff; }
+.seg-opt input:focus-visible + span { outline: 2px solid var(--terracotta-dark); outline-offset: 2px; }
+
+.svc-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: middle; background: #e5e8d1; color: #4d5e23; }
+.svc-tag--to_go { background: #f1dcc8; color: #7a3d14; }
+
+.tab-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; background: var(--coffee); color: var(--cream); }
+.tab-banner-who { display: grid; gap: 2px; min-width: 0; }
+.tab-banner-who strong { font-size: 18px; overflow-wrap: anywhere; }
+.tab-banner-who span { font-size: 14px; opacity: .8; font-variant-numeric: tabular-nums; }
+.tab-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab-banner-actions form { margin: 0; }
+.tab-banner-btn { min-height: 46px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 11px; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .09s; }
+.tab-banner-btn:active { transform: scale(.97); }
+.tab-banner-btn--main { border-color: transparent; background: #4e7c3a; color: #fff; }
+.pos-tabs-btn strong { margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+.pend-card--tab { border: 2px solid var(--terracotta); }
+.pend-tab-tag { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--terracotta-dark); }
+.pend-card-customer strong { overflow-wrap: anywhere; }
+.pend-tabs-count { display: inline-block; white-space: nowrap; background: var(--coffee); }
+.pend-tabs-title { margin: 28px 0 12px; font-family: Georgia, serif; font-size: 22px; font-weight: 500; color: var(--coffee); }
+.pend-tabs-title small { font-family: inherit; font-size: 14px; color: var(--ink-mute); }
+.pend-tab-label { font-size: 13px; font-weight: 700; color: #3f6630; }
+.pend-tab-label--warn { color: var(--terracotta-dark); }
+.pend-card--tab form { margin: 0; }
+.pend-tab-done { width: 100%; min-height: 46px; }
+.pend-item--done { opacity: .6; }
+.pend-item-ok { margin-left: auto; font-size: 12px; font-weight: 600; color: #3f6630; white-space: nowrap; }
+.pend-tab-empty { margin: 0; font-size: 14px; color: var(--ink-mute); }
+.pend-tab-total { display: grid; font-family: Georgia, serif; font-size: 22px; color: var(--coffee); font-variant-numeric: tabular-nums; }
+.pend-tab-total small { font-family: system-ui, sans-serif; font-size: 12px; color: var(--ink-mute); }
+.pend-tab-pay { background: var(--terracotta); }
+.pend-tab-pay:hover { background: var(--terracotta-dark); }
+.pend-tab-close { align-self: center; min-height: 36px; padding: 0 12px; border: 0; background: none; color: var(--ink-mute); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.tab-dialog-body { display: grid; gap: 14px; }
+.tab-dialog-hint { margin: 0; font-size: 14px; color: var(--ink-mute); }
+.tab-dialog-reason { font-family: inherit; font-size: 15px; }
+.pin-input { font-family: Georgia, serif; font-size: 24px; letter-spacing: 12px; text-align: center; }
+.tab-state { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--ink-mute); }
+.tab-state--new { color: var(--terracotta-dark); }
+.tab-state--done { color: #3f6630; }
+
 /* ─── ¿Cuadra el dinero? (corte de caja) ─── */
 .caja-form { grid-template-columns: minmax(0, 1fr); }
 .caja-sold-field { min-width: 0; align-content: end; }

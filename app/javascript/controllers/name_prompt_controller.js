@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Asks "¿A nombre de quién?" when the first product of a new order is tapped,
 // then continues with that product. Later products don't ask again.
 export default class extends Controller {
-  static targets = ["dialog", "product"]
+  static targets = ["dialog", "product", "name"]
   static values  = { needed: Boolean, open: Number }
 
   connect() {
@@ -39,6 +39,11 @@ export default class extends Controller {
   change() {
     this.productTarget.value = ""
     this.show()
+  }
+
+  // Una cuenta abierta siempre lleva nombre: así se encuentra en Pendientes.
+  payment(event) {
+    this.nameTarget.required = event.target.value === "1"
   }
 
   cancel() {

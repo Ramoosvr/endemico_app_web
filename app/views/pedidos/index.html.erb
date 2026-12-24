@@ -3,6 +3,7 @@
 <div class="pos">
   <%= render "shared/header", heading: "Pedido", active: :pedido, zone: :frontoffice %>
   <%= render "shared/staff_banner" if @staff %>
+  <%= render "shared/tab_banner", tab: @order if @order.open_tab? %>
 
   <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
   <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
@@ -10,7 +11,7 @@
   <% if @items.any? %>
     <section class="ped-head">
       <div class="ped-head-main">
-        <span class="ped-head-label">pedido abierto</span>
+        <span class="ped-head-label"><%= @order.tab? ? "cuenta abierta" : "pedido abierto" %> <%= render "shared/service_tag", order: @order %></span>
         <strong class="ped-head-count"><%= @items.sum(&:quantity) %> ítems · <%= @items.size %> líneas</strong>
       </div>
       <div class="ped-head-total">
@@ -48,6 +49,9 @@
           <% end %>
 
           <footer class="ped-card-foot">
+            <% if @order.tab? %>
+              <span class="tab-state tab-state--<%= item.prepared_at ? "done" : (item.sent_at ? "sent" : "new") %>"><%= item.prepared_at ? "✓ Hecho" : (item.sent_at ? "En barra" : "Sin mandar") %></span>
+            <% end %>
             <% if item.promo_discount.to_d.positive? %>
               <span class="appc-reward">🎄 Promo <%= @order.promo %> · −$<%= format("%.2f", item.promo_discount) %></span>
             <% end %>
@@ -59,7 +63,11 @@
                 <%= button_to label, item_reward_cart_path(item), method: :post, params: { reward: reward }, class: "ped-card-del ped-card-del--reward" %>
               <% end %>
             <% end %>
+            <% if item.sent_at %>
+              <button type="button" class="ped-card-del" onclick="document.getElementById('tab-remove-<%= item.id %>').showModal()">Quitar</button>
+            <% else %>
             <%= button_to "Quitar", item_cart_path(item), method: :delete, class: "ped-card-del", form: { data: { turbo_confirm: "¿Quitar #{item.product.name}?" } } %>
+            <% end %>
           </footer>
         </article>
       <% end %>
@@ -110,6 +118,9 @@
       </div>
     </footer>
 
+    <% @items.select(&:sent_at).each do |item| %>
+      <%= render "remove_sent_dialog", order: @order, item: item %>
+    <% end %>
     <%= render "cash_modal", order: @order %>
     <%= render "usd_modal", order: @order, usd_rate: usd_rate %>
     <%= render "split_modal", order: @order, usd_rate: usd_rate %>
