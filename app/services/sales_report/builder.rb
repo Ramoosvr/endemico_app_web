@@ -127,7 +127,7 @@ module SalesReport
       rows = [
         [ "Venta", money(n[:revenue]) ],
         [ "− Insumos de lo vendido", money(-n[:sale_cost]) ],
-        [ "− Cortesías (#{n[:courtesy_items]} pza)", money(-n[:courtesy_cost]) ],
+        [ "− Cortesías y pruebas (#{n[:courtesy_items]} pza)", money(-n[:courtesy_cost]) ],
         [ "− Merma", money(-n[:merma]) ],
         [ "<b>= Utilidad bruta</b>", "<b>#{money(n[:profit])}</b>#{n[:margin] ? " (#{n[:margin]}%)" : ''}" ]
       ]

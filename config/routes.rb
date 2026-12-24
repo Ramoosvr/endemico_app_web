@@ -82,6 +82,9 @@ Rails.application.routes.draw do
 
   get  "pruebas"         => "pruebas#index",   as: :pruebas
   post "pruebas/consume" => "pruebas#consume", as: :pruebas_consume
+  get  "pruebas/nueva-bebida"            => "drink_tests#new",    as: :nueva_bebida
+  post "pruebas/nueva-bebida"            => "drink_tests#create"
+  post "pruebas/nueva-bebida/:id/anular" => "drink_tests#annul",  as: :anular_nueva_bebida
 
   get  "ventas"       => "ventas#index",   as: :ventas
   get  "devoluciones" => "refunds#index",  as: :devoluciones

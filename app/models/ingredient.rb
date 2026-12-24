@@ -169,7 +169,7 @@ class Ingredient < ApplicationRecord
       update_columns(stock: new_stock, updated_at: Time.current)
       movement = inventory_movements.create!(
         kind: kind, quantity: delta, stock_after: new_stock, unit_cost: effective_unit_cost,
-        order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket, :expires_on)
+        order: order, order_item: order_item, user: user, note: note, **extra.slice(:cost, :supplier, :supplier_payment, :arrival_ticket, :expires_on, :drink_test)
       )
       Inventory::Lots.record!(self, movement)
       StockAlert.ingredient(self, old_stock, new_stock) unless archived?

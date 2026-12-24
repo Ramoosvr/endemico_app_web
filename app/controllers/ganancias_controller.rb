@@ -56,11 +56,22 @@ class GananciasController < ApplicationController
     end
 
     @totals = totals_for(rows)
+    add_drink_tests
     @missing_recipe = rows.select { |r| r[:missing].positive? }.map { |r| r[:product].name }
     @estimated = rows.sum { |r| r[:estimated] }
   end
 
   private
+
+  # Pruebas de bebidas nuevas: no son de ningún producto, solo suman al costo total.
+  def add_drink_tests
+    tests = DrinkTest.live
+    tests = tests.where(created_at: @from..@to) if @from || @to
+    @drink_tests_cost = tests.sum(:cost).to_d
+    @totals[:cost] += @drink_tests_cost
+    @totals[:profit] -= @drink_tests_cost
+    @totals[:margin] = (@totals[:profit] / @totals[:income] * 100).round(1) if @totals[:income].positive?
+  end
 
   def totals_for(list)
     income = list.sum { |r| r[:income] }
