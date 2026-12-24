@@ -35,6 +35,8 @@
                             <option value="<%= key %>" <%= "selected" if key == p.paid_with %>><%= label %></option>
                           <% end %>
                         </select>
+                        <%= render "envelopes/picker", envelopes: @envelopes, method_name: "paid_with", amount_name: "payment_total" unless p.from_envelopes? %>
+                        <input type="hidden" name="payment_total" value="<%= format('%.2f', p.amount) %>">
                         <input type="text" name="reason" required maxlength="300" aria-label="Por qué se cambia"
                                placeholder="¿Por qué? (ej. fue con dinero de caja)">
                         <button type="submit" class="insumo-btn">Guardar</button>
@@ -43,6 +45,7 @@
                   <% else %>
                     <%= p.paid_with_label %>
                   <% end %>
+                  <% if p.envelope_codes.present? %><small class="prov-changed">✉️ <%= p.envelope_codes %></small><% end %>
                   <% if p.paid_with_changed? %>
                     <small class="prov-changed">Antes: <%= p.previous_paid_with_label %> · <%= p.paid_with_note %> · <%= p.paid_with_changed_by&.name %> <%= p.paid_with_changed_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
                   <% end %>
@@ -129,8 +132,8 @@
       <h2>Registrar un pago</h2>
       <p>Lo normal es pagar en el mismo paso en <%= link_to "Llegó mercancía", entradas_path %>. Usa esta pantalla para pagos sin mercancía (anticipos), para pagar varias entregas juntas o para corregir. Anota a qué proveedor, con qué se pagó, qué fue y cuánto. Queda registrado quién lo hizo y a qué hora. Si tienes el ticket o la nota, tómale foto (no es obligatoria).</p>
       <ul class="prov-sources">
-        <li><strong>Dinero semanal (sobres):</strong> se descuenta de los sobres de la semana. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres; si no alcanza, se toma de la semana anterior (<strong>$<%= number_with_delimiter(format("%.2f", @week.previous.available)) %></strong>).</li>
-        <li><strong>Efectivo de caja:</strong> se descuenta de las ventas de hoy, en el cierre del turno.</li>
+        <li><strong>Dinero semanal (sobres):</strong> elige el código del sobre (o sobres) de donde salió y cuánto de cada uno. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres.</li>
+        <li><strong>Efectivo de caja:</strong> se resta de lo que debe haber en la caja en el siguiente corte.</li>
       </ul>
     </section>
 
@@ -175,6 +178,8 @@
               inputmode: "decimal", placeholder: "0.00", data: { pago_target: "amount", action: "input->pago#total" } %>
       </label>
       <p class="prov-cuadre" data-pago-target="cuadre" hidden></p>
+
+      <%= render "envelopes/picker", envelopes: @envelopes, method_name: "supplier_payment[paid_with]", amount_name: "supplier_payment[amount]" %>
 
       <label class="insumo-field">
         <span>Foto del ticket (opcional)</span>

@@ -1,0 +1,26 @@
+<%# De qué sobres salió el dinero: un renglón por sobre con su código.
+    locals: envelopes, method_name / method_value (el campo que dice "sobres"), amount_name %>
+<fieldset class="sobre-pick" hidden data-controller="sobre-picker"
+          data-sobre-picker-method-name-value="<%= method_name %>" data-sobre-picker-amount-name-value="<%= amount_name %>">
+  <legend class="sobre-pick-title">¿De qué sobre salió? <small>Busca el código escrito en el sobre</small></legend>
+  <% if envelopes.empty? %>
+    <p class="sobre-pick-hint sobre-pick-hint--bad">No hay sobres con dinero. Elige otra forma de pago.</p>
+  <% end %>
+  <ul class="sobre-pick-list">
+    <% envelopes.each do |c| %>
+      <li class="sobre-pick-row" data-sobre-picker-target="row" data-max="<%= c.envelope_balance.to_f %>">
+        <label class="sobre-pick-check">
+          <input type="checkbox" data-sobre-picker-target="check" data-action="sobre-picker#toggle">
+          <span class="sobre-pick-code"><%= c.code || "Corte ##{c.id}" %></span>
+          <span class="sobre-pick-info"><%= c.envelope_label %> · <%= c.checked_against_drawer? || c.envelope_balance != c.cash_sobre ? "quedan" : "se guardaron" %> $<%= number_with_delimiter(format("%.2f", c.envelope_balance)) %></span>
+        </label>
+        <label class="sobre-pick-amount" hidden>
+          <span>Salió $</span>
+          <input type="number" name="sobres[<%= c.id %>]" step="0.01" min="0.01" max="<%= format("%.2f", c.envelope_balance) %>" inputmode="decimal" disabled required
+                 aria-label="Cuánto salió del sobre <%= c.code %>" data-sobre-picker-target="amount" data-action="input->sobre-picker#typed">
+        </label>
+      </li>
+    <% end %>
+  </ul>
+  <p class="sobre-pick-hint" data-sobre-picker-target="hint" aria-live="polite"></p>
+</fieldset>

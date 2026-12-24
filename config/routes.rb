@@ -143,7 +143,11 @@ Rails.application.routes.draw do
   post "caja/autorizaciones/:id/autorizar" => "stock_authorizations#authorize", as: :authorize_stock_authorization
   post "caja/autorizaciones/:id/rechazar"  => "stock_authorizations#reject",    as: :reject_stock_authorization
   get  "caja/nueva"  => "cash_counts#new",    as: :new_cash_count
+  post "caja/dinero"               => "money_authorizations#create",    as: :money_authorizations
+  post "caja/dinero/:id/autorizar" => "money_authorizations#authorize", as: :authorize_money_authorization
+  post "caja/dinero/:id/rechazar"  => "money_authorizations#reject",    as: :reject_money_authorization
   get  "caja/:id"    => "cash_counts#show",   as: :cash_count
+  post "caja/:id/anular" => "cash_counts#annul", as: :annul_cash_count
   post "caja"        => "cash_counts#create"
 
   get "google_oauth/authorize" => "google_oauth#authorize", as: :google_oauth_authorize

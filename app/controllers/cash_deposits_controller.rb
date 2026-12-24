@@ -8,11 +8,11 @@ class CashDepositsController < ApplicationController
       redirect_to main_path, alert: "Monto inválido para agregar a caja." and return
     end
     source = CashDeposit::SOURCES.key?(params[:source]) ? params[:source] : "externo"
-    deposit = current_user.cash_deposits.create!(amount: amount, source: source, reason: params[:reason].to_s.strip.presence)
-    de = deposit.source == "sobres" ? " (sacado de los sobres)" : ""
+    deposit = current_user.cash_deposits.create!(amount: amount, source: source, reason: params[:reason].to_s.strip.presence, envelope_picks: envelope_params)
+    de = deposit.source == "sobres" ? " (del sobre #{deposit.envelope_codes})" : ""
     redirect_to main_path, notice: "Efectivo agregado a caja#{de}: $#{format('%.2f', deposit.amount)}."
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to main_path, alert: "No se pudo agregar el efectivo: #{e.message}"
+    redirect_to main_path, alert: "No se pudo agregar el efectivo: #{e.record.errors.full_messages.to_sentence}"
   end
 
   # A deposit made by mistake: stays in the history marked as annulled.

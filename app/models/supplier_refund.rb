@@ -22,6 +22,8 @@ class SupplierRefund < ApplicationRecord
 
   validate :valid_refund, on: :create
   before_create :assign_envelope_week
+  has_many :envelope_draws, as: :drawable, dependent: :restrict_with_error
+  after_create :return_to_envelopes, if: -> { returned_to == "sobres" }
 
   def annulled? = annulled_at.present?
   def returned_to_label = RETURNED_TO[returned_to] || "—"
@@ -34,8 +36,16 @@ class SupplierRefund < ApplicationRecord
     errors.add(:base, "Escribe por qué se anula la devolución") if reason.blank?
     errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
     return false if errors.any?
-    update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason, updated_at: Time.current)
+    transaction do
+      update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason, updated_at: Time.current)
+      envelope_draws.live.update_all(released_at: Time.current, updated_at: Time.current)
+    end
     true
+  end
+
+  # A qué sobre hay que meter el dinero: "2312-M-K7XM $80.00"
+  def envelope_codes
+    envelope_draws.select(&:live?).map { |d| "#{d.code} $#{format('%.2f', -d.amount)}" }.join(" + ")
   end
 
   private
@@ -45,6 +55,23 @@ class SupplierRefund < ApplicationRecord
     p = supplier_payment
     self.envelope_week = p.envelope_week if p.paid_with == "sobres"
     self.envelope_week ||= EnvelopeWeek.for(created_at || Time.current).start
+  end
+
+  # Regresa a los mismos sobres de los que salió el pago; si no se sabe cuáles
+  # fueron, al más nuevo.
+  def return_to_envelopes
+    left = amount.to_d
+    taken = EnvelopeDraw.live.where(drawable: supplier_payment).order(:id).map { |d| [ d.cash_count_id, d.amount.to_d ] }
+    returned = EnvelopeDraw.live.where(drawable: supplier_payment.refunds.live.where.not(id: id)).group(:cash_count_id).sum(:amount)
+    taken.each do |sobre_id, out|
+      back = [ left, out + returned[sobre_id].to_d ].min
+      next unless back.positive?
+      envelope_draws.create!(cash_count_id: sobre_id, amount: -back)
+      left -= back
+    end
+    return unless left.positive?
+    newest = CashCount.cierres.where("cash_sobre > 0").order(:created_at).last
+    envelope_draws.create!(cash_count: newest, amount: -left) if newest
   end
 
   def valid_refund

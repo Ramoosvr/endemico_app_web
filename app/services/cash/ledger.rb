@@ -4,6 +4,7 @@ module Cash
   # in total — what there should be right now.
   #
   # - Ventas en efectivo: + caja (each order's cash part, also from "dividido").
+  # - Ventas en dólares: the change is given in pesos: − caja.
   # - Devoluciones of cash sales: − caja.
   # - Pagos a proveedores: "efectivo" − caja, "sobres" − sobres.
   # - Devoluciones de proveedores: "efectivo" + caja, "sobres" + sobres.
@@ -12,6 +13,8 @@ module Cash
   #   comes from the sobres, − sobres too (externo is new money).
   # - Corte (cierre): the counted cash replaces the drawer balance; any gap
   #   shows as "Diferencia al contar". Then the sobre moves caja → sobres.
+  # - Entrada (apertura): also replaces the balance, only since they are checked
+  #   against the drawer (Cash::Drawer uses the same rules).
   # Dollars are not pesos: they are only totaled apart.
   class Ledger
     Row = Struct.new(:at, :kind, :label, :detail, :caja, :sobres, :caja_after, :sobres_after, :count, keyword_init: true) do
@@ -49,9 +52,19 @@ module Cash
         list << { at: c.created_at, order: 2, type: :cierre, record: c }
       end
 
+      CashCount.aperturas.where(created_at: from..@now).where.not(cash_expected: nil).includes(:user).find_each do |c|
+        list << { at: c.created_at, order: 2, type: :apertura, record: c }
+      end
+
       Order.where(status: %w[completed refunded]).where(completed_at: from..@now).find_each do |o|
-        cash = o.amounts_by_method["efectivo"].to_d
+        cash = o.drawer_cash
         @usd += o.usd_amount.to_d if o.status == "completed"
+        if o.drawer_usd_change.positive?
+          list << { at: o.completed_at, order: 1, type: :cambio, amount: -o.drawer_usd_change, record: o }
+          if o.status == "refunded" && o.refunded_at && o.refunded_at <= @now
+            list << { at: o.refunded_at, order: 1, type: :cambio, amount: o.drawer_usd_change, record: o }
+          end
+        end
         next unless cash.positive?
         list << { at: o.completed_at, order: 1, type: :venta, amount: cash, record: o }
         if o.status == "refunded" && o.refunded_at && o.refunded_at <= @now
@@ -92,6 +105,8 @@ module Cash
         else
           push(e[:at], :venta, "Ventas en efectivo", "pedido ##{r.id}", caja: e[:amount], count: 1)
         end
+      when :cambio
+        push(e[:at], :cambio, "Cambio en pesos de venta en dólares", "pedido ##{r.id}", caja: e[:amount])
       when :devolucion
         push(e[:at], :devolucion, "Devolución", "pedido ##{r.id}#{r.refund_reason.present? ? " · #{r.refund_reason}" : ''}", caja: -e[:amount])
       when :pago_caja
@@ -111,20 +126,25 @@ module Cash
              caja: e[:amount], sobres: -e[:amount])
       when :retiro_sobres
         push(e[:at], :retiro, "Sacado de los sobres", r.reason.to_s, sobres: -e[:amount])
+      when :apertura
+        count_drawer(r, r.total.to_d, "entrada #{r.shift == "tarde" ? "tarde" : "mañana"} · #{r.user&.name}")
       when :cierre
-        counted = r.sold_cash.to_d
         who = "corte #{r.shift == "tarde" ? "tarde" : "mañana"} · #{r.user&.name}"
-        gap = counted - @caja
-        # The very first corte only sets the starting point.
-        if @rows.empty?
-          push(r.created_at, :inicio, "Punto de partida (primer corte)", "#{who} · contado en caja", caja: counted)
-        elsif gap.nonzero?
-          push(r.created_at, :diferencia, gap.positive? ? "Sobró al contar en el corte" : "Faltó al contar en el corte",
-               "#{who} · contado #{money(counted)}, el sistema esperaba #{money(@caja)}", caja: gap)
-        end
+        count_drawer(r, r.sold_cash.to_d, who)
         sobre = r.cash_sobre.to_d
         push(r.created_at, :sobre, "Pasa al sobre", "#{who} · en caja se quedan #{money(@caja - sobre)}",
              caja: -sobre, sobres: sobre)
+      end
+    end
+
+    def count_drawer(corte, counted, who)
+      gap = counted - @caja
+      # The very first corte only sets the starting point.
+      if @rows.empty?
+        push(corte.created_at, :inicio, "Punto de partida (primer corte)", "#{who} · contado en caja", caja: counted)
+      elsif gap.nonzero?
+        push(corte.created_at, :diferencia, gap.positive? ? "Sobró al contar en el corte" : "Faltó al contar en el corte",
+             "#{who} · contado #{money(counted)}, el sistema esperaba #{money(@caja)}", caja: gap)
       end
     end
 

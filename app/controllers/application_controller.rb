@@ -38,6 +38,9 @@ class ApplicationController < ActionController::Base
     current_user&.backoffice? || false
   end
 
+  # { "108" => "619.00" }: de qué sobres (id del cierre) salió el dinero.
+  def envelope_params = params.permit(sobres: {})[:sobres].to_h
+
   def require_admin!
     return if admin?
     redirect_to main_path, alert: "Esa sección es solo para administradores."

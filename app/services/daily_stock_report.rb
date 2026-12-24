@@ -133,6 +133,7 @@ module DailyStockReport
   def tick(now: Time.zone.now)
     # Cada bot por separado: si uno falla, los demás siguen.
     safely("roz") { Roz.tick(now: now) }
+    safely("corte") { CorteBot.tick(now: now) }
     safely("vision") { ChecadorBot.tick(now: now) }
     safely("reporte") { SalesReport::Sender.tick(now: now) }
     safely("almacen") { Almacen::Bot.tick(now: now) }

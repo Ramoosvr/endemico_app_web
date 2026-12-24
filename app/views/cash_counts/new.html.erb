@@ -24,7 +24,12 @@
     <% end %>
 
     <%= form_with model: @cash_count, url: cash_counts_path, local: true, class: "caja-form",
-          data: { controller: "form-draft", form_draft_key_value: "#{@kind}:#{@shift}" } do |f| %>
+          data: { controller: "form-draft corte-cuadre", form_draft_key_value: "#{@kind}:#{@shift}",
+                  corte_cuadre_system_value: { efectivo: @drawer.cash.to_f, dolares: @drawer.usd.to_f, tarjeta: (@drawer.card.to_f if @kind == "cierre") }.compact.to_json,
+                  corte_cuadre_known_value: @drawer.known?,
+                  corte_cuadre_tolerance_value: CashCount.tolerance.to_f,
+                  corte_cuadre_fondo_value: CashCount::FONDO.to_f,
+                  corte_cuadre_authorized_value: (@money_authorization&.status == "autorizado" ? @money_authorization.deltas.transform_values(&:to_f) : {}).to_json } do |f| %>
       <%= f.hidden_field :kind, value: @kind %>
 
       <div class="caja-draft" data-form-draft-target="notice" hidden>
@@ -34,7 +39,10 @@
 
       <header class="caja-head">
         <h2>Corte de <%= @kind == "apertura" ? "entrada" : "cierre" %></h2>
-        <p class="caja-head-hint">Captura el efectivo en caja por denominación<%= @kind == "cierre" ? " y los montos vendidos" : "" %>.</p>
+        <p class="caja-head-hint">Cuenta cuántos billetes y monedas hay de cada valor. Tiene que dar lo que el sistema sabe que hay en la caja.</p>
+        <% if @kind == "cierre" && @drawer.last_cierre %>
+          <p class="caja-head-hint">Este corte cuenta todo desde el cierre anterior: <strong><%= @drawer.last_cierre.code %></strong>, <%= @drawer.sales_from.in_time_zone.strftime("%d/%m a las %H:%M") %>.</p>
+        <% end %>
       </header>
 
       <div class="caja-shift">
@@ -42,12 +50,12 @@
         <% CashCount::SHIFTS.each do |s| %>
           <label class="caja-shift-tab <%= 'caja-shift-tab--active' if @shift == s %>">
             <input type="radio" name="cash_count[shift]" value="<%= s %>" <%= 'checked' if @shift == s %>>
-            <%= CashCount::SHIFT_LABELS[s] %>
+            <%= CashCount::SHIFT_LABELS[s].split(" ").first %>
           </label>
         <% end %>
       </div>
 
-      <% unpaid = @kind == "cierre" ? Array(@unpaid_entradas[@shift]) : [] %>
+      <% unpaid = @kind == "cierre" ? @unpaid_entradas : [] %>
       <% if unpaid.any? %>
         <div class="pos-flash pos-flash--error caja-unpaid">
           <strong>Llegó mercancía sin pago registrado en este turno:</strong>
@@ -113,6 +121,75 @@
         </div>
       </section>
 
+      <% if @kind == "cierre" %>
+        <section class="caja-sold-section">
+          <h3 class="caja-section-title">Cobrado con tarjeta</h3>
+          <div class="caja-sold-grid">
+            <label class="caja-sold-field">
+              <span>💳 Terminal, desde el corte anterior</span>
+              <%= f.number_field :sold_card, step: "0.01", min: 0, placeholder: "0.00", required: true, inputmode: "decimal", class: "caja-sold-input",
+                    data: { corte_cuadre_target: "card", action: "input->corte-cuadre#recalc" } %>
+            </label>
+            <label class="caja-sold-field">
+              <span>📱 Transferencia (si hubo)</span>
+              <%= f.number_field :sold_transfer, step: "0.01", min: 0, placeholder: "0.00", inputmode: "decimal", class: "caja-sold-input",
+                    value: (@cash_count.sold_transfer if @cash_count.sold_transfer.to_d.positive?) %>
+            </label>
+          </div>
+        </section>
+      <% end %>
+
+      <section class="caja-sold-section cuadre">
+        <h3 class="caja-section-title">¿Cuadra el dinero?</h3>
+        <% if @drawer.known? %>
+          <table class="cuadre-table">
+            <thead><tr><th></th><th>Debe haber</th><th>Contaste</th><th>Diferencia</th></tr></thead>
+            <tbody>
+              <% MoneyCountAttempt::NAMES.each do |key, name| %>
+                <% next if key == "tarjeta" && @kind != "cierre" %>
+                <tr data-corte-cuadre-target="row" data-key="<%= key %>">
+                  <th scope="row"><%= name %></th>
+                  <td data-cell="system"></td><td data-cell="counted">—</td><td data-cell="diff"></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+          <details class="cuadre-lines">
+            <summary>¿De dónde sale el efectivo que debe haber?</summary>
+            <%= render "cash_counts/lines", lines: @drawer.lines.map { |l| [ l.label, l.amount ] }, total: @drawer.cash %>
+            <p>¿Falta registrar un pago a proveedor, un retiro o una venta? Regístralo primero y regresa: lo que llevas capturado no se borra.</p>
+          </details>
+
+          <% if (auth = @money_authorization) %>
+            <p class="caja-auth-status caja-auth-status--<%= auth.status %>">
+              <% if auth.pending? %>⏳ Esperando la autorización de <%= CorteBot.approver[:name] %>. <%= auth.detail %>. <%= link_to "Actualizar", new_cash_count_path(kind: @kind, shift: @shift) %>
+              <% elsif auth.status == "autorizado" %>✅ <%= auth.resolved_by.capitalize %> autorizó guardar con esta diferencia. <%= auth.detail %>.
+              <% else %>↩️ <%= auth.resolved_by.capitalize %> pidió contar otra vez. <%= auth.detail %>.<% end %>
+            </p>
+          <% end %>
+          <div class="caja-stock-block" data-corte-cuadre-target="block" hidden>
+            <p class="caja-stock-block-title">🔒 El dinero no cuadra y así no se puede guardar el corte</p>
+            <p><strong>1.</strong> Vuelve a contar lo que está en rojo.</p>
+            <p><strong>2.</strong> ¿Ya recontaste y de verdad hay esa cantidad? Escribe qué pasó y pide autorización. Lo que llevas capturado no se borra.</p>
+            <%= f.text_area :money_reason, rows: 2, minlength: 5, "aria-label": "Qué pasó con el dinero",
+                  placeholder: "ej. ya conté dos veces y faltan 50 pesos",
+                  class: "caja-reparto-reason-input", data: { corte_cuadre_target: "reason", action: "input->corte-cuadre#recalc" } %>
+            <button type="submit" class="caja-stock-ask" formnovalidate data-keep-draft
+                    formaction="<%= money_authorizations_path(page_shift: @shift) %>"
+                    data-corte-cuadre-target="ask" disabled>Pedir autorización</button>
+          </div>
+        <% else %>
+          <p class="caja-stock-hint">Es el primer corte: desde el siguiente el sistema ya sabe cuánto debe haber.</p>
+        <% end %>
+
+        <% if @kind == "cierre" %>
+          <dl class="cuadre-split">
+            <div><dt>🏦 Se queda en la caja</dt><dd data-corte-cuadre-target="fondo">$0.00</dd></div>
+            <div class="cuadre-split-sobre"><dt>✉️ Mete en el sobre</dt><dd data-corte-cuadre-target="sobre">$0.00</dd></div>
+          </dl>
+        <% end %>
+      </section>
+
       <% if @stock_items.any? %>
         <section class="caja-sold-section caja-stock" data-controller="stock-count">
           <h3 class="caja-section-title">Conteo de stock</h3>
@@ -148,68 +225,6 @@
             <button type="submit" class="caja-stock-ask" formnovalidate data-keep-draft
                     formaction="<%= stock_authorizations_path(page_shift: @shift) %>"
                     data-stock-count-target="ask" disabled>Pedir autorización</button>
-          </div>
-        </section>
-      <% end %>
-
-      <% if @kind == "cierre" %>
-        <section class="caja-sold-section caja-reparto" data-controller="corte-sobre"
-                 data-corte-sobre-fondo-value="<%= CashCount::FONDO.to_f %>"
-                 data-corte-sobre-pagos-value="<%= @supplier_cash.to_json %>">
-          <h3 class="caja-section-title">Reparto del efectivo</h3>
-          <div class="caja-reparto-grid">
-            <label class="caja-sold-field">
-              <span>💵 Venta total en efectivo</span>
-              <%= f.number_field :sold_cash, step: "0.01", min: 0, placeholder: "0.00", required: true,
-                    value: (@cash_count.sold_cash unless @cash_count.new_record? && @cash_count.sold_cash.to_d.zero?),
-                    class: "caja-sold-input",
-                    data: { corte_sobre_target: "venta", action: "input->corte-sobre#recalc" } %>
-            </label>
-            <div class="caja-sold-field">
-              <span>🧾 Pagado hoy a proveedores (solo informativo, ya salió de la caja)</span>
-              <strong class="caja-reparto-fondo caja-reparto-pagos" data-corte-sobre-target="pagos">$0.00</strong>
-            </div>
-            <div class="caja-sold-field">
-              <span>🏦 Se queda de fondo</span>
-              <strong class="caja-reparto-fondo" data-corte-sobre-target="fondo">$<%= number_with_delimiter(CashCount::FONDO.to_i) %>.00</strong>
-            </div>
-            <label class="caja-sold-field">
-              <span>✉️ Va en el sobre</span>
-              <%= f.number_field :cash_sobre, step: "0.01", min: 0, placeholder: "0.00", required: true,
-                    class: "caja-sold-input",
-                    data: { corte_sobre_target: "sobre", action: "input->corte-sobre#recalc" } %>
-            </label>
-          </div>
-          <p class="caja-reparto-hint" data-corte-sobre-target="hint">
-            Escribe el efectivo total que hay en caja (ya sin lo pagado a proveedores). Se quedan $<%= number_with_delimiter(CashCount::FONDO.to_i) %> de fondo y el resto va en el sobre.
-          </p>
-          <label class="caja-reparto-reason" data-corte-sobre-target="reasonBox" hidden>
-            <span class="caja-reparto-reason-label">✍️ ¿Por qué no cuadra? <em>obligatorio para guardar así</em></span>
-            <%= f.text_area :sobre_reason, rows: 2, minlength: 5,
-                  placeholder: "ej. se dejó más en caja porque habrá un pago a proveedor",
-                  class: "caja-reparto-reason-input",
-                  data: { corte_sobre_target: "reason" } %>
-          </label>
-        </section>
-
-        <section class="caja-sold-section">
-          <h3 class="caja-section-title">Montos vendidos en el turno</h3>
-          <% if @sales %>
-            <p class="caja-sold-sys">Sistema: efectivo $<%= format('%.2f', @sales[:efectivo] || 0) %> · tarjeta $<%= format('%.2f', @sales[:tarjeta] || 0) %> · dólares $<%= format('%.2f', @sales[:dolares] || 0) %> · transferencia $<%= format('%.2f', @sales[:transferencia] || 0) %><% if @sales[:app].to_d.positive? %> · app $<%= format('%.2f', @sales[:app]) %> (ya cobrado en la app, no entra a caja)<% end %></p>
-          <% end %>
-          <div class="caja-sold-grid">
-            <label class="caja-sold-field">
-              <span>💳 Tarjeta</span>
-              <%= f.number_field :sold_card, step: "0.01", min: 0, placeholder: "0.00", class: "caja-sold-input" %>
-            </label>
-            <label class="caja-sold-field">
-              <span>💲 Dólares (MXN equiv)</span>
-              <%= f.number_field :sold_usd, step: "0.01", min: 0, placeholder: "0.00", class: "caja-sold-input" %>
-            </label>
-            <label class="caja-sold-field">
-              <span>📱 Transferencia</span>
-              <%= f.number_field :sold_transfer, step: "0.01", min: 0, placeholder: "0.00", class: "caja-sold-input" %>
-            </label>
           </div>
         </section>
       <% end %>

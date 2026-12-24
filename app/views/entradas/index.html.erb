@@ -98,6 +98,9 @@
                 </label>
               </div>
               <p class="tk-note" data-entrada-target="payCuadre" hidden></p>
+              <div data-entrada-target="sobres" data-action="sobre-picker:changed->entrada#sobresChanged">
+                <%= render "envelopes/picker", envelopes: @envelopes, method_name: "paid_with", amount_name: "pay_amount" %>
+              </div>
             </div>
           </section>
 

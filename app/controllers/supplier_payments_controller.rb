@@ -22,7 +22,8 @@ class SupplierPaymentsController < ApplicationController
       supplier: typed,
       paid_with: params.dig(:supplier_payment, :paid_with).to_s,
       description: params.dig(:supplier_payment, :description).to_s.strip,
-      amount: params.dig(:supplier_payment, :amount).to_s.tr(",", ".").presence
+      amount: params.dig(:supplier_payment, :amount).to_s.tr(",", ".").presence,
+      envelope_picks: envelope_params
     )
     photo = params.dig(:supplier_payment, :photo)
     @payment.photo.attach(photo) if photo.present?
@@ -56,8 +57,8 @@ class SupplierPaymentsController < ApplicationController
     if saved
       PacoBot.payment(@payment.reload, base_url: request.base_url)
       sobres =
-        if @payment.envelope_week then " Se descontó de los sobres de la semana #{EnvelopeWeek.new(@payment.envelope_week).label}."
-        elsif @payment.paid_with == "efectivo" then " Se descontará de las ventas del turno en el cierre."
+        if @payment.from_envelopes? then " Salió del sobre #{@payment.envelope_codes}."
+        elsif @payment.paid_with == "efectivo" then " Ya se restó de lo que debe haber en la caja."
         else ""
         end
       cuadre = { cuadra: " Cuadra con lo que llegó.", sobra: " Pagaste $#{format('%.2f', @payment.balance)} más de lo que suman las entradas.",
@@ -74,8 +75,9 @@ class SupplierPaymentsController < ApplicationController
   def update
     payment = SupplierPayment.find(params[:id])
     before = payment.paid_with_label
+    payment.envelope_picks = envelope_params
     if payment.change_paid_with!(to: params[:paid_with], reason: params[:reason], by: current_user)
-      sobres = payment.from_envelopes? ? " Se descontó de los sobres de la semana #{EnvelopeWeek.new(payment.envelope_week).label}." : ""
+      sobres = payment.from_envelopes? ? " Salió del sobre #{payment.envelope_codes}." : ""
       redirect_to proveedores_path, notice: "Pago de $#{format('%.2f', payment.amount)} a #{payment.supplier}: #{before} → #{payment.paid_with_label}.#{sobres}"
     else
       redirect_to proveedores_path, alert: payment.errors.full_messages.join(". ")
@@ -100,7 +102,7 @@ class SupplierPaymentsController < ApplicationController
                             returned_to: params[:returned_to].to_s, reason: params[:reason].to_s)
     if r.save
       PacoBot.refunded(r, base_url: request.base_url)
-      donde = r.returned_to == "sobres" ? " Regresó a los sobres de la semana #{EnvelopeWeek.new(r.envelope_week).label}." : (r.returned_to == "efectivo" ? " Entra a la caja: cuéntalo en el corte." : "")
+      donde = r.returned_to == "sobres" ? " Mete el dinero en el sobre #{r.envelope_codes}." : (r.returned_to == "efectivo" ? " Entra a la caja: cuéntalo en el corte." : "")
       redirect_to proveedores_path, notice: "Devolución registrada: #{payment.supplier} nos regresó $#{format('%.2f', r.amount)} (#{r.returned_to_label.downcase}).#{donde}"
     else
       redirect_to proveedores_path, alert: r.errors.full_messages.join(". ")
@@ -149,8 +151,9 @@ class SupplierPaymentsController < ApplicationController
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
     @today_refunds = SupplierRefund.live.where(created_at: Time.current.all_day).sum(:amount)
     @week = EnvelopeWeek.current
+    @envelopes = CashCount.open_envelopes
     @suppliers = SupplierPayment.supplier_suggestions
-    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { envelope_draws: :cash_count }, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" } +
                          Array(params[:return_ids]).map { |id| "r#{id.to_i}" }
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)

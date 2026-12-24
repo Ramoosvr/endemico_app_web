@@ -1,6 +1,8 @@
 # Los sobres de una semana (lunes a domingo): lo que se guardó en los sobres
-# de cada cierre, menos los pagos a proveedores en efectivo cargados a esa
-# semana.
+# de cada cierre, menos todo lo que salió de ellos (pagos a proveedores,
+# retiros y lo que se pasó a la caja), más lo que regresó.
+# Desde el 23 dic cada salida dice de qué sobre fue (EnvelopeDraw) y cuenta en
+# la semana de ese sobre; las de antes, en la semana que se les asignó.
 class EnvelopeWeek
   attr_reader :start
 
@@ -29,19 +31,21 @@ class EnvelopeWeek
     CashCount.cierres.where(created_at: range).where.not(cash_sobre: nil).includes(:user).order(:created_at)
   end
 
-  def payments
-    SupplierPayment.live.where(envelope_week: start).includes(:user).order(:created_at)
+  # Una salida de los sobres (o un regreso, con cantidad negativa). `code` es
+  # nil en las de antes, cuando no se anotaba el sobre.
+  Out = Struct.new(:record, :amount, :code) do
+    def at = record.created_at
   end
 
-  # Lo que los proveedores regresaron a los sobres de esta semana.
-  def refunds
-    SupplierRefund.live.where(returned_to: "sobres", envelope_week: start).includes(:user, :supplier_payment).order(:created_at)
+  def outs
+    @outs ||= (coded_outs + old_outs).sort_by(&:at)
   end
 
-  def sobres_total = cierres.sum(:cash_sobre).to_d
-  def payments_total = payments.sum(:amount).to_d
-  def refunds_total = refunds.sum(:amount).to_d
-  def available = sobres_total - payments_total + refunds_total
+  def payments_total = total_of(SupplierPayment)
+  def withdrawals_total = total_of(CashWithdrawal) + total_of(CashDeposit)
+  def refunds_total = -total_of(SupplierRefund)
+  def sobres_total = @sobres_total ||= cierres.sum(:cash_sobre).to_d
+  def available = sobres_total - outs.sum { |o| o.amount.to_d }
 
   # Ventas de la semana (lo que va hasta ahorita), por método de pago.
   def sales
@@ -55,5 +59,23 @@ class EnvelopeWeek
 
   def label
     "#{start.strftime('%d/%m')} – #{finish.strftime('%d/%m')}"
+  end
+
+  private
+
+  def total_of(model) = outs.select { |o| o.record.is_a?(model) }.sum(0.to_d) { |o| o.amount.to_d }
+
+  def coded_outs
+    EnvelopeDraw.live.where(cash_count_id: cierres.map(&:id)).includes(:cash_count, drawable: :user)
+                .map { |d| Out.new(d.drawable, d.amount, d.code) }
+  end
+
+  def old_outs
+    [ [ SupplierPayment.live.where(envelope_week: start), 1 ],
+      [ SupplierRefund.live.where(returned_to: "sobres", envelope_week: start), -1 ],
+      [ CashWithdrawal.valid.where(source: "sobres", created_at: range), 1 ],
+      [ CashDeposit.valid.where(source: "sobres", created_at: range), 1 ] ].flat_map do |scope, sign|
+      scope.where.missing(:envelope_draws).includes(:user).map { |r| Out.new(r, r.amount.to_d * sign, nil) }
+    end
   end
 end

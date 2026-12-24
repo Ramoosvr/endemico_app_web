@@ -45,6 +45,7 @@
         </select>
         <input type="number" name="amount" step="0.01" min="0" placeholder="Monto" required aria-label="Monto">
         <input type="text" name="reason" placeholder="Motivo (ej. depósito al banco)" aria-label="Motivo">
+        <%= render "envelopes/picker", envelopes: @envelopes, method_name: "source", amount_name: "amount" %>
         <button type="submit" class="insumo-submit">Registrar</button>
       <% end %>
       <p class="met-note">Usa "Sacado de los sobres" cuando lleves el dinero de la semana al banco o lo saques. Los pagos a proveedores se registran en Proveedores.</p>

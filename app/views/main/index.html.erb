@@ -121,6 +121,8 @@
           </span>
         </label>
 
+        <%= render "envelopes/picker", envelopes: CashCount.open_envelopes, method_name: "source", amount_name: "amount" %>
+
         <label class="dep-field">
           <span class="cname-label">Motivo <em class="dep-optional">opcional</em></span>
           <input type="text" name="reason" placeholder="ej. cambio, fondo extra…" class="cname-input dep-reason">

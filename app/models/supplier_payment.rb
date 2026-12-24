@@ -11,6 +11,8 @@ class SupplierPayment < ApplicationRecord
     "tarjeta" => "Tarjeta"
   }.freeze
 
+  include DrawsFromEnvelopes
+
   belongs_to :user
   belongs_to :paid_with_changed_by, class_name: "User", optional: true
   belongs_to :annulled_by_user, class_name: "User", optional: true
@@ -58,6 +60,7 @@ class SupplierPayment < ApplicationRecord
       returns.update_all(supplier_payment_id: nil)
       update_columns(annulled_at: Time.current, annulled_by_user_id: by.id, annul_reason: reason,
                      envelope_week: nil, updated_at: Time.current)
+      release_envelopes!
     end
     entradas.reset
     arrival_tickets.reset
@@ -76,8 +79,8 @@ class SupplierPayment < ApplicationRecord
   end
 
   # El admin corrige con qué se pagó (transferencia → efectivo, sobres → caja…)
-  # y escribe por qué. Si ahora es de sobres, se descuenta de la semana que le
-  # toca; si deja de serlo, se regresa a los sobres. El efectivo de caja cuenta
+  # y escribe por qué. Si ahora es de sobres, dice de cuáles salió
+  # (envelope_picks); si deja de serlo, se regresa a los sobres. El efectivo de caja cuenta
   # en Efectivo e Ingresos y egresos al momento; un corte ya cerrado guarda lo
   # que había cuando se hizo.
   def change_paid_with!(to:, reason:, by:)
@@ -88,6 +91,7 @@ class SupplierPayment < ApplicationRecord
     errors.add(:base, "Ya estaba como #{paid_with_label.downcase}") if to == paid_with
     errors.add(:base, "Escribe por qué se cambia (ej. se pagó con dinero de caja, no por transferencia)") if reason.blank?
     errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
+    envelopes_cover_amount if to == "sobres" && errors.empty?
     return false if errors.any?
 
     self.previous_paid_with = paid_with
@@ -97,7 +101,12 @@ class SupplierPayment < ApplicationRecord
     self.paid_with_changed_by = by
     self.envelope_week = nil
     assign_envelope_week
-    save
+    transaction do
+      next false unless save
+      release_envelopes!
+      draw_from_envelopes if from_envelopes?
+      true
+    end
   end
 
   # Suppliers already used, most recent first, to suggest while typing.
@@ -178,12 +187,10 @@ class SupplierPayment < ApplicationRecord
 
   private
 
-  # This week's envelopes if they cover the payment; otherwise last week's
-  # (e.g. a Monday morning, before any cierre of the new week).
+  # La semana del sobre del que salió (si fueron varios, la del más nuevo).
   def assign_envelope_week
     return unless from_envelopes?
-    week = EnvelopeWeek.for(created_at || Time.current)
-    self.envelope_week = week.available >= amount.to_d ? week.start : week.previous.start
+    self.envelope_week = EnvelopeWeek.for(picked_envelopes.values.map(&:created_at).max.in_time_zone).start
   end
 
   def required_fields
