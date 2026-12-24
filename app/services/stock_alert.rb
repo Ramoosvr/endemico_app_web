@@ -202,8 +202,13 @@ module StockAlert
 
   # Etiqueta a quienes están en turno para que lo preparen; si nadie ha checado, sale sin etiquetas.
   def tag_shift(text)
+    [ text, shift_line ].compact.join("\n")
+  end
+
+  # "👉 @Carlos y @Perla: les toca prepararlo." o nil si nadie está en turno.
+  def shift_line
     who = Attendance::OnShift.mentions
-    who ? "#{text}\n👉 #{who}: les toca prepararlo." : text
+    "👉 #{who}: les toca prepararlo." if who
   end
 
   def deliver(text, url: SlackNotifier.webhook_url)

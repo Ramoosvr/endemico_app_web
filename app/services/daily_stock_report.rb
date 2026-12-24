@@ -5,6 +5,8 @@
 #   últimas 4 semanas de ese mismo día) + el mínimo.
 # At 13:00 (by default) a second one covers the tarde shift: the same metric
 # counting only what is used from 14:00 on, against the stock left by then.
+# Both lists tag whoever is on shift (Attendance::OnShift). The morning one waits
+# for the first check-in, so there is someone to tag (see wait_for_shift?).
 # What to buy is not here: Edna says what to order and ROZ follows it up.
 # Roz.tick also runs from this scheduler.
 #
@@ -24,6 +26,8 @@ module DailyStockReport
   DIAS = %w[domingo lunes martes miércoles jueves viernes sábado].freeze
   MESES = %w[_ ene feb mar abr may jun jul ago sep oct nov dic].freeze
   MAX_SHORT = 20
+  # La lista de la mañana espera a la primera checada, máximo estos minutos después de abrir.
+  SHIFT_WAIT = 30.minutes
 
   module_function
 
@@ -57,7 +61,9 @@ module DailyStockReport
   # { text:, blocks: } for Slack (Chef): what has to be prepared today, as a
   # table (Insumo | Hay | Falta), plus how many prepared sandwiches there are.
   # Buying is not here: Edna says what to order and ROZ follows it up.
-  def payload(date: Time.zone.today, shift: :manana)
+  # tag: true etiqueta a quienes están en turno si hay algo que preparar (las pruebas
+  # desde Ajustes no etiquetan a nadie).
+  def payload(date: Time.zone.today, shift: :manana, tag: false)
     cfg = SHIFTS.fetch(shift)
     short, _ok, basis = rows_for(date, shift: shift)
     prep_ids = preparation_ids
@@ -67,7 +73,8 @@ module DailyStockReport
     title = "👨‍🍳 Qué preparar #{cuando} · #{day}"
     blocks = [ { type: "header", text: { type: "plain_text", text: title, emoji: true } } ]
 
-    batches = Product.where(batch_production: true).order(:name).map { |pr| "*#{pr.name}* preparados: #{pr.stock.to_i}" }
+    prepared = Product.where(batch_production: true).order(:name).to_a
+    batches = prepared.map { |pr| "*#{pr.name}* preparados: #{pr.stock.to_i}" }
     if rows.empty?
       blocks << section(":white_check_mark: *No hace falta preparar aderezos #{cuando}.*")
     else
@@ -79,9 +86,12 @@ module DailyStockReport
       blocks << { type: "table", column_settings: [ { is_wrapped: true }, { align: "right" }, { align: "right" } ], rows: table }
     end
     blocks << section(":sandwich: #{batches.join('  ·  ')}") if batches.any?
+    pending = rows.any? || prepared.any? { |pr| pr.stock.to_i <= StockAlert::BATCH_LOW }
+    who = StockAlert.shift_line if tag && pending
+    blocks << section(who) if who
     blocks << context("Debe haber = #{basis} + el mínimo")
 
-    lines = rows.map { |r| "- #{r[:ing].name}: faltan #{falta(r)}" } + batches
+    lines = rows.map { |r| "- #{r[:ing].name}: faltan #{falta(r)}" } + batches + [ who ].compact
     { text: ([ title ] + lines).join("\n"), blocks: blocks }
   end
 
@@ -121,8 +131,8 @@ module DailyStockReport
   end
 
   # Sends it now. Returns nil when it worked, or the error text.
-  def deliver(date: Time.zone.today, shift: :manana)
-    p = payload(date: date, shift: shift)
+  def deliver(date: Time.zone.today, shift: :manana, tag: false)
+    p = payload(date: date, shift: shift, tag: tag)
     SlackNotifier.post_with_fallback(p[:text], blocks: p[:blocks], url: SlackNotifier.chef_url)
   end
 
@@ -154,19 +164,29 @@ module DailyStockReport
     return if now.hour < hour(shift)
     # The tarde one is only useful before that shift ends.
     return if shift == :tarde && now.hour >= 20
+    return if shift == :manana && wait_for_shift?(now)
     key = SHIFTS.fetch(shift)[:sent_key]
     today = now.to_date.iso8601
     Setting.find_or_create_by!(key: key) { |s| s.value = "" }
     claimed = Setting.where(key: key).where("value IS NULL OR value <> ?", today).update_all(value: today, updated_at: Time.current)
     return unless claimed == 1
 
-    error = deliver(date: now.to_date, shift: shift)
+    error = deliver(date: now.to_date, shift: shift, tag: true)
     if error
       Rails.logger.error("[metribot] #{shift}: #{error}")
       Setting.where(key: key).update_all(value: "") # reintenta en el siguiente minuto
     else
       Rails.logger.info("[metribot] estimado #{shift} enviado #{today}")
     end
+  end
+
+  # true mientras nadie haya checado: hasta 30 min después de la entrada del turno
+  # (6:30; domingo 10:30) o de la hora de Ajustes, si es más tarde.
+  def wait_for_shift?(now)
+    day = now.to_date
+    due = Time.zone.local(day.year, day.month, day.day, hour(:manana))
+    limit = [ due, AttendancePunch.scheduled_start("manana", day) ].max + SHIFT_WAIT
+    now < limit && Attendance::OnShift.mentions(now).nil?
   end
 
   def start_scheduler!
