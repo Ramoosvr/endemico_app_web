@@ -1,5 +1,5 @@
 # Diego (26/12): sección nueva "Especiales", debajo de Fríos, con un solo botón:
-# "Chocolate caliente Abuelita", 12 oz $95 / 16 oz $110. Tarjetas de Matriz
+# "Choco Caliente", 12 oz $95 / 16 oz $110. Tarjetas de Matriz
 # "Chocolate Caliente 12oz" y "Chocolate Caliente 16oz": 20 g de Chocolate
 # Abuelita (POL-15), leche 210/260 ml, vaso y tapa del tamaño, manga.
 # Pide tamaño, leche (sin preselección, como todas) y endulzante.
@@ -7,7 +7,7 @@
 # "Actualizar recetas" la reescribe igual.
 # Solo agrega filas; no toca ventas, pagos ni inventario.
 class AddEspecialesChocolateAbuelita < ActiveRecord::Migration[8.1]
-  NAME = "Chocolate caliente Abuelita".freeze
+  NAME = "Choco Caliente".freeze
   STOCK = 999 # contador de bebidas; 0 = "Agotado"
 
   # [opción, precio extra, costo (Costo Total de la tarjeta)]
