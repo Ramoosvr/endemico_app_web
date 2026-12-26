@@ -6,7 +6,7 @@
 # La receta se carga aquí para que descuente desde la primera venta;
 # "Actualizar recetas" la reescribe igual.
 # Solo agrega filas; no toca ventas, pagos ni inventario.
-class AddEspecialesChocolateAbuelita < ActiveRecord::Migration[8.1]
+class AddEspecialesChocoCaliente < ActiveRecord::Migration[8.1]
   NAME = "Choco Caliente".freeze
   STOCK = 999 # contador de bebidas; 0 = "Agotado"
 
