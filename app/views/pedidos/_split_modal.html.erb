@@ -3,7 +3,7 @@
 %>
 <dialog id="split-pay" class="cmz cash-dialog split-dialog" data-controller="split"
         data-split-total-value="<%= order.total.to_f %>" data-split-rate-value="<%= usd_rate.to_f %>">
-  <%= form_with url: checkout_cart_path(payment_method: "dividido"), method: :post, local: true, class: "cmz-form" do %>
+  <%= form_with url: checkout_cart_path(payment_method: "dividido"), method: :post, local: true, class: "cmz-form", data: { name_prompt_target: "payForm" } do %>
     <header class="cmz-head">
       <h2 class="cmz-title">Pago dividido</h2>
       <button type="button" class="cmz-close" onclick="document.getElementById('split-pay').close()" aria-label="Cerrar">×</button>

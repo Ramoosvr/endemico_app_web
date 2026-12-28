@@ -2,6 +2,7 @@
 # de café gratis o regalado (solo con QR).
 class AppCustomersController < ApplicationController
   before_action :tab_still_open
+  before_action :save_customer_from_payment, only: :pay
   before_action :set_order
   before_action :require_link
 

@@ -1,35 +1,33 @@
 class CartsController < ApplicationController
   before_action :tab_still_open
   before_action :set_order
+  before_action :save_customer_from_payment, only: :checkout
 
   def show
     redirect_to main_path
   end
 
-  # Called from the "¿A nombre de quién?" step. When it was opened by tapping a
-  # product, continue with it: open its pop-up, or add it if it has no options.
+  # "Abrir cuenta" (desde Pedido) o corregir el nombre (desde Main). En una venta
+  # de un solo pago el nombre llega con el cobro: save_customer_from_payment.
   def set_name
+    opening = params[:tab] == "1" && !@order.staff? && !@order.tab?
     name = params[:customer_name].to_s.strip.presence
-    if name.nil? && !@order.staff? && (@order.tab? || params[:tab] == "1")
-      redirect_to main_path, alert: "Para abrir cuenta escribe el nombre del cliente." and return
+    if name.nil? && (opening || @order.tab?)
+      redirect_to (opening ? pedido_path : main_path), alert: "La cuenta necesita el nombre del cliente." and return
+    end
+    if opening && @order.order_items.empty?
+      redirect_to main_path, alert: "Agrega productos antes de abrir la cuenta." and return
     end
     attrs = { customer_name: name }
-    unless @order.staff?
-      attrs[:service_mode] = params[:service_mode] if Order::SERVICE_MODES.key?(params[:service_mode])
-      attrs[:tab] = true if params[:tab] == "1"
-    end
+    attrs[:service_mode] = params[:service_mode] if !@order.staff? && Order::SERVICE_MODES.key?(params[:service_mode])
+    attrs[:tab] = true if opening
     @order.update!(attrs)
-    enter_tab(@order) if @order.tab?
 
-    home = @order.staff? ? :baristas_path : :main_path
-    product = Product.active.find_by(id: params[:product_id])
-    if product.nil? || !product.sellable?
-      redirect_to send(home)
-    elsif product.customizable?
-      redirect_to send(home, abrir: product.id)
+    if opening
+      enter_tab(@order)
+      redirect_to pedido_path, notice: "Cuenta de #{name} abierta. Falta mandarla a barra."
     else
-      add_plain_item(product)
-      redirect_to send(home), notice: "#{product.name} agregado."
+      redirect_to @order.staff? ? baristas_path : main_path
     end
   end
 
@@ -67,6 +65,7 @@ class CartsController < ApplicationController
     end
     @order.recalc_total!
     Orders::StaffAllowance.apply!(@order)
+    forget_customer_if_empty
     redirect_to main_path
   end
 
@@ -85,6 +84,7 @@ class CartsController < ApplicationController
     item.destroy
     @order.recalc_total!
     Orders::StaffAllowance.apply!(@order)
+    forget_customer_if_empty
     redirect_back fallback_location: main_path, notice: "Artículo quitado."
   end
 
@@ -210,16 +210,11 @@ class CartsController < ApplicationController
 
   private
 
-  def add_plain_item(product)
-    OrderItem.transaction do
-      item = @order.order_items.create!(
-        product: product, quantity: 1, unit_price: @order.price_for(product),
-        modifiers_price: 0, line_total: @order.price_for(product)
-      )
-      item.recalc_line_total!
-      @order.recalc_total!
-    end
-    Orders::StaffAllowance.apply!(@order)
+  # El cliente se arrepintió y el pedido quedó vacío: que el siguiente no herede
+  # su nombre ni se cobre sin preguntar.
+  def forget_customer_if_empty
+    return if @order.staff? || @order.tab? || @order.order_items.exists?
+    @order.update!(customer_name: nil, service_mode: nil)
   end
 
   def set_order

@@ -2,8 +2,7 @@
 
 <div class="pos pos--main"
      data-controller="name-prompt fit-names"
-     data-name-prompt-needed-value="<%= @order.customer_name.blank? && @order_items.empty? %>"
-     data-name-prompt-open-value="<%= params[:abrir].to_i %>">
+     data-name-prompt-tab-value="<%= @order.tab? %>">
   <% content_for :header_extra do %>
   <div class="pos-top-row">
     <% if @order.customer_name.present? %>
@@ -158,44 +157,10 @@
     </dialog>
   <% end %>
 
-  <%# Opens when the first product of a new order is tapped; then that product continues. %>
-  <dialog id="customer-name-dialog" class="cmz cname-dialog cname-dialog--center" data-name-prompt-target="dialog">
-    <%= form_with url: name_cart_path, method: :patch, local: true, class: "cmz-form cname-form" do %>
-      <%= hidden_field_tag :product_id, nil, data: { name_prompt_target: "product" } %>
-      <header class="cmz-head cname-head">
-        <h2 class="cmz-title"><%= @order.tab? ? "Cuenta abierta" : "Nuevo pedido" %></h2>
-        <button type="button" class="cmz-close" data-action="name-prompt#cancel" aria-label="Cerrar">×</button>
-      </header>
-      <div class="cmz-body cname-body">
-        <label class="cname-label" for="customer_name_input">¿A nombre de quién?</label>
-        <input id="customer_name_input"
-               type="text"
-               name="customer_name"
-               value="<%= @order.customer_name %>"
-               placeholder="ej. María"
-               autofocus
-               data-name-prompt-target="name"
-               <%= "required" if @order.tab? %>
-               class="cname-input" />
-        <% unless @staff %>
-          <% unless @order.tab? %>
-            <fieldset class="seg" aria-label="¿Cómo va a pagar?">
-              <label class="seg-opt"><input type="radio" name="tab" value="0" checked data-action="name-prompt#payment"><span>Un solo pago</span></label>
-              <label class="seg-opt"><input type="radio" name="tab" value="1" data-action="name-prompt#payment"><span>Abrir cuenta</span></label>
-            </fieldset>
-          <% end %>
-          <fieldset class="seg" aria-label="¿Para aquí o para llevar?">
-            <% Order::SERVICE_MODES.each do |mode, label| %>
-              <label class="seg-opt"><input type="radio" name="service_mode" value="<%= mode %>" <%= "checked" if mode == (@order.service_mode || "here") %>><span><%= label %></span></label>
-            <% end %>
-          </fieldset>
-        <% end %>
-      </div>
-      <footer class="cmz-foot cname-foot">
-        <button type="submit" class="auth-button cname-submit">Continuar</button>
-      </footer>
-    <% end %>
-  </dialog>
+  <%# El nombre se pide en Pedido, antes de cobrar; aquí solo se corrige. %>
+  <% if @order.customer_name.present? %>
+    <%= render "shared/name_dialog", order: @order %>
+  <% end %>
 
   <div class="pos-columns">
     <section class="pos-section">

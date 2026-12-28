@@ -2876,6 +2876,10 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
   color: var(--ink-mute);
 }
 .ped-head-count { font-size: 18px; color: var(--coffee); font-weight: 500; }
+.ped-head-who { display: flex; align-items: center; gap: 4px; font-size: 15px; color: var(--ink); }
+.ped-head-who[hidden] { display: none; }
+.ped-head-who strong { font-weight: 600; overflow-wrap: anywhere; }
+.ped-head-who-edit { min-height: 44px; padding: 0 10px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--terracotta); text-decoration: underline; cursor: pointer; }
 .ped-head-total { text-align: right; display: grid; gap: 2px; }
 .ped-head-total span {
   font-size: 11px;
@@ -4691,6 +4695,8 @@ a:hover { color: var(--terracotta-dark); text-decoration: underline; }
 
 /* Pago dividido */
 .cart-pay-btn--split { background: #6b4f3a; grid-column: 1 / -1; }
+.cart-pay-btn--tab { background: transparent; border: 1px solid rgba(255, 255, 255, .35); }
+@media (min-width: 641px) { .cart-pay-btn--split:has(+ .cart-pay-btn--tab) { grid-column: span 2; } }
 .split-dialog { width: min(560px, 94vw); }
 .split-rows { display: grid; gap: 10px; }
 .split-row {

@@ -1,5 +1,5 @@
 <dialog id="cash-pay" class="cmz cash-dialog" data-controller="cash" data-cash-total-value="<%= order.total.to_f %>">
-  <%= form_with url: checkout_cart_path(payment_method: "efectivo"), method: :post, local: true, class: "cmz-form" do %>
+  <%= form_with url: checkout_cart_path(payment_method: "efectivo"), method: :post, local: true, class: "cmz-form", data: { name_prompt_target: "payForm" } do %>
     <header class="cmz-head">
       <h2 class="cmz-title">Cobrar en efectivo</h2>
       <button type="button" class="cmz-close" onclick="document.getElementById('cash-pay').close()" aria-label="Cerrar">×</button>
