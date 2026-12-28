@@ -56,6 +56,10 @@ module AppLink
 
     SIZE_GROUP = "tamano".freeze
     COFFEE_GROUP = "cafe".freeze
+    # Spanish latte: en el POS caliente o frío va en el tamaño ("Frío 16 oz");
+    # en la app es un grupo aparte.
+    TEMPERATURE_GROUP = "temperature".freeze
+    TEMPERATURES = { "hotDrink" => "caliente", "coldDrink" => "frio" }.freeze
 
     module_function
 
@@ -106,6 +110,16 @@ module AppLink
       choice if choice&.available
     end
 
+    # "12 oz", o "Caliente 12 oz" / "Frío 16 oz" en las que se piden calientes o frías.
+    def size_choice(group, size, selections)
+      picked = (selections || {})[TEMPERATURE_GROUP]&.find { |_, count| count.to_i.positive? }&.first
+      temperature = TEMPERATURES[picked.to_s]
+      group.option_choices.find do |c|
+        name = norm(c.name)
+        name.match?(/(\A|\s)#{size.to_i} oz/) && (temperature.nil? || name.include?(temperature))
+      end
+    end
+
     def find_choice(group, names)
       wanted = Array(names).map { |n| norm(n) }
       group.option_choices.find { |c| wanted.include?(norm(c.name)) }
@@ -123,7 +137,7 @@ module AppLink
 
       size_group = product.option_groups.find { |g| norm(g.name) == SIZE_GROUP }
       if size_group
-        choice = size.present? ? size_group.option_choices.find { |c| norm(c.name).start_with?("#{size} oz") } : size_group.preselected_choice
+        choice = size.present? ? size_choice(size_group, size, selections) : size_group.preselected_choice
         if choice
           picked << [ choice, 1 ]
           used_groups << size_group
@@ -144,7 +158,7 @@ module AppLink
         missing << "Descafeinado"
       end
 
-      (selections || {}).each do |app_group, app_choices|
+      (selections || {}).except(TEMPERATURE_GROUP).each do |app_group, app_choices|
         group_names, choice_names = GROUPS[app_group.to_s]
         group = group_names && find_group(product, group_names, app_group)
 
@@ -194,7 +208,8 @@ module AppLink
         base = product.price.to_d
         prices[product.id] =
           if size_group
-            size_group.option_choices.select(&:available).to_h do |c|
+            # Si un tamaño se vende caliente y frío, la app usa el precio del primero.
+            size_group.option_choices.select(&:available).reverse.to_h do |c|
               [ norm(c.name)[/\d+/], (base + c.extra_price.to_d).to_f ]
             end.compact
           else
