@@ -31,7 +31,7 @@
       <% if only_at_cost %><span class="pcard-cost-tag">Solo al costo</span><% end %>
       <% if product.batch_production? %><span class="pcard-left">listos <%= product.stock %><br>para hacer <%= Production.can_make(product) %></span><% end %>
       <% if sizes.size > 1 %>
-        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
+        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.uniq.join(" / ") %></span>
       <% else %>
         <span class="pcard-price">$<%= format("%.2f", pos_base_price(product)) %></span>
       <% end %>
@@ -42,7 +42,7 @@
       <% if only_at_cost %><span class="pcard-cost-tag">Solo al costo</span><% end %>
       <% if product.batch_production? %><span class="pcard-left">listos <%= product.stock %><br>para hacer <%= Production.can_make(product) %></span><% end %>
       <% if sizes.size > 1 %>
-        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.join(" / ") %></span>
+        <span class="pcard-price pcard-sizes"><%= sizes.map { |oc| "$#{format("%.2f", pos_base_price(product) + pos_size_extra(product, oc))}" }.uniq.join(" / ") %></span>
       <% else %>
         <span class="pcard-price">$<%= format("%.2f", pos_base_price(product)) %></span>
       <% end %>
