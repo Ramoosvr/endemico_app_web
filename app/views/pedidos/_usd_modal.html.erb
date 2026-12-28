@@ -1,7 +1,7 @@
 <% usd_due = usd_rate.to_f > 0 ? (order.total.to_f / usd_rate.to_f) : 0 %>
 
 <dialog id="usd-pay" class="cmz usd-dialog" data-controller="usd" data-usd-total-value="<%= order.total.to_f %>" data-usd-rate-value="<%= usd_rate.to_f %>">
-  <%= form_with url: checkout_cart_path(payment_method: "dolares"), method: :post, local: true, class: "cmz-form" do %>
+  <%= form_with url: checkout_cart_path(payment_method: "dolares"), method: :post, local: true, class: "cmz-form", data: { name_prompt_target: "payForm" } do %>
     <%= hidden_field_tag :usd_rate, usd_rate %>
 
     <header class="cmz-head">

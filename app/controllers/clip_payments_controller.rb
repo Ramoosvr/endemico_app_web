@@ -1,5 +1,6 @@
 class ClipPaymentsController < ApplicationController
   before_action :tab_still_open, only: :create
+  before_action :save_customer_from_payment, only: :create
 
   FINAL_STATES   = %w[approved declined cancelled error].freeze
   PENDING_STATES = %w[pending created in_progress].freeze

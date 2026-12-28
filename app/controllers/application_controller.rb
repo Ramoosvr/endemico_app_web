@@ -91,6 +91,16 @@ class ApplicationController < ActionController::Base
     @active_tab = @current_order = nil
   end
 
+  # Nombre y para aquí / para llevar se piden al cobrar y llegan con el cobro.
+  # Sin productos es un doble toque sobre un pedido ya cobrado: no se guarda,
+  # para que ese nombre no se le quede al siguiente cliente.
+  def save_customer_from_payment
+    return unless Order::SERVICE_MODES.key?(params[:service_mode])
+    order = current_order
+    return if order.staff? || order.tab? || order.order_items.empty?
+    order.update!(customer_name: params[:customer_name].to_s.strip.presence, service_mode: params[:service_mode])
+  end
+
   # Otro iPad pudo cobrar o cerrar la cuenta: que lo que sigue no caiga en otro pedido.
   def tab_still_open
     return if session[:tab_id].blank? || active_tab

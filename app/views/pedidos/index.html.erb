@@ -1,6 +1,9 @@
 <% content_for :title, "Pedido · Endémico" %>
 
-<div class="pos">
+<% ask_name = !@staff && !@order.tab? %>
+<div class="pos"
+     data-controller="name-prompt"
+     data-name-prompt-needed-value="<%= ask_name && @order.service_mode.blank? %>">
   <%= render "shared/header", heading: "Pedido", active: :pedido, zone: :frontoffice %>
   <%= render "shared/staff_banner" if @staff %>
   <%= render "shared/tab_banner", tab: @order if @order.open_tab? %>
@@ -11,8 +14,15 @@
   <% if @items.any? %>
     <section class="ped-head">
       <div class="ped-head-main">
-        <span class="ped-head-label"><%= @order.tab? ? "cuenta abierta" : "pedido abierto" %> <%= render "shared/service_tag", order: @order %></span>
+        <span class="ped-head-label"><%= @order.tab? ? "cuenta abierta" : "pedido abierto" %> <%= render "shared/service_tag", order: @order if @order.tab? %></span>
         <strong class="ped-head-count"><%= @items.sum(&:quantity) %> ítems · <%= @items.size %> líneas</strong>
+        <% if ask_name %>
+          <% who = [ @order.customer_name.presence, @order.service_label ].compact.join(" · ") %>
+          <span class="ped-head-who" data-name-prompt-target="who" <%= "hidden" if who.blank? %>>
+            <strong data-name-prompt-target="whoText"><%= who %></strong>
+            <button type="button" class="ped-head-who-edit" data-action="name-prompt#change">cambiar</button>
+          </span>
+        <% end %>
       </div>
       <div class="ped-head-total">
         <span>Total</span>
@@ -90,24 +100,28 @@
               method: :post, class: "cart-pay-btn cart-pay-btn--cash cart-pay-btn--lg",
               form: { data: { turbo_confirm: "¿Registrar como cortesía de #{@order.barista&.name}?" } } %>
         <% else %>
-        <button type="button" class="cart-pay-btn cart-pay-btn--cash cart-pay-btn--lg"
+        <button type="button" class="cart-pay-btn cart-pay-btn--cash cart-pay-btn--lg" data-name-prompt-pay
                 onclick="document.getElementById('cash-pay').showModal()">💵 Efectivo</button>
         <%= button_to "💳 Tarjeta#{clip_on ? ' (Clip)' : ''}", clip_path,
-              method: :post, class: "cart-pay-btn cart-pay-btn--card cart-pay-btn--lg" %>
-        <button type="button" class="cart-pay-btn cart-pay-btn--usd cart-pay-btn--lg"
+              method: :post, class: "cart-pay-btn cart-pay-btn--card cart-pay-btn--lg",
+              data: { name_prompt_pay: "" }, form: { data: { name_prompt_target: "payForm" } } %>
+        <button type="button" class="cart-pay-btn cart-pay-btn--usd cart-pay-btn--lg" data-name-prompt-pay
                 onclick="document.getElementById('usd-pay').showModal()">💲 Dólares</button>
-        <button type="button" class="cart-pay-btn cart-pay-btn--split cart-pay-btn--lg"
+        <button type="button" class="cart-pay-btn cart-pay-btn--split cart-pay-btn--lg" data-name-prompt-pay
                 onclick="document.getElementById('split-pay').showModal()">➗ Pago dividido</button>
+        <% if ask_name %>
+          <button type="button" class="cart-pay-btn cart-pay-btn--tab cart-pay-btn--lg" data-action="name-prompt#openTab">Abrir cuenta</button>
+        <% end %>
         <% if @app_link && !@staff %>
           <div class="appc-paywrap" data-controller="qr-scanner"
                data-qr-scanner-prefix-value="EPAY:"
                data-qr-scanner-hint-value="Apunta al QR de pago (Pagar en caja) de su app.">
-            <button type="button" class="cart-pay-btn cart-pay-btn--app cart-pay-btn--lg" data-action="qr-scanner#open">📱 Saldo de la app</button>
+            <button type="button" class="cart-pay-btn cart-pay-btn--app cart-pay-btn--lg" data-name-prompt-pay data-action="qr-scanner#open">📱 Saldo de la app</button>
             <dialog class="appc-dialog" data-qr-scanner-target="dialog" data-action="close->qr-scanner#close">
               <p class="appc-paytotal">Cobrar <strong>$<%= format("%.2f", @order.total) %></strong> del saldo</p>
               <video class="appc-video" data-qr-scanner-target="video" muted playsinline></video>
               <p class="appc-status" data-qr-scanner-target="status">Abriendo cámara…</p>
-              <%= form_with url: app_wallet_pay_cart_path, method: :post, data: { qr_scanner_target: "form" } do |f| %>
+              <%= form_with url: app_wallet_pay_cart_path, method: :post, data: { qr_scanner_target: "form", name_prompt_target: "payForm" } do |f| %>
                 <%= f.hidden_field :code, data: { qr_scanner_target: "input" } %>
               <% end %>
               <button type="button" class="appc-btn appc-btn--ghost" data-action="qr-scanner#close">Cancelar</button>
@@ -121,6 +135,7 @@
     <% @items.select(&:sent_at).each do |item| %>
       <%= render "remove_sent_dialog", order: @order, item: item %>
     <% end %>
+    <%= render "shared/name_dialog", order: @order if ask_name %>
     <%= render "cash_modal", order: @order %>
     <%= render "usd_modal", order: @order, usd_rate: usd_rate %>
     <%= render "split_modal", order: @order, usd_rate: usd_rate %>

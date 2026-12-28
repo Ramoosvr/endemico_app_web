@@ -1,23 +1,16 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Asks "¿A nombre de quién?" when the first product of a new order is tapped,
-// then continues with that product. Later products don't ask again.
+// Pide "¿A nombre de quién?" hasta el momento de cobrar (pantalla Pedido): al
+// tocar un método de pago sale el pop-up y, al continuar, sigue con ese método.
+// Nombre y para aquí / para llevar viajan dentro del formulario del cobro.
 export default class extends Controller {
-  static targets = ["dialog", "product", "name"]
-  static values  = { needed: Boolean, open: Number }
+  static targets = ["dialog", "name", "tab", "title", "payForm", "who", "whoText"]
+  static values  = { needed: Boolean, tab: Boolean }
 
+  // En captura, para ganarle al onclick del botón de pago.
   connect() {
     this.intercept = this.intercept.bind(this)
-    if (this.neededValue) this.element.addEventListener("click", this.intercept, true)
-
-    // Coming back from the name step: open the product that was tapped.
-    if (this.openValue) {
-      const dialog = document.getElementById(`customize-${this.openValue}`)
-      if (dialog && typeof dialog.showModal === "function") dialog.showModal()
-      const url = new URL(window.location.href)
-      url.searchParams.delete("abrir")
-      window.history.replaceState(window.history.state, "", url)
-    }
+    this.element.addEventListener("click", this.intercept, true)
   }
 
   disconnect() {
@@ -25,35 +18,69 @@ export default class extends Controller {
   }
 
   intercept(event) {
-    const card = event.target.closest(".pcard--btn")
-    if (!card || this.dialogTarget.contains(card)) return
+    if (!this.neededValue) return
+    const button = event.target.closest("[data-name-prompt-pay]")
+    if (!button) return
 
     event.preventDefault()
     event.stopPropagation()
-    const form = card.closest("form")
-    const productId = card.dataset.productId || form?.dataset.productId
-    this.productTarget.value = productId || ""
-    this.show()
+    this.pending = button
+    this.show("Antes de cobrar")
+  }
+
+  // Cuenta abierta: siempre lleva nombre, así se encuentra en Pendientes.
+  openTab() {
+    this.pending = null
+    this.show("Abrir cuenta", { openTab: true })
   }
 
   change() {
-    this.productTarget.value = ""
-    this.show()
+    this.pending = null
+    this.show(this.tabValue ? "Cuenta abierta" : "Cambiar nombre")
   }
 
-  // Una cuenta abierta siempre lleva nombre: así se encuentra en Pendientes.
-  payment(event) {
-    this.nameTarget.required = event.target.value === "1"
+  submit(event) {
+    // Abrir cuenta, o corregir el nombre en Main: se guarda en el servidor.
+    if (this.tabTarget.value === "1" || !this.hasPayFormTarget) return
+
+    event.preventDefault()
+    const mode = this.dialogTarget.querySelector("input[name=service_mode]:checked")
+    const name = this.nameTarget.value.trim()
+    this.payFormTargets.forEach((form) => {
+      this.setField(form, "customer_name", name)
+      this.setField(form, "service_mode", mode?.value || "")
+    })
+    this.whoTextTarget.textContent = [name, mode?.dataset.label].filter(Boolean).join(" · ")
+    this.whoTarget.hidden = false
+    this.neededValue = false
+    this.dialogTarget.close()
+
+    const button = this.pending
+    this.pending = null
+    button?.click()
   }
 
   cancel() {
+    this.pending = null
     this.dialogTarget.close()
   }
 
-  show() {
-    const dialog = this.dialogTarget
-    if (typeof dialog.showModal === "function") dialog.showModal()
-    else dialog.setAttribute("open", "")
-    dialog.querySelector("input[type=text]")?.focus()
+  show(title, { openTab = false } = {}) {
+    this.titleTarget.textContent = title
+    this.tabTarget.value = openTab ? "1" : "0"
+    this.nameTarget.required = openTab || this.tabValue
+    this.dialogTarget.showModal()
+    this.nameTarget.focus()
+  }
+
+  setField(form, name, value) {
+    let input = form.querySelector(`input[type=hidden][name="${name}"]`)
+    if (!input) {
+      input = document.createElement("input")
+      input.type = "hidden"
+      input.name = name
+      form.append(input)
+    }
+    input.value = value
   }
 }
