@@ -5569,6 +5569,15 @@ html, body { overflow-x: hidden; }
 /* display:grid/flex no debe ganarle a [hidden] (pan anterior, "¿Ya se pagó?") */
 .entrada-form [hidden], .prov-form [hidden] { display: none !important; }
 .entrada-confirm-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+.tk-saved-body { padding: 28px 24px 24px; text-align: center; color: var(--coffee); }
+.tk-saved-check {
+  display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 14px;
+  border-radius: 50%; background: #e9efd6; color: #4d5e23; font-size: 34px; font-weight: 700; line-height: 1;
+}
+.tk-saved-body h2 { margin: 0 0 8px; font-size: 26px; }
+.tk-saved-body p { margin: 0; font-size: 18px; }
+.tk-saved-body .tk-saved-hint { margin: 8px 0 20px; font-size: 15px; color: var(--ink-mute); }
+.tk-saved-body .auth-button { width: 100%; min-height: 52px; margin: 0; }
 .entrada-table .button_to { margin: 0; }
 .entrada-annulled td { color: var(--ink-mute); text-decoration: line-through; }
 .entrada-annulled td:nth-child(5) { text-decoration: none; }

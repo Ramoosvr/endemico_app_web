@@ -1,4 +1,6 @@
 <% content_for :title, "Entradas · Endémico" %>
+<%# Sin copia guardada de Turbo: al volver "atrás" no reaparece un ticket ya guardado. %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
 
 <div class="pos">
   <%= render "shared/header", heading: "Llegó mercancía", active: :entradas, zone: (backoffice? ? :backoffice : :frontoffice) %>
@@ -206,6 +208,18 @@
           </footer>
         </div>
       </dialog>
+
+      <% if (saved = flash[:ticket_saved]) %>
+        <dialog class="cmz cname-dialog cname-dialog--center tk-saved" data-entrada-target="saved" aria-labelledby="tk-saved-title">
+          <div class="tk-saved-body">
+            <span class="tk-saved-check" aria-hidden="true">✓</span>
+            <h2 id="tk-saved-title">Ticket guardado</h2>
+            <p><strong><%= saved["supplier"] %></strong> · $<%= number_with_delimiter(format("%.2f", saved["total"])) %></p>
+            <p class="tk-saved-hint">Ya quedó registrado. No lo vuelvas a capturar.</p>
+            <button type="button" class="auth-button" data-action="entrada#closeSaved">Listo</button>
+          </div>
+        </dialog>
+      <% end %>
 
       <dialog class="cmz cname-dialog" data-entrada-target="dialog">
         <div class="cmz-form cname-form">
