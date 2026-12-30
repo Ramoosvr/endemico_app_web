@@ -41,6 +41,12 @@ module AppLink
         "sweetCranberry" => [ "Dulce Arándano" ], "lychee" => [ "Litchi" ], "amaretto" => [ "Amaretto" ],
         "strawberryKiwi" => [ "Fresa Kiwi" ], "passionFruit" => [ "Maracuyá" ]
       } ],
+      "tea" => [ [ "Sabor" ], {
+        "assamBlack" => [ "Negro (Assam)" ], "templeGreen" => [ "Verde (Temple of Heaven)" ],
+        "almondCinnamon" => [ "Almendras a la canela" ], "lemon" => [ "Limón (sobre)" ],
+        "lemonGinger" => [ "Limón con jengibre (sobre)" ], "appleCinnamon" => [ "Manzana canela (sobre)" ],
+        "greenBag" => [ "Verde (sobre)" ], "blackBag" => [ "Negro (sobre)" ]
+      } ],
       "pastry" => [ [ "Pan" ], {
         "concha" => [ "Concha" ], "oreja" => [ "Oreja" ], "strudel" => [ "Strudel" ],
         "chocolatin" => [ "Chocolatín" ], "muffin" => [ "Muffin" ]
@@ -51,8 +57,8 @@ module AppLink
     }.freeze
 
     # "Sabor" es el jarabe opcional en lattes y el sabor obligatorio del chai,
-    # del frappé, de tisanas/refreshers y del pie. "Pan" es el del sándwich y el del pan dulce.
-    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false, "frappeFlavor" => true, "teaFlavor" => true, "pieFlavor" => true }.freeze
+    # del frappé, de tisanas/refreshers, de los tés y del pie. "Pan" es el del sándwich y el del pan dulce.
+    REQUIRED_ONLY = { "chaiFlavor" => true, "flavor" => false, "frappeFlavor" => true, "teaFlavor" => true, "tea" => true, "pieFlavor" => true }.freeze
 
     SIZE_GROUP = "tamano".freeze
     COFFEE_GROUP = "cafe".freeze
