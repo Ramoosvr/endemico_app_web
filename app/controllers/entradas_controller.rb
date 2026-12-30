@@ -184,6 +184,8 @@ class EntradasController < ApplicationController
     msg << "A consigna: se suma a lo que se le paga el #{SupplierTerms.day_name(supplier)}. No se le paga ahorita." if pay == "consigna"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
+    # La pantalla se limpia y sale la ventana "Ticket guardado" (entrada_controller.js).
+    flash[:ticket_saved] = { "supplier" => supplier, "total" => (entries.sum { |e| e.cost.to_d } + ticket.extra_cost).to_f }
     redirect_to entradas_path(seccion: items.last[:ingredient].section_label), notice: msg.join(" ")
   end
 

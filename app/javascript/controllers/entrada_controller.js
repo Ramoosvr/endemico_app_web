@@ -11,7 +11,7 @@ export default class extends Controller {
                     "payValue", "payOptions", "payTerms", "payConsignaPill", "payConsignaText", "payEarlierPill", "payEarlierBox", "payEarlier",
                     "payNow", "paidWith", "payAmount", "payCuadre", "sobres", "photoBox", "photo", "photoPreview", "photoText", "note",
                     "review", "dialog", "summary", "extraBox", "extraNote", "extraCost",
-                    "newDialog", "newForm", "newError", "newAlternate"]
+                    "newDialog", "newForm", "newError", "newAlternate", "saved"]
   static values = { catalog: Array, payments: Array, terms: Object, newUrl: String }
 
   connect() {
@@ -22,14 +22,20 @@ export default class extends Controller {
     // se marca en rojo el campo con lo que dice el navegador.
     this.onInvalid = (event) => this.invalidField(event)
     this.element.addEventListener("invalid", this.onInvalid, true)
-    this.onSubmit = () => this.saveDraft(true)
+    // Al enviar, el selector de sobres también repinta el ticket (refresh), y
+    // eso volvía a guardar el borrador como "a medias": el ticket ya guardado
+    // reaparecía lleno (28/12, Fresko se registró dos veces).
+    this.onSubmit = () => { this.submitting = true; this.saveDraft() }
+    this.onSubmitEnd = () => { this.submitting = false }
     this.element.addEventListener("submit", this.onSubmit)
+    this.element.addEventListener("turbo:submit-end", this.onSubmitEnd)
     this.restoreDraft()
   }
 
   disconnect() {
     this.element.removeEventListener("invalid", this.onInvalid, true)
     this.element.removeEventListener("submit", this.onSubmit)
+    this.element.removeEventListener("turbo:submit-end", this.onSubmitEnd)
   }
 
   // ── Borrador (Diego 14/12): lo que ya se llenó no se pierde si la página se
@@ -54,12 +60,12 @@ export default class extends Controller {
     }
   }
 
-  saveDraft(submitting = false) {
+  saveDraft() {
     if (this.restoring || this.ticketTarget.hidden) return
     try {
       const d = this.draftData()
       if (!d.supplierPick && !d.lines.some((l) => l.ingredient_id)) return
-      d.submitting = submitting
+      d.submitting = !!this.submitting
       localStorage.setItem(this.constructor.DRAFT_KEY, JSON.stringify(d))
     } catch (e) { /* sin espacio o modo privado: no pasa nada */ }
   }
@@ -68,12 +74,21 @@ export default class extends Controller {
     try { localStorage.removeItem(this.constructor.DRAFT_KEY) } catch (e) { /* nada */ }
   }
 
+  closeSaved() {
+    this.savedTarget.close()
+  }
+
   restoreDraft() {
+    // El servidor dice que el ticket se guardó: pantalla limpia y ventana de
+    // "Ticket guardado", sin importar cómo quedó el borrador.
+    if (this.hasSavedTarget) {
+      this.clearDraft()
+      if (!this.savedTarget.open) this.savedTarget.showModal()
+      return
+    }
     let d = null
     try { d = JSON.parse(localStorage.getItem(this.constructor.DRAFT_KEY) || "null") } catch (e) { d = null }
     if (!d) return
-    // Se registró bien: ya no hace falta.
-    if (d.submitting && document.querySelector(".pos-flash--ok")) { this.clearDraft(); return }
     if (Date.now() - d.at > 3 * 24 * 3600 * 1000) { this.clearDraft(); return }
 
     this.restoring = true
