@@ -130,12 +130,19 @@ module Inventory
     private
 
     # The insumo of each pick in the line's slot; a pick with no insumo mapped
-    # (or no pick at all) uses the recipe line's own insumo.
+    # (or no pick at all) uses the recipe line's own insumo. A pick that brings
+    # its own amounts instead (Té: "Limón (sobre)" → 1 sobre, while the loose
+    # teas use the grams of the line) takes nothing from the line.
     def slot_ingredients(line, chosen)
       return [ line.ingredient ] if line.slot.blank?
       picks = chosen.select { |c| c.option_group_name.to_s.strip.casecmp?(line.slot.to_s.strip) }
       return [ line.ingredient ] if picks.empty?
-      picks.map { |c| c.option_choice&.ingredient || line.ingredient }
+      picks.reject { |c| own_amounts?(c.option_choice) }.map { |c| c.option_choice&.ingredient || line.ingredient }
+    end
+
+    def own_amounts?(choice)
+      choice && choice.ingredient.nil? &&
+        choice.option_choice_ingredients.any? { |oci| oci.ingredient && !oci.ingredient.archived? && oci.quantity_per_unit.to_d.positive? }
     end
   end
 end
