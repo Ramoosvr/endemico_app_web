@@ -240,6 +240,7 @@
     <section>
       <div class="corte-section-head">
         <h2>Últimas entradas</h2>
+        <%= link_to "Ver todos los tickets →", tickets_entradas_path, class: "prov-link" %>
         <% if admin? %><%= link_to "Diferencias de precio vs Matriz", diferencias_entradas_path, class: "prov-link" %><% end %>
       </div>
       <% if @entries.empty? %>

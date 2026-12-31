@@ -107,6 +107,7 @@ Rails.application.routes.draw do
 
   get  "entradas"             => "entradas#index",  as: :entradas
   get  "entradas/diferencias" => "entradas#diferencias", as: :diferencias_entradas
+  get  "entradas/tickets"     => "entradas#tickets",     as: :tickets_entradas
   post "entradas/:id/precio"   => "entradas#conciliar_precio", as: :conciliar_precio_entrada
   post "entradas/insumo-nuevo" => "entradas#insumo_nuevo", as: :insumo_nuevo_entradas
   post "entradas/ticket/:id/anular" => "entradas#anular_ticket", as: :anular_ticket_entrada

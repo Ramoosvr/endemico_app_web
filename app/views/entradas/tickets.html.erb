@@ -1,0 +1,76 @@
+<% content_for :title, "Tickets de mercancía · Endémico" %>
+<% money = ->(x) { "$#{number_with_delimiter(format('%.2f', x.to_d))}" } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Tickets de mercancía", active: :entradas, zone: (backoffice? ? :backoffice : :frontoffice) %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <p><%= link_to "← Llegó mercancía", entradas_path, class: "prov-link" %></p>
+
+    <section class="pruebas-recent">
+      <%= form_with url: tickets_entradas_path, method: :get, local: true, class: "fact-filters" do %>
+        <label>Desde <input type="date" name="from" value="<%= @from.iso8601 %>"></label>
+        <label>Hasta <input type="date" name="to" value="<%= @to.iso8601 %>"></label>
+        <label>Proveedor
+          <input type="text" name="proveedor" value="<%= @supplier %>" list="tk-suppliers" placeholder="Todos">
+        </label>
+        <datalist id="tk-suppliers"><% @suppliers.each do |s| %><option value="<%= s %>"><% end %></datalist>
+        <button type="submit" class="pruebas-btn">Filtrar</button>
+      <% end %>
+
+      <div class="pruebas-summary">
+        <div><strong><%= @tickets.count { |t| t.annulled_at.nil? } %></strong><span>tickets</span></div>
+        <div><strong><%= money.call(@total) %></strong><span>total comprado</span></div>
+        <div><strong><%= money.call(@owed) %></strong><span>pendiente de pago</span></div>
+      </div>
+
+      <% if @tickets.empty? %>
+        <p class="pruebas-empty">No hay tickets con ese filtro.</p>
+      <% else %>
+        <table class="pruebas-table">
+          <thead>
+            <tr><th>Fecha</th><th>Proveedor</th><th>Insumos</th><th class="rep-right">Total</th><th>Pago</th><th>Factura</th><th>Quién</th><th>Foto</th></tr>
+          </thead>
+          <tbody>
+            <% @tickets.each do |t| %>
+              <% live_entradas = t.entradas.select { |e| e.quantity.to_d.positive? } %>
+              <tr class="<%= "entrada-annulled" if t.annulled_at %>">
+                <td><%= l(t.created_at.in_time_zone, format: "%d/%m/%y %H:%M") %></td>
+                <td><%= t.supplier %><% if t.consignment? %><br><small>a consigna</small><% end %></td>
+                <td>
+                  <%= live_entradas.map { |e| "#{e.entrada_label}#{" (anulada)" if @annulled.include?(e.id)}" }.join(", ").presence || "—" %>
+                  <% if t.extra_cost.to_d.positive? %><br><small>+ <%= t.extra_note.presence || "otros cargos" %> <%= money.call(t.extra_cost) %></small><% end %>
+                  <% if t.note.present? %><br><small><%= t.note %></small><% end %>
+                </td>
+                <td class="rep-right"><%= money.call(ticket_total(t)) %></td>
+                <td>
+                  <% if t.annulled_at %>
+                    Anulado
+                  <% elsif (owed = t.owed(@annulled)).positive? %>
+                    ⚠️ Debe <%= money.call(owed) %>
+                  <% else %>
+                    ✅ <%= t.supplier_payment&.user&.name || "Pagado" %>
+                  <% end %>
+                </td>
+                <td><%= t.invoice_label %></td>
+                <td><%= t.user&.name %></td>
+                <td>
+                  <% if t.photo.attached? %>
+                    <%= link_to rails_blob_path(t.photo, disposition: "inline"), target: "_blank", rel: "noopener", class: "prov-thumb" do %>
+                      <%= image_tag t.photo.variant(resize_to_limit: [ 160, 160 ]), alt: "Ticket de #{t.supplier}", loading: "lazy" %>
+                    <% end %>
+                  <% else %>
+                    —
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
+  </div>
+</div>

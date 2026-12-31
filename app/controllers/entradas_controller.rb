@@ -29,6 +29,26 @@ class EntradasController < ApplicationController
     @matriz_sections = Ingredient.matriz_sections
   end
 
+  # Historial completo de tickets de "Llegó mercancía": uno por fila, con su
+  # foto, total y estado de pago. Filtra por fechas (default: mes actual) y proveedor.
+  def tickets
+    @from = parse_day(params[:from]) || Date.current.beginning_of_month
+    @to   = parse_day(params[:to])   || Date.current
+    @supplier = params[:proveedor].to_s.strip
+    @annulled = annulled_ids
+
+    scope = ArrivalTicket.where(opening_balance: false, created_at: @from.beginning_of_day..@to.end_of_day)
+    scope = scope.where("supplier LIKE ?", "%#{ArrivalTicket.sanitize_sql_like(@supplier)}%") if @supplier.present?
+    @tickets = scope.includes(:user, { supplier_payment: :user }, { entradas: :ingredient }, photo_attachment: :blob)
+                    .order(created_at: :desc, id: :desc)
+
+    live = @tickets.select { |t| t.annulled_at.nil? }
+    @total = live.sum { |t| ticket_total(t) }
+    @owed  = live.sum { |t| t.owed(@annulled) }
+    @suppliers = ArrivalTicket.where(opening_balance: false).distinct.order(:supplier).pluck(:supplier)
+  end
+  helper_method :ticket_total
+
   # "No está en la lista": el barista da de alta el insumo con los datos de
   # Matriz → Inventario. El código sale solo de la sección (assign_pos_code) y
   # la sincronización lo pega en Matriz en esa sección. Stock 0: lo que llegó
@@ -235,6 +255,17 @@ class EntradasController < ApplicationController
   end
 
   private
+
+  # Lo que costó el ticket: sus insumos no anulados más los otros cargos (envío…).
+  def ticket_total(ticket)
+    ticket.entradas.select { |e| e.quantity.to_d.positive? && !@annulled.include?(e.id) }.sum { |e| e.cost.to_d } + ticket.extra_cost.to_d
+  end
+
+  def parse_day(value)
+    Date.parse(value.to_s) if value.present?
+  rescue ArgumentError
+    nil
+  end
 
   def back_with(alert, section = nil)
     redirect_to entradas_path(seccion: section.presence || params[:seccion].presence), alert: alert
