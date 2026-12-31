@@ -187,6 +187,9 @@ Rails.application.routes.draw do
   resources :api_tokens, only: [ :index, :create, :destroy ], path: "api-tokens"
 
   get "reportes" => "reportes#index", as: :reportes
+
+  get  "facturacion"            => "facturacion#index",  as: :facturacion
+  post "facturacion/:id/toggle" => "facturacion#toggle", as: :facturacion_toggle
   get "ganancias" => "ganancias#index", as: :ganancias
   get "ingresos-y-egresos" => "movimientos#index", as: :movimientos
   get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario

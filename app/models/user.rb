@@ -25,6 +25,7 @@ class User < ApplicationRecord
       "tiempos"     => "Tiempos",
       "movimientos" => "Ingresos y egresos",
       "reportes"    => "Reportes",
+      "facturacion" => "Facturación",
       "ganancias"   => "Ganancias",
       "analisis"    => "Análisis",
       "agente"      => "Agente"

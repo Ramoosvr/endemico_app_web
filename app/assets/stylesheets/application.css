@@ -7479,3 +7479,9 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
 .sobre-pick-hint--ok { color: #4e7c3a; font-weight: 600; }
 .efe-form .sobre-pick { flex: 1 1 100%; margin: 0; }
 .tk-bad .sobre-pick { border-color: var(--missing); box-shadow: 0 0 0 1px var(--missing); }
+
+/* Facturación */
+.fact-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; font-size: 14px; }
+.fact-filters label { display: flex; gap: 6px; align-items: center; }
+.fact-filters input, .fact-filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line, #d8cfc4); border-radius: 6px; background: transparent; }
+.fact-btn--done { background: #4f6b4a; color: #fff; border-color: #4f6b4a; }

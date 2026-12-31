@@ -1,0 +1,65 @@
+<% content_for :title, "Facturación · Endémico" %>
+<% keep = { estado: @filter, from: @from.to_date.iso8601, to: @to.to_date.iso8601 } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Facturación", active: :facturacion, zone: :backoffice %>
+
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap">
+    <section class="pruebas-intro">
+      <h2>Tickets y facturas</h2>
+      <p>Todos los tickets cobrados. Marca cuáles ya se facturaron; puedes deshacerlo si te equivocas. Los tickets devueltos no aparecen.</p>
+    </section>
+
+    <section class="pruebas-recent">
+      <%= form_with url: facturacion_path, method: :get, local: true, class: "fact-filters" do %>
+        <label>Desde <input type="date" name="from" value="<%= keep[:from] %>"></label>
+        <label>Hasta <input type="date" name="to" value="<%= keep[:to] %>"></label>
+        <select name="estado">
+          <option value="pendientes" <%= "selected" if @filter == "pendientes" %>>Sin facturar</option>
+          <option value="facturados" <%= "selected" if @filter == "facturados" %>>Facturados</option>
+          <option value="todos"      <%= "selected" if @filter == "todos" %>>Todos</option>
+        </select>
+        <button type="submit" class="pruebas-btn">Filtrar</button>
+      <% end %>
+
+      <div class="pruebas-summary">
+        <div><strong><%= @count_pending %></strong><span>sin facturar · $<%= format("%.2f", @sum_pending) %></span></div>
+        <div><strong><%= @count_invoiced %></strong><span>facturados · $<%= format("%.2f", @sum_invoiced) %></span></div>
+      </div>
+
+      <% if @orders.any? %>
+        <table class="pruebas-table">
+          <thead>
+            <tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th>Cajero</th><th>Método</th><th>Total</th><th>Items</th><th>Factura</th></tr>
+          </thead>
+          <tbody>
+            <% @orders.each do |o| %>
+              <tr>
+                <td><%= o.completed_at.strftime("%d/%m %H:%M") %></td>
+                <td>#<%= o.id %></td>
+                <td><%= o.customer_name.presence || "—" %></td>
+                <td><%= o.user&.name %></td>
+                <td><%= o.split_summary || o.payment_method %></td>
+                <td>$<%= format("%.2f", o.total) %></td>
+                <td><%= o.order_items.map { |it| "#{it.quantity}× #{it.product&.name}" }.join(", ") %></td>
+                <td>
+                  <%= button_to facturacion_toggle_path(o, keep), method: :post,
+                        class: "pruebas-btn #{o.invoiced_at ? 'fact-btn--done' : 'pruebas-btn--courtesy'}",
+                        title: (o.invoiced_at ? "Facturado el #{o.invoiced_at.strftime('%d/%m %H:%M')} · clic para deshacer" : "Marcar como facturado") do %>
+                    <%= o.invoiced_at ? "✓ Facturado" : "Marcar facturado" %>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <% if @orders.size == 500 %><p class="pruebas-empty">Mostrando los 500 más recientes; acota las fechas para ver más.</p><% end %>
+      <% else %>
+        <p class="pruebas-empty">No hay tickets con ese filtro.</p>
+      <% end %>
+    </section>
+  </div>
+</div>

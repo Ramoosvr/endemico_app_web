@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -544,9 +544,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_230000) do
     t.string "promo"
     t.boolean "tab", default: false, null: false
     t.string "service_mode"
+    t.datetime "invoiced_at"
     t.index ["app_order_id"], name: "index_orders_on_app_order_id", unique: true
     t.index ["barista_id"], name: "index_orders_on_barista_id"
     t.index ["clip_request_id"], name: "index_orders_on_clip_request_id"
+    t.index ["invoiced_at"], name: "index_orders_on_invoiced_at"
     t.index ["loyalty_status"], name: "index_orders_on_loyalty_status"
     t.index ["prepared_at"], name: "index_orders_on_prepared_at"
     t.index ["promo"], name: "index_orders_on_promo"
