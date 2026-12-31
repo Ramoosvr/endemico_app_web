@@ -157,7 +157,7 @@ GEM
     htmlentities (4.4.2)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (2.3.1)
+    image_processing (2.3.4)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -411,7 +411,7 @@ DEPENDENCIES
   debug
   google-apis-drive_v3
   googleauth
-  image_processing (~> 2.0, >= 2.0.1)
+  image_processing (~> 2.3)
   importmap-rails
   propshaft
   puma (>= 5.0)
