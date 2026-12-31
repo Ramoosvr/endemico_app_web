@@ -21,7 +21,7 @@ class FacturacionController < ApplicationController
     else base
     end
 
-    @orders = scope.includes(:user, order_items: :product)
+    @orders = scope.includes(:user, { ticket_photo_attachment: :blob }, order_items: :product)
                    .order(completed_at: :desc)
                    .limit(500)
   end
@@ -30,12 +30,40 @@ class FacturacionController < ApplicationController
     order = Order.completed.find(params[:id])
     order.update!(invoiced_at: order.invoiced_at ? nil : Time.current)
     msg = order.invoiced_at ? "Ticket ##{order.id} marcado como facturado." : "Ticket ##{order.id} marcado como no facturado."
-    redirect_to facturacion_path(request.query_parameters.slice("estado", "from", "to")), notice: msg
+    redirect_to back_to_list, notice: msg
+  rescue ActiveRecord::RecordNotFound
+    redirect_to facturacion_path, alert: "Ese ticket no existe o fue devuelto."
+  end
+
+  def foto
+    order = Order.completed.find(params[:id])
+    if params[:photo].blank?
+      redirect_to back_to_list, alert: "Elige una foto." and return
+    end
+    order.ticket_photo.attach(params[:photo])
+    if order.valid?
+      redirect_to back_to_list, notice: "Foto guardada en el ticket ##{order.id}."
+    else
+      order.ticket_photo.purge
+      redirect_to back_to_list, alert: order.errors.full_messages.to_sentence
+    end
+  rescue ActiveRecord::RecordNotFound
+    redirect_to facturacion_path, alert: "Ese ticket no existe o fue devuelto."
+  end
+
+  def quitar_foto
+    order = Order.completed.find(params[:id])
+    order.ticket_photo.purge
+    redirect_to back_to_list, notice: "Foto quitada del ticket ##{order.id}."
   rescue ActiveRecord::RecordNotFound
     redirect_to facturacion_path, alert: "Ese ticket no existe o fue devuelto."
   end
 
   private
+
+  def back_to_list
+    facturacion_path(request.query_parameters.slice("estado", "from", "to"))
+  end
 
   def parse_date(value)
     return nil if value.blank?

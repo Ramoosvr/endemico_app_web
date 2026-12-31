@@ -29,7 +29,11 @@ class Order < ApplicationRecord
   belongs_to :payment_method_changed_by_user, class_name: "User", optional: true
   has_many :order_items, -> { order(:id) }, dependent: :destroy, inverse_of: :order
 
+  # Foto del ticket para facturar (Backoffice > Facturación).
+  has_one_attached :ticket_photo
+
   validates :status, inclusion: { in: STATUSES }
+  validate :ticket_photo_is_image
   validates :payment_method, inclusion: { in: PAYMENT_METHODS }, allow_nil: true
 
   scope :open,      -> { where(status: "open") }
@@ -300,5 +304,11 @@ class Order < ApplicationRecord
   rescue StandardError => e
     Rails.logger.error("[inventario] pedido #{id} item #{item.id}: #{e.class}: #{e.message}")
     item.update_column(:inventory_status, "error")
+  end
+
+  def ticket_photo_is_image
+    return unless ticket_photo.attached?
+    errors.add(:base, "La foto debe ser una imagen") unless ticket_photo.blob.content_type.to_s.start_with?("image/")
+    errors.add(:base, "La foto pesa más de 15 MB") if ticket_photo.blob.byte_size > SupplierPayment::MAX_PHOTO
   end
 end

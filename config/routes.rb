@@ -190,6 +190,8 @@ Rails.application.routes.draw do
 
   get  "facturacion"            => "facturacion#index",  as: :facturacion
   post "facturacion/:id/toggle" => "facturacion#toggle", as: :facturacion_toggle
+  post   "facturacion/:id/foto" => "facturacion#foto",        as: :facturacion_foto
+  delete "facturacion/:id/foto" => "facturacion#quitar_foto"
   get "ganancias" => "ganancias#index", as: :ganancias
   get "ingresos-y-egresos" => "movimientos#index", as: :movimientos
   get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario

@@ -33,7 +33,7 @@
       <% if @orders.any? %>
         <table class="pruebas-table">
           <thead>
-            <tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th>Cajero</th><th>Método</th><th>Total</th><th>Items</th><th>Factura</th></tr>
+            <tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th>Cajero</th><th>Método</th><th>Total</th><th>Items</th><th>Foto</th><th>Factura</th></tr>
           </thead>
           <tbody>
             <% @orders.each do |o| %>
@@ -45,6 +45,22 @@
                 <td><%= o.split_summary || o.payment_method %></td>
                 <td>$<%= format("%.2f", o.total) %></td>
                 <td><%= o.order_items.map { |it| "#{it.quantity}× #{it.product&.name}" }.join(", ") %></td>
+                <td class="fact-photo">
+                  <% if o.ticket_photo.attached? %>
+                    <%= link_to rails_blob_path(o.ticket_photo, disposition: "inline"), target: "_blank", rel: "noopener", class: "prov-thumb" do %>
+                      <%= image_tag o.ticket_photo.variant(resize_to_limit: [ 160, 160 ]), alt: "Foto del ticket ##{o.id}", loading: "lazy" %>
+                    <% end %>
+                    <%= button_to "Quitar", facturacion_foto_path(o, keep), method: :delete, class: "fact-photo-remove",
+                          form: { data: { turbo_confirm: "¿Quitar la foto del ticket ##{o.id}?" } } %>
+                  <% else %>
+                    <%= form_with url: facturacion_foto_path(o, keep), method: :post, multipart: true, local: true, class: "fact-photo-form" do %>
+                      <label class="pruebas-btn fact-photo-add">
+                        📷 Agregar
+                        <input type="file" name="photo" accept="image/*" hidden onchange="this.form.requestSubmit()">
+                      </label>
+                    <% end %>
+                  <% end %>
+                </td>
                 <td>
                   <%= button_to facturacion_toggle_path(o, keep), method: :post,
                         class: "pruebas-btn #{o.invoiced_at ? 'fact-btn--done' : 'pruebas-btn--courtesy'}",

@@ -7485,3 +7485,7 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
 .fact-filters label { display: flex; gap: 6px; align-items: center; }
 .fact-filters input, .fact-filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line, #d8cfc4); border-radius: 6px; background: transparent; }
 .fact-btn--done { background: #4f6b4a; color: #fff; border-color: #4f6b4a; }
+.fact-photo { white-space: nowrap; }
+.fact-photo-form { margin: 0; }
+.fact-photo-add { cursor: pointer; display: inline-block; }
+.fact-photo-remove { margin-top: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-mute, #8a7f74); text-decoration: underline; cursor: pointer; }
