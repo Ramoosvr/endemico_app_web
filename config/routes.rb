@@ -195,6 +195,7 @@ Rails.application.routes.draw do
   delete "facturacion/:id/foto" => "facturacion#quitar_foto"
   get "ganancias" => "ganancias#index", as: :ganancias
   get "ingresos-y-egresos" => "movimientos#index", as: :movimientos
+  get "ingresos-y-egresos/excel" => "movimientos#excel", as: :movimientos_excel
   get  "reporte-diario" => "reporte_diario#show", as: :reporte_diario
   post "reporte-diario" => "reporte_diario#create"
   get "metricas"  => "metricas#index",  as: :metricas

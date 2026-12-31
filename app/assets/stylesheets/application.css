@@ -7489,3 +7489,4 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
 .fact-photo-form { margin: 0; }
 .fact-photo-add { cursor: pointer; display: inline-block; }
 .fact-photo-remove { margin-top: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-mute, #8a7f74); text-decoration: underline; cursor: pointer; }
+.mov-excel { margin: 4px 0 18px; }

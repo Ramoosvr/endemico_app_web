@@ -14,6 +14,13 @@ class MovimientosController < ApplicationController
     @months = @months.select { |m| m[:month] == @month } if @month
   end
 
+  # Excel con todo desde el inicio, separado por efectivo, tarjeta y dólares.
+  def excel
+    data = Finance::MovimientosExcel.new.to_stream.read
+    send_data data, filename: "endemico-ingresos-egresos-#{Date.current.iso8601}.xlsx",
+                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  end
+
   private
 
   def show_row?(row)

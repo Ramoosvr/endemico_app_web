@@ -39,6 +39,9 @@
       Desde el inicio (<%= d.started_at.in_time_zone.strftime("%d/%m/%Y") %>), en pesos. Las ventas se juntan por día con lo cobrado por método; los dólares van en su equivalente en pesos y las cortesías no cuentan.
       Los retiros incluyen lo que se lleva al banco. Pasar dinero de caja a sobres no es ingreso ni egreso.
     </p>
+    <p class="mov-excel">
+      <%= link_to "⬇ Descargar Excel (efectivo, tarjeta y dólares)", movimientos_excel_path, class: "pruebas-btn", data: { turbo: false } %>
+    </p>
 
     <section class="rep-filters">
       <div class="gan-ranges">

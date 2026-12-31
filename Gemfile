@@ -63,3 +63,6 @@ end
 # Checador de baristas: Face ID / huella del celular (passkeys) y QR en el iPad.
 gem "webauthn", "~> 3.5"
 gem "rqrcode", "~> 3.2"
+
+# Excel de Ingresos y egresos (Backoffice > Ingresos y egresos > Descargar Excel).
+gem "caxlsx", "~> 4.1"
