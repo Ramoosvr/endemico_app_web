@@ -33,6 +33,9 @@ class SupplierPayment < ApplicationRecord
   # Mercancía regresada que se descontó en este pago.
   has_many :returns, class_name: "SupplierReturn", dependent: :nullify
 
+  # Corte de un proveedor a consigna: pagó lo vendido, no entregas completas.
+  has_one :consignment_cut, dependent: :restrict_with_error
+
   # Diferencia permitida para decir que cuadra (redondeos).
   TOLERANCE = 1
 
@@ -60,11 +63,13 @@ class SupplierPayment < ApplicationRecord
     reason = reason.to_s.squish
     errors.add(:base, "Este pago ya estaba anulado") if annulled?
     errors.add(:base, "Primero anula sus devoluciones") if refunds.any? { |r| r.persisted? && r.annulled_at.nil? }
+    errors.add(:base, "Primero anula el corte más nuevo de #{supplier}") if consignment_cut && !consignment_cut.latest?
     errors.add(:base, "Escribe por qué se anula (ej. se registró dos veces)") if reason.blank?
     errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
     return false if errors.any?
 
     transaction do
+      consignment_cut&.release!
       entradas.update_all(supplier_payment_id: nil)
       arrival_tickets.update_all(supplier_payment_id: nil)
       returns.update_all(supplier_payment_id: nil)
@@ -169,6 +174,7 @@ class SupplierPayment < ApplicationRecord
   end
 
   def entradas_total
+    return consignment_cut.total if consignment_cut
     entradas.sum { |e| e.cost.to_d } + extra_total - returns_total
   end
 
@@ -191,7 +197,7 @@ class SupplierPayment < ApplicationRecord
   # :cuadra, :sobra (se pagó más de lo que llegó), :falta (llegó más de lo
   # que se pagó) o :sin_entradas.
   def balance_status
-    return :sin_entradas if entradas.empty? && arrival_tickets.none? { |t| t.annulled_at.nil? && t.opening_balance? }
+    return :sin_entradas if consignment_cut.nil? && entradas.empty? && arrival_tickets.none? { |t| t.annulled_at.nil? && t.opening_balance? }
     return :cuadra if balance.abs <= TOLERANCE
     balance.positive? ? :sobra : :falta
   end

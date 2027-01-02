@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_02_213000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_230000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -198,6 +198,18 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_213000) do
     t.index ["user_id"], name: "index_cash_withdrawals_on_user_id"
   end
 
+  create_table "consignment_cuts", force: :cascade do |t|
+    t.string "supplier", null: false
+    t.integer "user_id", null: false
+    t.integer "supplier_payment_id", null: false
+    t.decimal "total", precision: 10, scale: 2, null: false
+    t.json "lines", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["supplier_payment_id"], name: "index_consignment_cuts_on_supplier_payment_id", unique: true
+    t.index ["user_id"], name: "index_consignment_cuts_on_user_id"
+  end
+
   create_table "cost_lot_draws", force: :cascade do |t|
     t.integer "cost_lot_id", null: false
     t.integer "inventory_movement_id", null: false
@@ -333,6 +345,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_213000) do
     t.integer "expiry_handled_by_id"
     t.string "expiry_outcome"
     t.integer "drink_test_id"
+    t.decimal "consignment_settled_qty", precision: 12, scale: 3, default: "0.0", null: false
     t.index ["arrival_ticket_id"], name: "index_inventory_movements_on_arrival_ticket_id"
     t.index ["drink_test_id"], name: "index_inventory_movements_on_drink_test_id"
     t.index ["expires_on"], name: "index_inventory_movements_on_expires_on"
@@ -841,6 +854,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_213000) do
   add_foreign_key "cash_deposits", "users", column: "annulled_by_user_id"
   add_foreign_key "cash_withdrawals", "users"
   add_foreign_key "cash_withdrawals", "users", column: "annulled_by_user_id"
+  add_foreign_key "consignment_cuts", "supplier_payments"
+  add_foreign_key "consignment_cuts", "users"
   add_foreign_key "cost_lot_draws", "cost_lots"
   add_foreign_key "cost_lot_draws", "inventory_movements"
   add_foreign_key "cost_lots", "ingredients"

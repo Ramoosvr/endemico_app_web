@@ -2,6 +2,7 @@
 class SupplierPaymentsController < ApplicationController
   # Entradas sin pago que se ofrecen para ligar a un pago.
   UNPAID_WINDOW = 14.days
+  CUT_NOT_LINKABLE = "Ese pago es un corte a consigna: si está mal, anúlalo y vuelve a hacerlo.".freeze
 
   # Corregir con qué se pagó un pago ya registrado: solo admin.
   before_action :require_admin!, only: %i[update annul annul_refund]
@@ -27,6 +28,10 @@ class SupplierPaymentsController < ApplicationController
       usd_paid: params[:usd_paid].to_s.tr(",", ".").presence,
       usd_envelope_picks: usd_envelope_params
     )
+    # A consigna se paga con su corte: ahí se cuenta lo que queda y se paga lo vendido.
+    if SupplierTerms.consigna?(typed)
+      return redirect_to consignment_cut_path(SupplierPayment.normalize(typed)), alert: "#{typed} está a consigna: se le paga aquí, con su corte."
+    end
     photo = params.dig(:supplier_payment, :photo)
     @payment.photo.attach(photo) if photo.present?
 
@@ -127,7 +132,8 @@ class SupplierPaymentsController < ApplicationController
   def ligar
     @payment = SupplierPayment.includes(:user, entradas: :ingredient).find(params[:id])
     return redirect_to(proveedores_path, alert: "Ese pago está anulado.") if @payment.annulled?
-    candidates = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient).order(:created_at).to_a
+    return redirect_to(proveedores_path, alert: CUT_NOT_LINKABLE) if @payment.consignment_cut
+    candidates = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient).order(:created_at).reject { |e| SupplierTerms.consigna?(e.supplier) }
     @linked = @payment.entradas.sort_by(&:created_at)
     @same, @others = candidates.partition { |e| e.supplier_key == @payment.supplier_key }
   end
@@ -135,6 +141,7 @@ class SupplierPaymentsController < ApplicationController
   def relink
     payment = SupplierPayment.find(params[:id])
     return redirect_to(proveedores_path, alert: "Ese pago está anulado.") if payment.annulled?
+    return redirect_to(proveedores_path, alert: CUT_NOT_LINKABLE) if payment.consignment_cut
     ids = Array(params[:entrada_ids]).map(&:to_i).uniq
     SupplierPayment.transaction do
       payment.entradas.where.not(id: ids).update_all(supplier_payment_id: nil)
@@ -167,8 +174,9 @@ class SupplierPaymentsController < ApplicationController
     @envelopes = CashCount.open_envelopes
     @usd_envelopes = CashCount.open_usd_envelopes
     @drawer = Cash::Drawer.new
-    @suppliers = SupplierPayment.supplier_suggestions
-    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { envelope_draws: :cash_count }, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
+    @suppliers = SupplierPayment.supplier_suggestions.reject { |s| SupplierTerms.consigna?(s) }
+    @accounts = ConsignmentAccount.all
+    @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { envelope_draws: :cash_count }, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, :consignment_cut, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" } +
                          Array(params[:return_ids]).map { |id| "r#{id.to_i}" }
     @unpaid = InventoryMovement.payable_entradas(since: UNPAID_WINDOW.ago).includes(:ingredient)

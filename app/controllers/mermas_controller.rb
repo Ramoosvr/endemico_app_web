@@ -5,11 +5,12 @@ class MermasController < ApplicationController
     @real = MermaReal.new(period: params[:periodo], date: parse_date(params[:fecha]))
     @bread = BreadSales.new(@real).rows
     @prepared_products = Product.where(active: true, batch_production: true).order(:name).to_a
-    @ingredients = Ingredient.active.order(:name).to_a
+    # Lo que está a consigna (Calido) no es merma: se regresa al proveedor.
+    @ingredients = Ingredient.active.order(:name).reject { |i| SupplierReturn.consigna?(i) }
     # Pan dulce: lo que se renueva cada N días.
     @pan_dulce = @ingredients.select(&:renews?)
     @returnable = SupplierReturn.returnable
-    @pending_returns = SupplierReturn.pending.includes(:ingredient).recent.to_a
+    @pending_returns = SupplierReturn.pending.includes(:ingredient).recent.reject { |r| SupplierTerms.consigna?(r.supplier) }
   end
 
   # Un admin corrige qué fue de verdad una merma. No cambia su valor ni el stock.
@@ -39,6 +40,9 @@ class MermasController < ApplicationController
 
   def create
     ingredient = Ingredient.find(params[:ingredient_id])
+    if SupplierReturn.consigna?(ingredient)
+      redirect_to merma_path, alert: "#{ingredient.name} es de #{ingredient.supplier} y no va a merma: usa \"Regresar al proveedor\"." and return
+    end
     amount = params[:amount].to_s.gsub(",", ".").to_d rescue 0.to_d
 
     if amount <= 0

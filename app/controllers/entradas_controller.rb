@@ -93,6 +93,10 @@ class EntradasController < ApplicationController
     ticket = ArrivalTicket.live.find_by(id: params[:id])
     return redirect_to(entradas_path, alert: "Ese ticket no se puede anular (o ya estaba anulado).") if ticket.nil?
 
+    if ticket.entradas.any? { |e| e.consignment_settled_qty.to_d.positive? }
+      return redirect_to(entradas_path, alert: "Parte de ese ticket ya se pagó en un corte a consigna. Primero anula ese pago en Proveedores.")
+    end
+
     annulled = annulled_ids
     ArrivalTicket.transaction do
       ticket.entradas.includes(:ingredient).each do |entry|
@@ -156,6 +160,9 @@ class EntradasController < ApplicationController
     elsif earlier.nil? && !%w[despues consigna].include?(pay)
       return back_with("Di si lo que llegó de #{supplier} ya se pagó, ya estaba pagado o quedó con pago pendiente.")
     end
+    if pay != "consigna" && SupplierTerms.consigna?(supplier)
+      return back_with("#{supplier} está a consigna: no se le paga al llegar. Se le paga lo vendido el #{SupplierTerms.day_name(supplier)}.")
+    end
     if pay == "consigna" && !SupplierTerms.consigna?(supplier)
       return back_with("#{supplier} no está a consigna (Ajustes → Buró de Crédito). Elige otra forma de pago.")
     end
@@ -163,6 +170,7 @@ class EntradasController < ApplicationController
 
     entries = []
     mermas = []
+    returned = []
     Ingredient.transaction do
       payment = new_payment || earlier
       if new_payment
@@ -174,6 +182,11 @@ class EntradasController < ApplicationController
       items.each do |i|
         ing = i[:ingredient]
         Roz.record_arrival(ing, i[:total]) # antes de sumar: cuánto se había pedido
+        if i[:taken].to_i.positive?
+          r = SupplierReturn.new(ingredient: ing, user: current_user, quantity: i[:taken], handed_to: "#{ing.supplier}, al entregar nuevos")
+          raise ActiveRecord::RecordInvalid, r unless r.register!
+          returned << r
+        end
         if i[:leftover_merma]
           Merma.create!(ingredient: ing, user: current_user, amount: ing.stock.to_d,
                         reason: "Pan anterior (llegó nuevo, se renueva cada #{ing.renew_every_days} días)")
@@ -185,6 +198,7 @@ class EntradasController < ApplicationController
       end
     end
 
+    returned.each { |r| BuroCredito.returned(r) }
     # PEPS (14 dic): Matriz toma el último precio pagado (candado de 50%).
     entries.each { |e| Inventory::MatrizPrice.after_arrival!(e) }
     # Un pan nuevo (dona, bisquet…) sale solo en Pan dulce.
@@ -202,11 +216,12 @@ class EntradasController < ApplicationController
     extra_txt = ticket.extra_cost.positive? ? " + #{ticket.extra_note} $#{fmt(ticket.extra_cost)}" : ""
     msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}): #{names}#{extra_txt}." ]
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
+    msg << "#{returned.first.supplier} se llevó #{returned.map(&:label).join(', ')}: no se le pagan." if returned.any?
     msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}#{" · sobre #{new_payment.envelope_codes}" if new_payment.envelope_codes.present?}#{" · #{new_payment.usd_label}" if new_payment.usd?}." if new_payment
     msg << "Mete a la caja el cambio: $#{fmt(new_payment.usd_change)} en pesos." if new_payment&.usd_change.to_d.positive?
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
     msg << "Queda con pago pendiente: se anotó en Deudas." if pay == "despues"
-    msg << "A consigna: se suma a lo que se le paga el #{SupplierTerms.day_name(supplier)}. No se le paga ahorita." if pay == "consigna"
+    msg << "A consigna: se le paga lo que se venda, el #{SupplierTerms.day_name(supplier)}. No se le paga ahorita." if pay == "consigna"
     diffs = entries.select(&:price_differs?)
     msg << "Precio distinto al del inventario: #{diffs.map { |e| "#{e.ingredient.name} #{e.price_diff_label}" }.join('; ')}." if diffs.any?
     # La pantalla se limpia y sale la ventana "Ticket guardado" (entrada_controller.js).
@@ -252,6 +267,9 @@ class EntradasController < ApplicationController
     if entry.nil? || !entry.quantity.positive? || annulled_ids.include?(entry.id)
       return redirect_to entradas_path, alert: "Esa entrada no se puede anular (o ya estaba anulada)."
     end
+    if entry.consignment_settled_qty.to_d.positive?
+      return redirect_to entradas_path, alert: "Parte de esa entrada ya se pagó en un corte a consigna. Primero anula ese pago en Proveedores."
+    end
 
     entry.ingredient.apply_movement!(-entry.quantity, kind: "compra", user: current_user,
                                      note: "#{ANNUL_NOTE}#{entry.id}")
@@ -278,7 +296,7 @@ class EntradasController < ApplicationController
 
   # Un renglón del ticket. [item, nil] o [item_o_nil, error].
   def parse_item(it)
-    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :cost, :leftover, :expires_on).to_h.symbolize_keys : {}
+    it = it.respond_to?(:permit) ? it.permit(:ingredient_id, :section, :brand, :amount, :cost, :leftover, :taken, :expires_on).to_h.symbolize_keys : {}
     ing = Ingredient.active.find_by(id: it[:ingredient_id])
     if ing.nil? || ing.section_label != it[:section].to_s || brand_of(ing) != it[:brand].to_s
       return [ nil, "Elige sección, insumo y marca de las listas." ]
@@ -310,10 +328,17 @@ class EntradasController < ApplicationController
     # Pan dulce (se renueva cada N días): lo que quedaba del pan anterior va a
     # merma si el barista lo dice. Se pregunta siempre que quede algo.
     leftover = ing.stock.to_d
-    if ing.renews? && leftover.positive? && !%w[merma sigue].include?(it[:leftover])
+    # A consigna: los viejos se los puede llevar el proveedor.
+    taken = nil
+    if SupplierReturn.consigna?(ing) && leftover >= 1
+      taken = Integer(it[:taken].to_s, exception: false)
+      return [ item, "Di cuántos de los #{fmt(leftover)} #{ing.name} que quedaban se llevó #{ing.supplier}." ] if taken.nil? || taken.negative? || taken > leftover
+    end
+    renews = ing.renews? && !SupplierReturn.consigna?(ing)
+    if renews && leftover.positive? && !%w[merma sigue].include?(it[:leftover])
       return [ item, "Di qué pasa con #{fmt(leftover)} #{ing.unit} de #{ing.name} que quedaban." ]
     end
-    [ item.merge(total: total, cost: cost, note: note, expires_on: expires_on, leftover_merma: ing.renews? && leftover.positive? && it[:leftover] == "merma"), nil ]
+    [ item.merge(total: total, cost: cost, note: note, expires_on: expires_on, taken: taken, leftover_merma: renews && leftover.positive? && it[:leftover] == "merma"), nil ]
   end
 
   # Aderezos made in the café (Pesto, Chipotle: they have a preparation
@@ -329,7 +354,7 @@ class EntradasController < ApplicationController
         items: items.map do |i|
           { id: i.id, name: i.name, brand: brand_of(i), unit: i.unit,
             stock: i.stock.to_f.round(3), package: package_size(i)&.to_f,
-            renew: i.renew_every_days, supplier: StockAlert.tienda(i),
+            renew: (i.renew_every_days unless SupplierReturn.consigna?(i)), swap: (i.supplier.to_s.squish if SupplierReturn.consigna?(i)), supplier: StockAlert.tienda(i),
             unit_cost: i.effective_unit_cost.to_f, expires: i.expires?, alt: i.alternate_of_id,
             sachet: sachet_grams(i) }
         end

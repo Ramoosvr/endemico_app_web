@@ -27,7 +27,8 @@ module BuroCredito
     if ticket.consignment?
       text = +"📦 *Entrega a consigna de #{ticket.supplier}*: #{money(owed)}"
       text << "\nRecibió #{ticket.user&.name || 'alguien'} · #{items}"
-      text << "\nSe junta para el #{SupplierTerms.day_name(ticket.supplier)}: van #{money(total)} por pagarle."
+      sold = ConsignmentAccount.find(ticket.supplier)&.total.to_d
+      text << "\nSolo se paga lo que se venda. Vendido por pagar el #{SupplierTerms.day_name(ticket.supplier)}: #{money(sold)}."
     else
       text = +"🧾 *Nueva deuda con #{ticket.supplier}*: #{money(owed)}"
       text << "\nRecibió #{ticket.user&.name || 'alguien'} · #{items}"
@@ -45,7 +46,9 @@ module BuroCredito
     debt = ArrivalTicket.debts.find { |d| SupplierPayment.normalize(d[:supplier]) == ret.supplier_key }
     text = +"↩️ *Se regresó a #{ret.supplier}*: #{ret.label} (#{money(ret.value)})"
     text << "\nSe lo llevó #{ret.handed_to} · Registró #{ret.user.name}"
-    text << (debt ? "\nSe descuenta de su pago: quedan #{money(debt[:total])} por pagarle." : "\nQueda pendiente que lo repongan o regresen el dinero.")
+    text << if SupplierTerms.consigna?(ret.supplier) then "\nEsas piezas no se le pagan."
+    else (debt ? "\nSe descuenta de su pago: quedan #{money(debt[:total])} por pagarle." : "\nQueda pendiente que lo repongan o regresen el dinero.")
+    end
     SlackNotifier.post_later(text, url: url)
   rescue StandardError => e
     Rails.logger.error("[buro] returned #{e.class}: #{e.message}")
@@ -54,7 +57,7 @@ module BuroCredito
   # Lo que se les regresó a proveedores a los que no se les debe nada.
   def pending_return_lines(debts)
     keys = debts.map { |d| SupplierPayment.normalize(d[:supplier]) }
-    SupplierReturn.pending_by_supplier.except(*keys).values.map do |list|
+    SupplierReturn.pending_by_supplier.except(*keys).reject { |k, _| SupplierTerms.consigna?(k) }.values.map do |list|
       "↩️ *#{list.first.supplier}* nos debe #{list.map(&:label).join(', ')} (#{money(list.sum(&:value))})"
     end
   end
@@ -70,7 +73,7 @@ module BuroCredito
       days = (today - d[:oldest].to_date).to_i
       if d[:consigna]
         # A consigna no está atrasada: se paga el día de corte.
-        lines << "• *#{d[:supplier]}* 📦 a consigna: #{money(d[:total])} · #{d[:tickets].size} #{d[:tickets].size == 1 ? 'entrega' : 'entregas'} · se paga el #{SupplierTerms.day_name(d[:supplier])}"
+        lines << "• *#{d[:supplier]}* 📦 a consigna: #{money(d[:total])} de lo vendido · se paga el #{SupplierTerms.day_name(d[:supplier])}"
         next
       end
       lines << "• *#{d[:supplier]}*: #{money(d[:total])} · #{d[:tickets].size} #{d[:tickets].size == 1 ? 'ticket' : 'tickets'} · #{age(days)}#{' ⚠️' if days >= 7}"
@@ -96,25 +99,24 @@ module BuroCredito
     debts.select { |d| d[:consigna] && SupplierTerms.consigna_due?(d[:supplier], today) }
   end
 
-  # Tabla: Proveedor | Entregas | A pagar, etiquetando a los encargados.
+  # Tabla: Proveedor | Vendido | A pagar, etiquetando a los encargados.
   def consigna_payload(due, today: Date.current)
     mentions = Setting.get("roz_mentions").to_s.strip
     title = "💰 *Hoy es #{SupplierTerms::DAYS[today.wday]}: toca pagar a consigna* #{mentions}".strip
-    t = [ [ "Proveedor", "Entregas", "A pagar" ].map { |h| StockAlert.bold_cell(h) } ]
+    t = [ [ "Proveedor", "Vendido", "A pagar" ].map { |h| StockAlert.bold_cell(h) } ]
     due.each do |d|
-      days = d[:tickets].map { |r| r[:ticket].created_at.in_time_zone.strftime("%d/%m") }.uniq
-      what = "#{d[:tickets].size} (#{days.first(6).join(', ')}#{days.size > 6 ? '…' : ''})"
+      what = d[:account]&.lines.to_a.select { |l| l.to_pay.positive? }.map { |l| "#{ConsignmentAccount.fmt(l.to_pay)} #{l.ingredient.name}" }.join(", ").presence || "—"
       t << [ StockAlert.name_cell(d[:supplier], bold: true), StockAlert.text_cell(what), StockAlert.text_cell(money(d[:total])) ]
     end
     total = due.sum { |d| d[:total] }
     t << [ StockAlert.bold_cell("Total"), StockAlert.text_cell(""), StockAlert.bold_cell(money(total)) ] if due.size > 1
     base = Setting.get("public_base_url").to_s.chomp("/")
-    foot = "Al pagar, regístralo en Deudas → Registrar pago para que se salde."
-    foot = "#{foot} <#{base}/deudas|Abrir Deudas>" if base.present?
+    foot = "Cuenten lo que queda y regístrenlo en Pago a proveedores → Corte."
+    foot = "#{foot} <#{base}/proveedores|Abrir Pago a proveedores>" if base.present?
     blocks = [ StockAlert.section(title),
                { type: "table", column_settings: [ { is_wrapped: true }, { is_wrapped: true }, { align: "right" } ], rows: t },
                { type: "context", elements: [ { type: "mrkdwn", text: foot } ] } ]
-    text = ([ title ] + due.map { |d| "• *#{d[:supplier]}*: #{money(d[:total])} (#{d[:tickets].size} entregas)" } + [ foot ]).join("\n")
+    text = ([ title ] + due.map { |d| "• *#{d[:supplier]}*: #{money(d[:total])}" } + [ foot ]).join("\n")
     { text: text, blocks: blocks }
   end
 

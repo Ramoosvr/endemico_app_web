@@ -127,6 +127,8 @@ Rails.application.routes.draw do
   get  "produccion", to: redirect("/preparacion")
   get  "proveedores" => "supplier_payments#index", as: :proveedores
   # A quién le debemos: lo que llegó con pago pendiente (admin y gerente).
+  get  "consigna/:supplier" => "consignment_cuts#new", as: :consignment_cut
+  post "consigna/:supplier" => "consignment_cuts#create"
   get  "deudas" => "deudas#index", as: :deudas
   post "deudas/saldo" => "deudas#saldo", as: :saldo_deudas
   post "proveedores" => "supplier_payments#create"

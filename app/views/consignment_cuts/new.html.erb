@@ -1,0 +1,71 @@
+<% content_for :title, "Corte de #{@account.supplier} · Endémico" %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<% money = ->(x) { "$#{number_with_delimiter(format('%.2f', x.to_d))}" }; qty = ->(x) { ConsignmentAccount.fmt(x) } %>
+
+<div class="pos">
+  <%= render "shared/header", heading: "Corte de #{@account.supplier}", active: :proveedores, zone: (backoffice? ? :backoffice : :frontoffice) %>
+  <% if flash[:notice] %><div class="pos-flash pos-flash--ok"><%= flash[:notice] %></div><% end %>
+  <% if flash[:alert]  %><div class="pos-flash pos-flash--error"><%= flash[:alert] %></div><% end %>
+
+  <div class="pruebas-wrap tk-wrap"><div class="caja-wrap tk-col">
+    <header class="caja-head">
+      <h2>¿Cuánto queda de <%= @account.supplier %>?</h2>
+      <p class="caja-head-hint">Se le paga solo lo vendido. Lo que queda pasa al siguiente <%= @account.day_name %>.<% unless @account.due_today? %> Hoy no es <%= @account.day_name %>: haz el corte solo si se le va a pagar hoy.<% end %></p>
+    </header>
+
+    <% if @account.lines.empty? && @account.extras.empty? %>
+      <p class="pos-empty">No hay entregas de <%= @account.supplier %> por pagar. ✅</p>
+    <% else %>
+      <%= form_with url: consignment_cut_path(@account.key), method: :post, local: true, multipart: true, class: "corte-consigna",
+                    data: { controller: "consignment", consignment_extras_value: @account.extras.sum { |t| t.extra_cost.to_d }.to_f } do %>
+        <% @account.lines.each do |l| %>
+          <section class="tk-card corte-line" data-consignment-target="line" data-prices="<%= @account.prices(l).to_json %>"
+                   data-net="<%= (l.delivered - l.returned).to_f %>" data-stock="<%= l.ingredient.stock.to_f %>">
+            <h3><%= l.ingredient.name %></h3>
+            <dl class="corte-nums">
+              <div><dt>Entregó</dt><dd><%= qty.(l.delivered) %></dd></div>
+              <div><dt>Se llevó</dt><dd><%= qty.(l.returned) %></dd></div>
+              <div><dt><label for="left_<%= l.ingredient.id %>">Quedan</label></dt>
+                <dd><input id="left_<%= l.ingredient.id %>" class="tk-input tk-input--num" type="number" name="left[<%= l.ingredient.id %>]" min="0" step="1" inputmode="numeric" required
+                           placeholder="¿Cuántos?" value="<%= params.dig(:left, l.ingredient.id.to_s) %>" data-consignment-target="left" data-action="input->consignment#refresh"></dd></div>
+              <div class="corte-pay"><dt>Se pagan</dt><dd data-consignment-target="sold">—</dd></div>
+            </dl>
+            <p class="tk-note" data-consignment-target="note" hidden></p>
+            <input type="hidden" name="seen[<%= l.ingredient.id %>]" value="<%= l.ingredient.stock %>">
+          </section>
+        <% end %>
+        <% @account.extras.each do |t| %>
+          <p class="corte-extra"><span><%= t.opening_balance? ? t.owed_label : (t.extra_note.presence || "Otros cargos") %></span><strong><%= money.(t.extra_cost) %></strong></p>
+        <% end %>
+
+        <div class="corte-total"><span>Se le paga a <%= @account.supplier %></span><strong data-consignment-target="total">—</strong></div>
+        <input type="hidden" name="pay_amount" data-consignment-target="amount">
+
+        <div class="tk-card">
+          <label class="tk-field"><span>¿Con qué se paga?</span>
+            <select class="tk-input" name="paid_with" required>
+              <option value="">Elige…</option>
+              <% SupplierPayment::PAID_WITH.each do |k, label| %><option value="<%= k %>" <%= "selected" if params[:paid_with] == k %>><%= label %></option><% end %>
+            </select>
+          </label>
+          <%= render "envelopes/picker", envelopes: @envelopes, method_name: "paid_with", amount_name: "pay_amount" %>
+          <%= render "envelopes/usd", envelopes: @usd_envelopes, method_name: "paid_with", amount_name: "pay_amount", drawer: @drawer %>
+          <label class="tk-field"><span>Foto del recibo (opcional)</span><input type="file" name="photo" accept="image/*" class="prov-file"></label>
+        </div>
+        <div class="insumo-form-actions">
+          <%= submit_tag "Registrar corte y pago", class: "insumo-submit", data: { turbo_submits_with: "Guardando…", consignment_target: "submit" } %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if @account.returns.any? %>
+      <h3 class="caja-section-title">Lo que se llevó <%= @account.supplier %></h3>
+      <ul class="corte-returns">
+        <% @account.returns.each do |r| %>
+          <li><span>↩️ <%= r.label %> · <%= r.created_at.in_time_zone.strftime("%d/%m %H:%M") %> · <%= r.handed_to %></span>
+            <% if admin? %><%= button_to "Anular", anular_devolucion_proveedor_path(r), method: :post, class: "insumo-btn", form: { data: { turbo_confirm: "¿Anular esta devolución? Las piezas regresan al stock." } } %><% end %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div></div>
+</div>

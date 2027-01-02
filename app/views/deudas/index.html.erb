@@ -11,22 +11,22 @@
   <div class="pruebas-wrap">
     <section class="pruebas-intro">
       <h2>A quién le debemos</h2>
-      <p>Lo que llegó en <strong>Llegó mercancía</strong> con <strong>Pago pendiente</strong> o <strong>a consigna</strong> y todavía no se paga. Para saldar una deuda, aprieta <strong>Registrar pago</strong>: abre Proveedores con ese proveedor y sus entradas ya elegidas. El bot <strong>Buró de Crédito</strong> manda esta lista a Slack cada día.</p>
+      <p>Lo que llegó en <strong>Llegó mercancía</strong> con <strong>Pago pendiente</strong> y todavía no se paga, más lo ya vendido de lo que está <strong>a consigna</strong>. Para saldar una deuda, aprieta <strong>Registrar pago</strong>: abre Proveedores con ese proveedor y sus entradas ya elegidas. El bot <strong>Buró de Crédito</strong> manda esta lista a Slack cada día.</p>
     </section>
 
     <div class="dif-summary">
       <div><span>Le debemos</span><strong class="<%= 'gan-neg' if @total.positive? %>"><%= money.call(@total) %></strong></div>
-      <div><span>Proveedores</span><strong><%= @debts.size + @consigna.size %></strong></div>
+      <div><span>Proveedores</span><strong><%= @debts.size + @accounts.count { |a| a.total.positive? } %></strong></div>
       <div><span>Entregas sin pagar</span><strong><%= @tickets %></strong></div>
       <div><span>La más vieja</span><strong><%= @oldest ? age.call((Date.current - @oldest.to_date).to_i) : "—" %></strong></div>
     </div>
 
-    <% if @consigna.any? %>
-      <h2 class="deuda-group">📦 A consigna <small>· entregan y se les paga el día de corte</small></h2>
-      <% @consigna.each do |d| %><%= render "deuda", d: d %><% end %>
+    <% if @accounts.any? %>
+      <h2 class="deuda-group">📦 A consigna <small>· el día de corte se les paga solo lo vendido</small></h2>
+      <% @accounts.each do |a| %><%= render "consignment_cuts/card", account: a %><% end %>
     <% end %>
 
-    <% if @consigna.any? %><h2 class="deuda-group">🧾 Pago pendiente</h2><% end %>
+    <% if @accounts.any? %><h2 class="deuda-group">🧾 Pago pendiente</h2><% end %>
     <% if @debts.empty? %>
       <p class="pos-empty">No hay pagos pendientes. ✅</p>
     <% else %>
