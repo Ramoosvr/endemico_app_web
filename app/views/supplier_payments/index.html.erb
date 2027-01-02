@@ -10,7 +10,7 @@
     <section>
       <div class="corte-section-head">
         <h2>Historial de pagos</h2>
-        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %><% if @today_refunds.positive? %> · nos devolvieron: <strong>$<%= number_with_delimiter(format("%.2f", @today_refunds)) %></strong><% end %></p>
+        <p class="prov-today">Hoy: <strong>$<%= number_with_delimiter(format("%.2f", @today_total)) %></strong> en <%= @today_count %> <%= @today_count == 1 ? "pago" : "pagos" %><% if @today_cash.positive? %> · de la caja: <strong>$<%= number_with_delimiter(format("%.2f", @today_cash)) %></strong><% end %><% if @today_envelopes.positive? %> · de los sobres: <strong>$<%= number_with_delimiter(format("%.2f", @today_envelopes)) %></strong><% end %><% if @today_usd.to_d.positive? %> · en dólares: <strong>US$<%= number_with_delimiter(format("%.2f", @today_usd)) %></strong><% end %><% if @today_refunds.positive? %> · nos devolvieron: <strong>$<%= number_with_delimiter(format("%.2f", @today_refunds)) %></strong><% end %></p>
       </div>
       <% if @payments.empty? %>
         <p class="pos-empty">Todavía no hay pagos registrados.</p>
@@ -36,6 +36,7 @@
                           <% end %>
                         </select>
                         <%= render "envelopes/picker", envelopes: @envelopes, method_name: "paid_with", amount_name: "payment_total" unless p.from_envelopes? %>
+                        <%= render "envelopes/usd", envelopes: @usd_envelopes, method_name: "paid_with", amount_name: "payment_total", drawer: nil %>
                         <input type="hidden" name="payment_total" value="<%= format('%.2f', p.amount) %>">
                         <input type="text" name="reason" required maxlength="300" aria-label="Por qué se cambia"
                                placeholder="¿Por qué? (ej. fue con dinero de caja)">
@@ -45,6 +46,7 @@
                   <% else %>
                     <%= p.paid_with_label %>
                   <% end %>
+                  <% if p.usd? %><small class="prov-changed">💲 <%= p.usd_label %></small><% end %>
                   <% if p.envelope_codes.present? %><small class="prov-changed">✉️ <%= p.envelope_codes %></small><% end %>
                   <% if p.paid_with_changed? %>
                     <small class="prov-changed">Antes: <%= p.previous_paid_with_label %> · <%= p.paid_with_note %> · <%= p.paid_with_changed_by&.name %> <%= p.paid_with_changed_at.in_time_zone.strftime("%d/%m %H:%M") %></small>
@@ -87,7 +89,7 @@
                                aria-label="Cuánto nos devolvieron" placeholder="¿Cuánto? (máx. $<%= format('%.2f', p.refundable) %>)">
                         <select name="returned_to" aria-label="A dónde regresa el dinero">
                           <% SupplierRefund::RETURNED_TO.each do |key, label| %>
-                            <option value="<%= key %>" <%= "selected" if key == p.paid_with %>><%= label %></option>
+                            <option value="<%= key %>" <%= "selected" if key == (p.usd? ? "efectivo" : p.paid_with) %>><%= label %></option>
                           <% end %>
                         </select>
                         <input type="text" name="reason" required maxlength="300" aria-label="Por qué nos devuelven"
@@ -134,6 +136,7 @@
       <ul class="prov-sources">
         <li><strong>Dinero semanal (sobres):</strong> elige el código del sobre (o sobres) de donde salió y cuánto de cada uno. Esta semana (<%= @week.label %>) van <strong>$<%= number_with_delimiter(format("%.2f", @week.sales[:total])) %></strong> vendidos y hay <strong>$<%= number_with_delimiter(format("%.2f", @week.available)) %></strong> en sobres.</li>
         <li><strong>Efectivo de caja:</strong> se resta de lo que debe haber en la caja en el siguiente corte.</li>
+        <li><strong>Dólares (de caja o de los sobres):</strong> escribe el total en pesos y con cuántos dólares pagaste. Usa el mismo tipo de cambio que al cobrar ($<%= format("%.2f", SupplierPayment.current_usd_rate) %>) y el cambio que te den en pesos entra a la caja.</li>
       </ul>
     </section>
 
@@ -173,13 +176,14 @@
       </label>
 
       <label class="insumo-field">
-        <span>Cantidad pagada ($)</span>
+        <span>Cantidad pagada en pesos ($)</span>
         <%= f.number_field :amount, required: true, step: "0.01", min: "0.01", max: 100000,
               inputmode: "decimal", placeholder: "0.00", data: { pago_target: "amount", action: "input->pago#total" } %>
       </label>
       <p class="prov-cuadre" data-pago-target="cuadre" hidden></p>
 
       <%= render "envelopes/picker", envelopes: @envelopes, method_name: "supplier_payment[paid_with]", amount_name: "supplier_payment[amount]" %>
+      <%= render "envelopes/usd", envelopes: @usd_envelopes, method_name: "supplier_payment[paid_with]", amount_name: "supplier_payment[amount]", drawer: @drawer %>
 
       <label class="insumo-field">
         <span>Foto del ticket (opcional)</span>

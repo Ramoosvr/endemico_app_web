@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_02_210000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_213000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -262,6 +262,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_210000) do
     t.datetime "released_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "usd_amount", precision: 10, scale: 2, default: "0.0", null: false
     t.index ["cash_count_id"], name: "index_envelope_draws_on_cash_count_id"
     t.index ["drawable_type", "drawable_id"], name: "index_envelope_draws_on_drawable"
   end
@@ -766,6 +767,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_210000) do
     t.datetime "annulled_at"
     t.integer "annulled_by_user_id"
     t.text "annul_reason"
+    t.decimal "usd_paid", precision: 10, scale: 2
+    t.decimal "usd_rate", precision: 8, scale: 4
     t.index ["created_at"], name: "index_supplier_payments_on_created_at"
     t.index ["envelope_week"], name: "index_supplier_payments_on_envelope_week"
     t.index ["supplier"], name: "index_supplier_payments_on_supplier"

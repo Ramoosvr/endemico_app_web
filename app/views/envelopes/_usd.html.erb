@@ -1,0 +1,36 @@
+<%# Pagar con dólares: mismo tipo de cambio que al cobrar y cambio en pesos.
+    Sale cuando se elige "Dólares de caja" o "Dólares de los sobres".
+    locals: envelopes (con dólares), method_name, amount_name, drawer (o nil) %>
+<% rate = SupplierPayment.current_usd_rate %>
+<div data-controller="usd-pay" data-action="sobre-picker:changed->usd-pay#changed"
+     data-usd-pay-method-name-value="<%= method_name %>" data-usd-pay-amount-name-value="<%= amount_name %>"
+     data-usd-pay-rate-value="<%= rate.to_f %>"
+     <% if drawer&.known? %>data-usd-pay-drawer-value="<%= drawer.usd.to_f %>"<% end %>>
+  <fieldset class="sobre-pick usd-pay" data-usd-pay-target="box" hidden>
+    <legend class="sobre-pick-title">Pagar con dólares
+      <small>Tipo de cambio $<%= format("%.2f", rate) %><% if drawer&.known? %><span data-usd-pay-target="drawerNote"> · en la caja hay US$<%= number_with_delimiter(format("%.2f", drawer.usd)) %></span><% end %></small></legend>
+    <div class="usd-pay-body">
+      <div class="usd-due">
+        <span class="usd-due-label">Da</span>
+        <strong class="usd-due-amount"><span data-usd-pay-target="due">$0.00</span> <small>USD</small></strong>
+        <span class="usd-due-sub" data-usd-pay-target="dueMxn"></span>
+      </div>
+      <label class="usd-field">
+        <span>¿Con cuántos USD pagaste?</span>
+        <div class="usd-input-wrap">
+          <em>$</em>
+          <input type="number" step="0.01" min="0.01" name="usd_paid" placeholder="0.00" inputmode="decimal" disabled required
+                 data-usd-pay-target="input">
+          <span>USD</span>
+        </div>
+      </label>
+      <div class="usd-quick" data-usd-pay-target="quick"></div>
+      <div class="usd-row usd-row--change">
+        <span class="usd-row-label">Te regresan</span>
+        <strong class="usd-row-value" data-usd-pay-target="change">$0.00 MXN</strong>
+      </div>
+      <p class="usd-hint" data-usd-pay-target="hint" aria-live="polite"></p>
+    </div>
+  </fieldset>
+  <%= render "envelopes/picker", envelopes: envelopes, method_name: method_name, amount_name: "usd_paid", usd: true %>
+</div>

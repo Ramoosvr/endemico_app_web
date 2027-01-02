@@ -36,6 +36,7 @@ module PacoBot
     how = payment.paid_with_label.sub(" (ventas de hoy)", "")
     head = "💸 *Pago a #{payment.supplier}* · #{money(payment.amount)}"
     who = "Pagó *#{payment.user&.name || 'alguien'}* · #{how} · #{clock(payment.created_at)}"
+    who += "\n💲 #{payment.usd_label}" if payment.usd?
     who += "\n✉️ Sobre #{payment.envelope_codes}" if payment.envelope_codes.present?
     rows = cover_rows(payment)
     blocks = []
@@ -308,7 +309,7 @@ module PacoBot
   end
 
   def short_how(payment)
-    { "sobres" => "sobres", "efectivo" => "efectivo", "transferencia" => "transferencia", "tarjeta" => "tarjeta" }[payment.paid_with] || ""
+    { "sobres" => "sobres", "efectivo" => "efectivo", "dolares" => "dólares", "dolares_sobres" => "dólares de sobres", "transferencia" => "transferencia", "tarjeta" => "tarjeta" }[payment.paid_with] || ""
   end
 
   def clock(time)

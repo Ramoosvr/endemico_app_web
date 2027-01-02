@@ -6,6 +6,7 @@ module Cash
   #   + ventas en efectivo − cambio en pesos de las ventas en dólares
   #   − devoluciones − pagos a proveedores con efectivo de caja − retiros
   #   + efectivo agregado + lo que un proveedor regresó a la caja
+  #   + cambio en pesos de los pagos a proveedores con dólares
   #
   # La caja se cuenta igual en la entrada y en el cierre. La tarjeta y el
   # efectivo vendido se cuentan desde el último cierre.
@@ -56,6 +57,9 @@ module Cash
       @usd += sold.sum(&:usd_amount) - back.sum(&:usd_amount)
 
       add("Pagos a proveedores con efectivo de caja", -after(SupplierPayment.live.where(paid_with: "efectivo"), :created_at, window).sum { |p| p.amount.to_d })
+      usd_payments = after(SupplierPayment.live.where(paid_with: SupplierPayment::USD_WITH), :created_at, window)
+      add("Cambio en pesos de pagos a proveedores con dólares", usd_payments.sum(&:usd_change))
+      @usd -= usd_payments.reject(&:usd_from_envelopes?).sum { |p| p.usd_paid.to_d }
       add("Devoluciones de proveedores", after(SupplierRefund.live.where(returned_to: "efectivo"), :created_at, window).sum { |r| r.amount.to_d })
       add("Retiros de caja", -after(CashWithdrawal.valid.from_caja, :created_at, window).sum { |w| w.amount.to_d })
       add("Efectivo agregado a caja", after(CashDeposit.valid, :created_at, window).sum { |d| d.amount.to_d })

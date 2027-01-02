@@ -55,7 +55,7 @@ export default class extends Controller {
       )),
       extra_kind: this.checked("extra_kind"), extraNote: this.extraNoteTarget.value, extraCost: this.extraCostTarget.value,
       pay_kind: this.checked("pay_kind"), payEarlier: this.payEarlierTarget.value,
-      paidWith: this.paidWithTarget.value, payAmount: this.payAmountTarget.value, payAuto: this.payAmountTarget.dataset.auto,
+      paidWith: this.paidWithTarget.value, payAmount: this.payAmountTarget.value, payAuto: this.payAmountTarget.dataset.auto, usdPaid: val(this.usdInput()),
       note: this.noteTarget.value
     }
   }
@@ -124,6 +124,7 @@ export default class extends Controller {
     this.paidWithTarget.value = d.paidWith || ""
     this.payAmountTarget.value = d.payAmount || ""
     this.payAmountTarget.dataset.auto = d.payAuto || "1"
+    if (this.usdInput()) this.usdInput().value = d.usdPaid || ""
     this.noteTarget.value = d.note || ""
     this.restoring = false
     this.refresh()
@@ -521,6 +522,8 @@ export default class extends Controller {
     this.renderPayNow()
     this.paintingSobres = true
     this.sobrePicker()?.refresh()
+    this.usdPay()?.refresh()
+    this.usdPay()?.picker?.refresh()
     this.paintingSobres = false
 
     const missing = []
@@ -700,8 +703,17 @@ export default class extends Controller {
 
   sobresReady() {
     const picker = this.sobrePicker()
-    return !picker || picker.ready
+    const usd = this.usdPay()
+    return (!picker || picker.ready) && (!usd || usd.ready)
   }
+
+  // Pagado con dólares (usd_pay_controller).
+  usdPay() {
+    const el = this.sobresTarget.querySelector('[data-controller~="usd-pay"]')
+    return el && this.application.getControllerForElementAndIdentifier(el, "usd-pay")
+  }
+
+  usdInput() { return this.sobresTarget.querySelector('input[name="usd_paid"]') }
 
   // El selector avisa al marcar un sobre; refresh() lo vuelve a pintar, sin ciclo.
   sobresChanged() {
@@ -745,6 +757,11 @@ export default class extends Controller {
     const c = this.payValueTarget.value
     if (c === "ahora") {
       this.line(`Pago: <strong>$${this.money(this.payAmountTarget.value)}</strong> ahorita, con ${this.esc(this.paidWithLabel().toLowerCase())}.`)
+      const usd = this.usdPay()
+      if (usd?.active) {
+        const change = usd.round(usd.usd * usd.rateValue - usd.total)
+        this.line(`💲 Se dan <strong>US$${this.money(usd.usd)}</strong>` + (change > 0 ? ` y el proveedor regresa <strong>$${this.money(change)}</strong> en pesos (a la caja).` : ", sin cambio."))
+      }
     } else if (c === "despues") {
       this.line("Pago: <strong>pendiente</strong> (se quedó a deber; se anota en Deudas).")
     } else if (c === "consigna") {

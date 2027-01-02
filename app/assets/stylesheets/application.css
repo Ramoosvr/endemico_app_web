@@ -7490,3 +7490,8 @@ a.st-card:active, button.st-card:enabled:active { transform: scale(.99); }
 .fact-photo-add { cursor: pointer; display: inline-block; }
 .fact-photo-remove { margin-top: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--ink-mute, #8a7f74); text-decoration: underline; cursor: pointer; }
 .mov-excel { margin: 4px 0 18px; }
+
+/* Pagar a proveedores con dólares (envelopes/_usd) */
+.usd-pay-body { clear: both; display: grid; gap: 14px; }
+.usd-pay .usd-quick-btn { min-height: 44px; }
+.prov-edit-form .usd-pay, .prov-edit-form .sobre-pick { max-width: 420px; }

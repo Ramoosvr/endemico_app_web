@@ -7,9 +7,15 @@ class SupplierPayment < ApplicationRecord
   PAID_WITH = {
     "sobres" => "Dinero semanal (sobres)",
     "efectivo" => "Efectivo de caja (ventas de hoy)",
+    "dolares" => "Dólares de caja (ventas de hoy)",
+    "dolares_sobres" => "Dólares de los sobres",
     "transferencia" => "Transferencia",
     "tarjeta" => "Tarjeta"
   }.freeze
+  # Con dólares: `amount` sigue en pesos; `usd_paid` son los billetes que se
+  # dieron y `usd_rate` el tipo de cambio de Ajustes, el mismo que al cobrar.
+  # El cambio lo da el proveedor en pesos y entra a la caja.
+  USD_WITH = %w[dolares dolares_sobres].freeze
 
   include DrawsFromEnvelopes
 
@@ -32,6 +38,10 @@ class SupplierPayment < ApplicationRecord
 
   validate :required_fields
   validate :photo_is_image
+  validate :usd_covers_amount, on: :create, if: :usd?
+
+  before_validation :set_usd_rate, on: :create
+  after_create :draw_usd_from_envelopes, if: :usd_from_envelopes?
 
   before_create :assign_envelope_week
 
@@ -72,6 +82,33 @@ class SupplierPayment < ApplicationRecord
     PAID_WITH[paid_with] || "—"
   end
 
+  # ── Dólares ──
+
+  def usd? = USD_WITH.include?(paid_with)
+  def usd_from_envelopes? = paid_with == "dolares_sobres"
+
+  def self.current_usd_rate = (Setting.get(:usd_rate) || 18).to_d
+
+  # Cambio en pesos que regresó el proveedor.
+  def usd_change
+    return 0.to_d unless usd?
+    [ (usd_paid.to_d * usd_rate.to_d - amount.to_d).round(2), 0.to_d ].max
+  end
+
+  # "US$50.00 a $18.00 · cambio $50.00"
+  def usd_label
+    return unless usd?
+    change = " · cambio $#{format('%.2f', usd_change)}" if usd_change.positive?
+    "US$#{format('%.2f', usd_paid.to_d)} a $#{format('%.2f', usd_rate.to_d)}#{change}"
+  end
+
+  # Del formulario: { "108" => "50.00" } (id del corte => dólares que salieron)
+  def usd_envelope_picks=(hash)
+    @usd_envelope_picks = hash.to_h.filter_map { |id, v| [ id.to_i, v.to_s.delete(",").to_d.round(2) ] if v.to_s.delete(",").to_d.nonzero? }.to_h
+  end
+
+  def usd_envelope_picks = @usd_envelope_picks || {}
+
   def paid_with_changed? = paid_with_changed_at.present?
 
   def previous_paid_with_label
@@ -83,7 +120,7 @@ class SupplierPayment < ApplicationRecord
   # (envelope_picks); si deja de serlo, se regresa a los sobres. El efectivo de caja cuenta
   # en Efectivo e Ingresos y egresos al momento; un corte ya cerrado guarda lo
   # que había cuando se hizo.
-  def change_paid_with!(to:, reason:, by:)
+  def change_paid_with!(to:, reason:, by:, usd_paid: nil)
     to = to.to_s
     reason = reason.to_s.squish
     errors.add(:base, "Este pago está anulado") if annulled?
@@ -92,10 +129,16 @@ class SupplierPayment < ApplicationRecord
     errors.add(:base, "Escribe por qué se cambia (ej. se pagó con dinero de caja, no por transferencia)") if reason.blank?
     errors.add(:base, "El motivo es muy largo (máximo 300 letras)") if reason.length > 300
     envelopes_cover_amount if to == "sobres" && errors.empty?
+    if errors.empty?
+      before = { paid_with: paid_with, usd_paid: self.usd_paid, usd_rate: self.usd_rate }
+      assign_attributes(paid_with: to, usd_paid: usd_paid, usd_rate: nil)
+      usd? ? set_usd_rate : self.usd_paid = nil
+      usd_covers_amount if usd?
+      assign_attributes(before) if errors.any?
+    end
     return false if errors.any?
 
-    self.previous_paid_with = paid_with
-    self.paid_with = to
+    self.previous_paid_with = before[:paid_with]
     self.paid_with_note = reason
     self.paid_with_changed_at = Time.current
     self.paid_with_changed_by = by
@@ -105,6 +148,7 @@ class SupplierPayment < ApplicationRecord
       next false unless save
       release_envelopes!
       draw_from_envelopes if from_envelopes?
+      draw_usd_from_envelopes if usd_from_envelopes?
       true
     end
   end
@@ -186,6 +230,60 @@ class SupplierPayment < ApplicationRecord
   end
 
   private
+
+  def set_usd_rate
+    if usd?
+      self.usd_rate ||= self.class.current_usd_rate
+    else
+      self.usd_paid = self.usd_rate = nil
+    end
+  end
+
+  # Igual que al cobrar: los dólares tienen que cubrir el total. Además tienen
+  # que existir: en la caja o en los sobres elegidos.
+  def usd_covers_amount
+    return if amount.to_d <= 0
+    if usd_paid.to_d <= 0
+      errors.add(:base, "Escribe con cuántos dólares se pagó")
+    elsif usd_rate.to_d <= 0
+      errors.add(:base, "Falta el tipo de cambio en Ajustes")
+    elsif (usd_paid * usd_rate).round(2) < amount
+      errors.add(:base, "Faltan dólares: US$#{format('%.2f', usd_paid)} equivalen a $#{format('%.2f', usd_paid * usd_rate)} y se pagan $#{format('%.2f', amount)}")
+    elsif usd_from_envelopes?
+      usd_envelopes_cover_amount
+    else
+      usd_in_drawer
+    end
+  end
+
+  # Un pago de antes del último corte ya no toca la caja de ahorita.
+  def usd_in_drawer
+    drawer = Cash::Drawer.new
+    return if !drawer.known? || (persisted? && created_at <= drawer.base.created_at)
+    return if usd_paid <= drawer.usd
+    errors.add(:base, "En la caja solo hay US$#{format('%.2f', drawer.usd)}. Si los dólares salieron de un sobre, elige \"Dólares de los sobres\"")
+  end
+
+  def picked_usd_envelopes
+    @picked_usd_envelopes ||= CashCount.open_usd_envelopes.index_by(&:id).slice(*usd_envelope_picks.keys)
+  end
+
+  def usd_envelopes_cover_amount
+    return errors.add(:base, "Elige de qué sobre salieron los dólares (el código que está escrito en el sobre)") if usd_envelope_picks.empty?
+    errors.add(:base, "Uno de los sobres ya no tiene dólares o no existe: vuelve a elegir") if picked_usd_envelopes.size != usd_envelope_picks.size
+    errors.add(:base, "Revisa cuántos dólares salieron de cada sobre") if usd_envelope_picks.values.any?(&:negative?)
+    picked_usd_envelopes.each do |id, c|
+      next if usd_envelope_picks[id] <= c.envelope_usd_balance
+      errors.add(:base, "En el sobre #{c.code} solo hay US$#{format('%.2f', c.envelope_usd_balance)}")
+    end
+    sum = usd_envelope_picks.values.sum(0.to_d)
+    return if sum == usd_paid.to_d.round(2)
+    errors.add(:base, "Los dólares de los sobres suman US$#{format('%.2f', sum)} y tienen que ser US$#{format('%.2f', usd_paid)}")
+  end
+
+  def draw_usd_from_envelopes
+    usd_envelope_picks.each { |id, v| envelope_draws.create!(cash_count: picked_usd_envelopes.fetch(id), amount: 0, usd_amount: v) }
+  end
 
   # La semana del sobre del que salió (si fueron varios, la del más nuevo).
   def assign_envelope_week

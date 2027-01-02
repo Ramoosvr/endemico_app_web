@@ -22,7 +22,7 @@ module DrawsFromEnvelopes
 
   # "2312-M-K7XM $619.00 + 2212-T-93FC $200.00"
   def envelope_codes
-    envelope_draws.select(&:live?).map { |d| "#{d.code} $#{format('%.2f', d.amount)}" }.join(" + ")
+    envelope_draws.select(&:live?).map { |d| "#{d.code} #{d.label}" }.join(" + ")
   end
 
   def release_envelopes!

@@ -29,9 +29,9 @@
         <small>todos los sobres, menos pagos y lo sacado</small>
       </div>
       <div class="rep-summary-card">
-        <span class="rep-summary-label">Dólares recibidos</span>
+        <span class="rep-summary-label">Dólares</span>
         <strong class="rep-summary-value">US$<%= number_with_delimiter(format('%.2f', l.usd)) %></strong>
-        <small>aparte, no se suman a los pesos</small>
+        <small>recibidos menos pagados a proveedores; aparte, no se suman a los pesos</small>
       </div>
     </section>
     <p class="met-note">Desde el primer corte (<%= l.started_at.in_time_zone.strftime("%d/%m/%Y %H:%M") %>). Cada corte toma lo que se contó en caja como el número real: si no coincide con lo esperado, sale como "Sobró" o "Faltó".</p>

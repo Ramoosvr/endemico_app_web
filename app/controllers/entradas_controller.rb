@@ -26,6 +26,8 @@ class EntradasController < ApplicationController
     @open_payments = SupplierPayment.open_payments.map { |p| { id: p.id, key: p.supplier_key, label: p.open_label } }
     @supplier_terms = SupplierTerms.for_js
     @envelopes = CashCount.open_envelopes
+    @usd_envelopes = CashCount.open_usd_envelopes
+    @drawer = Cash::Drawer.new
     @matriz_sections = Ingredient.matriz_sections
   end
 
@@ -146,6 +148,8 @@ class EntradasController < ApplicationController
         supplier: supplier, paid_with: params[:paid_with].to_s,
         amount: params[:pay_amount].to_s.tr(",", ".").presence,
         envelope_picks: envelope_params,
+        usd_paid: params[:usd_paid].to_s.tr(",", ".").presence,
+        usd_envelope_picks: usd_envelope_params,
         description: items.map { |i| "#{fmt(i[:total])} #{i[:ingredient].unit} #{i[:ingredient].name}" }.join(", ").truncate(200)
       )
       return back_with(new_payment.errors.full_messages.join(". ")) unless new_payment.valid?
@@ -198,7 +202,8 @@ class EntradasController < ApplicationController
     extra_txt = ticket.extra_cost.positive? ? " + #{ticket.extra_note} $#{fmt(ticket.extra_cost)}" : ""
     msg = [ "Listo (#{supplier}, $#{fmt(entries.sum { |e| e.cost.to_d } + ticket.extra_cost)}): #{names}#{extra_txt}." ]
     msg << "#{mermas.join(', ')} del anterior a merma." if mermas.any?
-    msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}#{" · sobre #{new_payment.envelope_codes}" if new_payment.from_envelopes?}." if new_payment
+    msg << "Pago registrado: $#{fmt(new_payment.amount)} · #{new_payment.paid_with_label.sub(" (ventas de hoy)", "")}#{" · sobre #{new_payment.envelope_codes}" if new_payment.envelope_codes.present?}#{" · #{new_payment.usd_label}" if new_payment.usd?}." if new_payment
+    msg << "Mete a la caja el cambio: $#{fmt(new_payment.usd_change)} en pesos." if new_payment&.usd_change.to_d.positive?
     msg << "Quedó en el pago de #{earlier.user&.name} ($#{fmt(earlier.amount)})." if earlier
     msg << "Queda con pago pendiente: se anotó en Deudas." if pay == "despues"
     msg << "A consigna: se suma a lo que se le paga el #{SupplierTerms.day_name(supplier)}. No se le paga ahorita." if pay == "consigna"
