@@ -17,7 +17,7 @@ module AppLink
       "syrup" => [ [ "Pump de jarabe extra", "Pump extra" ], {
         "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ], "vanillaFrench" => [ "Vainilla francesa" ],
         "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
-        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
+        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ], "irishCream" => [ "Crema irlandesa" ]
       } ],
       "milk" => [ [ "Leche" ], {
         "wholeMilk" => [ "Entera" ], "lactoseFree" => [ "Deslactosada light", "Deslactosada" ],
@@ -26,7 +26,7 @@ module AppLink
       "flavor" => [ [ "Sabor" ], {
         "vanilla" => [ "Vainilla" ], "vanillaSugarFree" => [ "Vainilla sugar free" ], "vanillaFrench" => [ "Vainilla francesa" ],
         "caramel" => [ "Caramelo" ], "caramelSugarFree" => [ "Caramelo sugar free" ],
-        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ]
+        "banana" => [ "Banana" ], "coconutSyrup" => [ "Coco" ], "hazelnut" => [ "Avellana" ], "irishCream" => [ "Crema irlandesa" ]
       } ],
       "water" => [ [ "Agua" ], { "regularWater" => [ "Agua normal" ], "coconutWater" => [ "Agua de coco" ] } ],
       "protein" => [ [ "Proteína extra", "Proteína" ], { "vanilla" => [ "Vainilla" ], "chocolate" => [ "Chocolate" ] } ],
