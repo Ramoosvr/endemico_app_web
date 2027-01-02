@@ -9,7 +9,7 @@ module Finance
     BUCKETS = { efectivo: "Efectivo", tarjeta: "Tarjeta", dolares: "Dólares", otros: "Otros" }.freeze
     # Los sobres son el efectivo semanal guardado: cuentan como efectivo.
     METHOD_BUCKET = { "efectivo" => :efectivo, "sobres" => :efectivo, "tarjeta" => :tarjeta,
-                      "dolares" => :dolares, "transferencia" => :otros, "app" => :otros }.freeze
+                      "dolares" => :dolares, "dolares_sobres" => :dolares, "transferencia" => :otros, "app" => :otros }.freeze
     KIND_LABELS = {
       venta: "Ventas", externo: "Efectivo agregado a caja", reembolso: "Devoluciones de proveedores",
       proveedor: "Pagos a proveedores", retiro: "Retiros de caja y sobres", devolucion: "Devoluciones de ventas"

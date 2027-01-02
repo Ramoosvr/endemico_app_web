@@ -23,7 +23,9 @@ class SupplierPaymentsController < ApplicationController
       paid_with: params.dig(:supplier_payment, :paid_with).to_s,
       description: params.dig(:supplier_payment, :description).to_s.strip,
       amount: params.dig(:supplier_payment, :amount).to_s.tr(",", ".").presence,
-      envelope_picks: envelope_params
+      envelope_picks: envelope_params,
+      usd_paid: params[:usd_paid].to_s.tr(",", ".").presence,
+      usd_envelope_picks: usd_envelope_params
     )
     photo = params.dig(:supplier_payment, :photo)
     @payment.photo.attach(photo) if photo.present?
@@ -58,6 +60,7 @@ class SupplierPaymentsController < ApplicationController
       PacoBot.payment(@payment.reload, base_url: request.base_url)
       sobres =
         if @payment.from_envelopes? then " Salió del sobre #{@payment.envelope_codes}."
+        elsif @payment.usd? then usd_notice(@payment)
         elsif @payment.paid_with == "efectivo" then " Ya se restó de lo que debe haber en la caja."
         else ""
         end
@@ -76,8 +79,10 @@ class SupplierPaymentsController < ApplicationController
     payment = SupplierPayment.find(params[:id])
     before = payment.paid_with_label
     payment.envelope_picks = envelope_params
-    if payment.change_paid_with!(to: params[:paid_with], reason: params[:reason], by: current_user)
-      sobres = payment.from_envelopes? ? " Salió del sobre #{payment.envelope_codes}." : ""
+    payment.usd_envelope_picks = usd_envelope_params
+    if payment.change_paid_with!(to: params[:paid_with], reason: params[:reason], by: current_user,
+                                 usd_paid: params[:usd_paid].to_s.tr(",", ".").presence)
+      sobres = payment.from_envelopes? ? " Salió del sobre #{payment.envelope_codes}." : (payment.usd? ? usd_notice(payment) : "")
       redirect_to proveedores_path, notice: "Pago de $#{format('%.2f', payment.amount)} a #{payment.supplier}: #{before} → #{payment.paid_with_label}.#{sobres}"
     else
       redirect_to proveedores_path, alert: payment.errors.full_messages.join(". ")
@@ -143,15 +148,25 @@ class SupplierPaymentsController < ApplicationController
 
   private
 
+  def usd_notice(payment)
+    text = " Se dieron US$#{format('%.2f', payment.usd_paid)}"
+    text += payment.usd_from_envelopes? ? " de los sobres (#{payment.envelope_codes})." : " de la caja."
+    text += " Mete a la caja el cambio: $#{format('%.2f', payment.usd_change)} en pesos." if payment.usd_change.positive?
+    text
+  end
+
   def load_lists
     today = SupplierPayment.live.where(created_at: Time.current.all_day)
     @today_total = today.sum(:amount)
     @today_count = today.count
     @today_cash = today.where(paid_with: "efectivo").sum(:amount)
     @today_envelopes = today.where(paid_with: "sobres").sum(:amount)
+    @today_usd = today.where(paid_with: SupplierPayment::USD_WITH).sum(:usd_paid)
     @today_refunds = SupplierRefund.live.where(created_at: Time.current.all_day).sum(:amount)
     @week = EnvelopeWeek.current
     @envelopes = CashCount.open_envelopes
+    @usd_envelopes = CashCount.open_usd_envelopes
+    @drawer = Cash::Drawer.new
     @suppliers = SupplierPayment.supplier_suggestions
     @payments = SupplierPayment.recent.includes(:user, :paid_with_changed_by, :annulled_by_user, { envelope_draws: :cash_count }, { refunds: %i[user annulled_by_user] }, { entradas: :ingredient }, photo_attachment: :blob).limit(40)
     @selected_entradas = Array(params[:entrada_ids]).map(&:to_i) + Array(params[:ticket_ids]).map { |id| "t#{id.to_i}" } +

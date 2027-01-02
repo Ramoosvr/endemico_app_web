@@ -40,6 +40,7 @@ class ApplicationController < ActionController::Base
 
   # { "108" => "619.00" }: de qué sobres (id del cierre) salió el dinero.
   def envelope_params = params.permit(sobres: {})[:sobres].to_h
+  def usd_envelope_params = params.permit(sobres_usd: {})[:sobres_usd].to_h
 
   def require_admin!
     return if admin?

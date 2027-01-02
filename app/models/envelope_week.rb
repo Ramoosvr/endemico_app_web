@@ -33,7 +33,8 @@ class EnvelopeWeek
 
   # Una salida de los sobres (o un regreso, con cantidad negativa). `code` es
   # nil en las de antes, cuando no se anotaba el sobre.
-  Out = Struct.new(:record, :amount, :code) do
+  # `usd`: dólares que salieron del sobre, aparte de los pesos.
+  Out = Struct.new(:record, :amount, :code, :usd) do
     def at = record.created_at
   end
 
@@ -72,7 +73,7 @@ class EnvelopeWeek
 
   def coded_outs
     EnvelopeDraw.live.where(cash_count_id: cierres.map(&:id)).includes(:cash_count, drawable: :user)
-                .map { |d| Out.new(d.drawable, d.amount, d.code) }
+                .map { |d| Out.new(d.drawable, d.amount, d.code, d.usd_amount) }
   end
 
   def old_outs

@@ -7,6 +7,7 @@ module Cash
   # - Ventas en dólares: the change is given in pesos: − caja.
   # - Devoluciones of cash sales: − caja.
   # - Pagos a proveedores: "efectivo" − caja, "sobres" − sobres.
+  #   With dollars, only the change the supplier gives back in pesos: + caja.
   # - Devoluciones de proveedores: "efectivo" + caja, "sobres" + sobres.
   # - Retiros: from caja or from sobres (bank deposit, etc.).
   # - Entradas: cash put into the drawer that isn't a sale: + caja; when it
@@ -76,6 +77,12 @@ module Cash
         list << { at: p.created_at, order: 1, type: (p.paid_with == "sobres" ? :pago_sobres : :pago_caja), amount: p.amount.to_d, record: p }
       end
 
+      SupplierPayment.live.where(created_at: from..@now, paid_with: SupplierPayment::USD_WITH).find_each do |p|
+        @usd -= p.usd_paid.to_d
+        next unless p.usd_change.positive?
+        list << { at: p.created_at, order: 1, type: :cambio_proveedor, amount: p.usd_change, record: p }
+      end
+
       SupplierRefund.live.where(created_at: from..@now, returned_to: %w[efectivo sobres]).includes(:supplier_payment).find_each do |r|
         list << { at: r.created_at, order: 1, type: (r.returned_to == "sobres" ? :reembolso_sobres : :reembolso_caja), amount: r.amount.to_d, record: r }
       end
@@ -111,6 +118,8 @@ module Cash
         push(e[:at], :devolucion, "Devolución", "pedido ##{r.id}#{r.refund_reason.present? ? " · #{r.refund_reason}" : ''}", caja: -e[:amount])
       when :pago_caja
         push(e[:at], :pago, "Pago a proveedor (de caja)", [ r.supplier, r.description ].compact_blank.join(" · "), caja: -e[:amount])
+      when :cambio_proveedor
+        push(e[:at], :entrada, "Cambio en pesos de pago en dólares", [ r.supplier, r.usd_label ].compact_blank.join(" · "), caja: e[:amount])
       when :pago_sobres
         push(e[:at], :pago, "Pago a proveedor (de sobres)", [ r.supplier, r.description ].compact_blank.join(" · "), sobres: -e[:amount])
       when :reembolso_caja

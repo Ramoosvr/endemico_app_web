@@ -134,11 +134,17 @@ class CashCount < ApplicationRecord
   # Lo que queda en el sobre de este corte, según lo que se anotó que salió.
   def envelope_balance = cash_sobre.to_d - envelope_draws.select(&:live?).sum { |d| d.amount.to_d }
 
+  # Los dólares del sobre, aparte de los pesos.
+  def envelope_usd_balance = usd_sobre.to_d - envelope_draws.select(&:live?).sum { |d| d.usd_amount.to_d }
+
   # Sobres de los que se puede sacar dinero. Antes de esta regla no se anotaba
   # de cuál salía, así que esos solo se ofrecen si son de esta semana o la pasada.
-  def self.open_envelopes
-    cierres.where("cash_sobre > 0").where("cash_expected IS NOT NULL OR created_at >= ?", EnvelopeWeek.current.previous.range.begin)
-           .includes(:envelope_draws).order(created_at: :desc).select { |c| c.envelope_balance.positive? }
+  def self.open_envelopes = envelopes_with(:cash_sobre, &:envelope_balance)
+  def self.open_usd_envelopes = envelopes_with(:usd_sobre, &:envelope_usd_balance)
+
+  def self.envelopes_with(column, &balance)
+    cierres.where(arel_table[column].gt(0)).where("cash_expected IS NOT NULL OR created_at >= ?", EnvelopeWeek.current.previous.range.begin)
+           .includes(:envelope_draws).order(created_at: :desc).select { |c| balance.call(c).positive? }
   end
 
   def envelope_label

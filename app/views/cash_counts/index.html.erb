@@ -59,7 +59,7 @@
                 <% else %>
                   <td><%= envelope_out_label(r.record) %><% if r.code %> <span class="caja-badge-note">sobre <%= r.code %></span><% end %><% unless at.between?(@week.range.begin, @week.range.end) %> <span class="caja-badge-note">pagado <%= at.in_time_zone.strftime('%d/%m') %></span><% end %></td>
                   <td><%= r.record.user&.name || "—" %></td>
-                  <td class="rep-right"><%= r.amount.negative? ? "+" : "−" %>$<%= number_with_delimiter(format('%.2f', r.amount.abs)) %></td>
+                  <td class="rep-right"><% if r.usd.to_d.nonzero? %>−US$<%= number_with_delimiter(format('%.2f', r.usd)) %><% else %><%= r.amount.negative? ? "+" : "−" %>$<%= number_with_delimiter(format('%.2f', r.amount.abs)) %><% end %></td>
                 <% end %>
               </tr>
             <% end %>

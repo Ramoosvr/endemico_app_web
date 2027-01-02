@@ -5,7 +5,7 @@ import { Controller } from "@hotwired/stimulus"
 // cubrir; se pueden usar varios y la suma tiene que dar el total.
 export default class extends Controller {
   static targets = ["row", "check", "amount", "hint"]
-  static values = { methodName: String, amountName: String }
+  static values = { methodName: String, amountName: String, methodValue: { type: String, default: "sobres" }, sign: { type: String, default: "$" } }
 
   connect() {
     this.form = this.element.closest("form")
@@ -25,7 +25,7 @@ export default class extends Controller {
 
   get active() {
     const field = this.form.elements[this.methodNameValue]
-    return !!field && !field.disabled && field.value === "sobres"
+    return !!field && !field.disabled && field.value === this.methodValueValue
   }
 
   get total() {
@@ -95,5 +95,5 @@ export default class extends Controller {
 
   num(input) { return parseFloat(input.value) || 0 }
   round(n) { return Math.round(n * 100) / 100 }
-  fmt(n) { return `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
+  fmt(n) { return `${this.signValue}${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` }
 }
