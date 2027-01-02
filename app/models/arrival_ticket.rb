@@ -37,7 +37,7 @@ class ArrivalTicket < ApplicationRecord
 
   # Deudas abiertas, la más vieja primero, agrupadas por proveedor:
   # [{ supplier:, total:, oldest:, consigna:, tickets: [{ ticket:, owed:, entradas: }] }], la deuda más grande primero.
-  # consigna: el proveedor es "a consigna" en Ajustes (se paga el día de corte).
+  # consigna: es "a consigna" en Ajustes (se paga el día de corte, solo lo vendido).
   def self.debts
     annulled = InventoryMovement.annulled_entrada_ids
     rows = pending_payment.includes(:user, entradas: :ingredient, photo_attachment: :blob).order(:created_at).filter_map do |t|
@@ -45,14 +45,22 @@ class ArrivalTicket < ApplicationRecord
       { ticket: t, owed: owed, entradas: t.unpaid_entradas(annulled) } if owed.positive?
     end
     returns = SupplierReturn.pending_by_supplier
-    rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |key, list|
+    consigna = ConsignmentAccount.all.select(&:any?)
+    keys = consigna.map(&:key)
+    rows = rows.reject { |r| keys.include?(SupplierPayment.normalize(r[:ticket].supplier)) }
+    debts = rows.group_by { |r| SupplierPayment.normalize(r[:ticket].supplier) }.map do |key, list|
       supplier = list.first[:ticket].supplier
       # Lo que se le regresó y sigue pendiente se descuenta de lo que se le debe.
       back = returns.fetch(key, [])
       { supplier: supplier, total: [ list.sum { |r| r[:owed] } - back.sum(&:value), 0.to_d ].max, returns: back,
-        oldest: list.first[:ticket].created_at, tickets: list,
-        consigna: SupplierTerms.consigna?(supplier) || list.all? { |r| r[:ticket].consignment? } }
-    end.sort_by { |d| -d[:total] }
+        oldest: list.first[:ticket].created_at, tickets: list, consigna: list.all? { |r| r[:ticket].consignment? } }
+    end
+    # A consigna solo se debe lo vendido (ConsignmentAccount).
+    debts += consigna.select { |a| a.total.positive? }.map do |a|
+      { supplier: a.supplier, total: a.total, returns: a.returns, oldest: a.oldest, consigna: true, account: a,
+        tickets: a.tickets.map { |t| { ticket: t, owed: t.owed(annulled), entradas: t.unpaid_entradas(annulled) } } }
+    end
+    debts.sort_by { |d| -d[:total] }
   end
 
   # Después de registrar o corregir un pago: los tickets que quedaron con todo

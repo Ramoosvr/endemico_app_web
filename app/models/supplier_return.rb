@@ -28,6 +28,11 @@ class SupplierReturn < ApplicationRecord
               .select { |i| SUPPLIERS.include?(SupplierPayment.normalize(i.supplier)) }
   end
 
+  # De un proveedor a consigna: lo que no se vende se lo lleva, nunca es merma.
+  def self.consigna?(ingredient)
+    SUPPLIERS.include?(SupplierPayment.normalize(ingredient.supplier)) && SupplierTerms.consigna?(ingredient.supplier)
+  end
+
   # { "calido" => [devoluciones pendientes] }
   def self.pending_by_supplier
     pending.includes(:ingredient).order(:created_at).group_by(&:supplier_key)

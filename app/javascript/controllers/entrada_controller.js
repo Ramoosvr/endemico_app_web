@@ -463,7 +463,7 @@ export default class extends Controller {
     return {
       index: line.dataset.index, id: item.id, name: item.name, unit: item.unit, amount, cost,
       pkg: null, total: amount,
-      renew: item.renew, stock: item.stock, unitCost: item.unit_cost, expiresOn
+      renew: item.renew, swap: item.swap, stock: item.stock, unitCost: item.unit_cost, expiresOn
     }
   }
 
@@ -626,6 +626,13 @@ export default class extends Controller {
         if (earlier.length === 1) this.payEarlierTarget.value = earlier[0].id
       }
     }
+    // A consigna nunca se paga al llegar: no hay otra opción que elegir.
+    this.payOptionsTarget.querySelectorAll('input[value="ahora"], input[value="antes"], input[value="despues"]').forEach((r) => {
+      if (r.value !== "antes") r.closest("label").hidden = consigna
+      else if (consigna) r.closest("label").hidden = true
+      if (consigna) r.checked = false
+    })
+    if (consigna) cPill.querySelector("input").checked = true
     this.renderTerms(term, earlier)
 
     const kind = this.checked("pay_kind")
@@ -638,7 +645,7 @@ export default class extends Controller {
     const box = this.payTermsTarget
     let text = null, cls = "ok"
     if (term.type === "consigna") {
-      text = `📦 Este proveedor es a consigna: no se le paga al llegar. Se junta todo y se le paga el ${term.day || "viernes"}.`
+      text = `📦 Este proveedor es a consigna: no se le paga al llegar. Se le paga solo lo vendido, el ${term.day || "viernes"}.`
     } else if (earlier.length && term.type === "adelantado") {
       text = `💳 Se paga del abono: ${earlier[0].label}. No le pagues.`
     } else if (earlier.length) {
@@ -749,6 +756,7 @@ export default class extends Controller {
       if (diff) this.line(diff, "entrada-warn")
       if (it.pkg && it.amount > 50) this.line("⚠ Es una cantidad muy grande. Revisa que esté bien.", "entrada-warn")
       if (it.renew && it.stock > 0) this.leftoverQuestion(it)
+      if (it.swap && it.stock >= 1) this.swapQuestion(it)
     })
     const extra = this.checked("extra_kind") === "si" ? (parseFloat(this.extraCostTarget.value) || 0) : 0
     if (extra > 0) this.line(`• Otros cargos: ${this.esc(this.extraNoteTarget.value.trim())} <strong>$${this.money(extra)}</strong>`)
@@ -765,7 +773,7 @@ export default class extends Controller {
     } else if (c === "despues") {
       this.line("Pago: <strong>pendiente</strong> (se quedó a deber; se anota en Deudas).")
     } else if (c === "consigna") {
-      this.line("Pago: <strong>a consigna</strong> (no se paga ahorita; se suma a lo del día de corte).")
+      this.line("Pago: <strong>a consigna</strong> (no se paga ahorita; se paga solo lo vendido, el día de corte).")
     } else {
       const p = this.paymentsValue.find((x) => String(x.id) === c)
       this.line(`Pago: ya estaba pagado (<strong>${this.esc(p ? p.label : "")}</strong>).`)
@@ -793,6 +801,25 @@ export default class extends Controller {
       box.appendChild(label)
     })
     this.summaryTarget.appendChild(box)
+  }
+
+  // A consigna (Calido): cuántos de los viejos se llevó. No se pagan ni son merma.
+  swapQuestion(it) {
+    const label = document.createElement("label")
+    label.className = "entrada-leftover"
+    const text = document.createElement("strong")
+    text.textContent = `Quedaban ${this.num(it.stock)} ${it.name}. ¿Cuántos se llevó ${it.swap}? (0 si ninguno)`
+    const input = document.createElement("input")
+    input.type = "number"
+    input.name = `items[${it.index}][taken]`
+    input.min = 0
+    input.max = Math.floor(it.stock)
+    input.step = 1
+    input.required = true
+    input.inputMode = "numeric"
+    input.className = "tk-input tk-input--num entrada-swap"
+    label.append(text, input)
+    this.summaryTarget.appendChild(label)
   }
 
   close() {

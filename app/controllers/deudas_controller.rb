@@ -7,7 +7,8 @@ class DeudasController < ApplicationController
 
   def index
     debts = ArrivalTicket.debts
-    @consigna, @debts = debts.partition { |d| d[:consigna] }
+    @debts = debts.reject { |d| d[:account] }
+    @accounts = ConsignmentAccount.all
     @total = debts.sum { |d| d[:total] }
     @tickets = debts.sum { |d| d[:tickets].size }
     @oldest = @debts.map { |d| d[:oldest] }.min

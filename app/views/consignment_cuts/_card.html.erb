@@ -1,0 +1,30 @@
+<%# La cuenta de un proveedor a consigna, hasta ahorita. locals: account %>
+<% qty = ->(x) { ConsignmentAccount.fmt(x) } %>
+<section class="deuda">
+  <header class="deuda-head">
+    <div>
+      <h3>📦 <%= account.supplier %></h3>
+      <small>A consigna · se le paga lo vendido cada <%= account.day_name %><%= " (hoy toca)" if account.due_today? %></small>
+    </div>
+    <strong class="deuda-total"><%= "$#{number_with_delimiter(format('%.2f', account.total))}" %></strong>
+    <%= link_to "Corte de #{account.supplier}", consignment_cut_path(account.key), class: "deuda-pay" if account.tickets.any? %>
+  </header>
+  <% if account.lines.any? || account.extras.any? %>
+    <table class="pruebas-table">
+      <thead><tr><th>Producto</th><th class="rep-right">Entregó</th><th class="rep-right">Se llevó</th><th class="rep-right">Quedan</th><th class="rep-right">Vendido</th><th class="rep-right">Se debe</th></tr></thead>
+      <tbody>
+        <% account.lines.each do |l| %>
+          <tr><td><strong><%= l.ingredient.name %></strong></td>
+            <td class="rep-right"><%= qty.(l.delivered) %></td><td class="rep-right"><%= qty.(l.returned) %></td><td class="rep-right"><%= qty.(l.left) %></td>
+            <td class="rep-right"><strong><%= qty.(l.to_pay) %></strong></td>
+            <td class="rep-right"><strong>$<%= number_with_delimiter(format("%.2f", l.amount)) %></strong></td></tr>
+        <% end %>
+        <% account.extras.each do |t| %>
+          <tr><td colspan="5"><%= t.opening_balance? ? t.owed_label : (t.extra_note.presence || "Otros cargos") %></td><td class="rep-right"><strong>$<%= number_with_delimiter(format("%.2f", t.extra_cost)) %></strong></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="pos-empty">No hay entregas por pagar.</p>
+  <% end %>
+</section>

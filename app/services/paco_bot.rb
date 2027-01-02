@@ -63,6 +63,7 @@ module PacoBot
 
   # [insumo, cantidad, costo] de cada entrada ligada, más otros cargos del ticket.
   def cover_rows(payment)
+    return payment.consignment_cut.rows.map { |name, qty, amount| [ name, qty, money(amount) ] } if payment.consignment_cut
     rows = payment.entradas.includes(:ingredient).sort_by(&:created_at).map { |e| entrada_row(e) }
     rows + payment.arrival_tickets.select { |t| t.annulled_at.nil? && t.extra_cost.to_d.positive? }
                   .map { |t| [ t.extra_note.presence || "Otros cargos", "—", money(t.extra_cost) ] } +
@@ -170,6 +171,8 @@ module PacoBot
   def cuadre(payment)
     return abono_line(payment) if SupplierTerms.adelantado?(payment.supplier) && payment.balance_status != :sin_entradas
 
+    return "📦 Corte a consigna: se pagó solo lo vendido." if payment.consignment_cut && payment.balance_status == :cuadra
+
     case payment.balance_status
     when :cuadra then "✅ Cuadra con lo que llegó (#{money(payment.entradas_total)})"
     when :sobra then "➕ Sobran #{money(payment.balance)}: se pagó más de lo que ha llegado (#{money(payment.entradas_total)})"
@@ -215,7 +218,9 @@ module PacoBot
       total = group.sum { |e| e.cost.to_d }
       payments = group.filter_map(&:supplier_payment).uniq
       unpaid = group.reject(&:supplier_payment)
-      if unpaid.empty?
+      if unpaid.any? && SupplierTerms.consigna?(name)
+        "#{name}: 📦 a consigna · se paga lo vendido el #{SupplierTerms.day_name(name)}"
+      elsif unpaid.empty?
         p = payments.first
         status = payments.size == 1 ? { cuadra: "cuadra", sobra: "sobran #{money(p.balance)}", falta: "faltan #{money(-p.balance)}" }[p.balance_status] : nil
         who = payments.map { |x| "#{x.user&.name || 'alguien'} · #{money(x.amount)} #{short_how(x)}" }.join(" y ")
@@ -232,7 +237,7 @@ module PacoBot
   def arrivals_unpaid(ingredient_ids, since:)
     return unless configured?
     groups = batch_groups(ingredient_ids, since: since).transform_values { |g| g.reject(&:supplier_payment) }
-                                                       .reject { |_, g| g.empty? }
+                                                       .reject { |k, g| g.empty? || SupplierTerms.consigna?(k) }
     return if groups.empty?
     mentions = Setting.get(:roz_mentions).to_s.strip
     p = unpaid_payload("💵 *Llegó mercancía que falta pagar* #{mentions}".strip, groups.values,
@@ -268,7 +273,7 @@ module PacoBot
   # Entradas sin pago desde el cierre anterior (o de hoy, si no hay).
   def unpaid_since(from)
     InventoryMovement.unpaid_entradas.where(created_at: (from || Time.current.beginning_of_day)..)
-                     .includes(:ingredient, :user).order(:created_at).to_a
+                     .includes(:ingredient, :user).order(:created_at).reject { |e| SupplierTerms.consigna?(e.supplier) }
   end
 
   # Después de guardar un cierre de caja: una vez por turno.
